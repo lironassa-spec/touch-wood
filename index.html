@@ -46,10 +46,24 @@ header { background: #1a3a2a; color: white; padding: 0 24px; height: 64px; displ
 /* QUOTES LIST */
 .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .list-header h2 { font-size: 22px; font-weight: 700; color: #1a3a2a; }
-.list-stats { display: flex; gap: 12px; margin-bottom: 20px; }
-.stat-card { background: white; border-radius: 10px; padding: 14px 20px; flex: 1; box-shadow: 0 1px 4px rgba(0,0,0,.07); border-right: 4px solid #d4af6a; }
+.list-stats { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.stat-card { background: white; border-radius: 10px; padding: 14px 20px; flex: 1 1 180px; box-shadow: 0 1px 4px rgba(0,0,0,.07); border-right: 4px solid #d4af6a; min-width: 0; }
 .stat-card .num { font-size: 26px; font-weight: 700; color: #1a3a2a; }
 .stat-card .lbl { font-size: 12px; color: #64748b; margin-top: 2px; }
+.stat-card .val { font-size: 16px; font-weight: 700; color: #1a3a2a; margin-top: 8px; }
+.stat-card.stat-sent { border-right-color: #3b82f6; }
+.stat-card.stat-approved { border-right-color: #16a34a; }
+.stat-card.stat-order { border-right-color: #d4af6a; }
+.stat-card.stat-draft { border-right-color: #94a3b8; }
+.stat-card.stat-draft .num,
+.stat-card.stat-draft .val { color: #475569; }
+.stat-card.stat-cancelled { border-right-color: #ef4444; }
+@media (max-width: 700px) {
+  .stat-card { flex: 1 1 calc(50% - 12px); }
+}
+@media (max-width: 420px) {
+  .stat-card { flex: 1 1 100%; }
+}
 .quotes-table-wrap { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: hidden; }
 table { width: 100%; border-collapse: collapse; }
 th { background: #1a3a2a; color: #d4af6a; font-size: 13px; font-weight: 600; padding: 12px 16px; text-align: right; }
@@ -1272,17 +1286,25 @@ function handleLogo(input) {
 // ================================================================
 // STATS + LIST
 // ================================================================
+function statusSummary(status) {
+  const list = quotes.filter(q=>q.status===status);
+  return { count: list.length, value: list.reduce((s,q)=>s+(q.total||0),0) };
+}
+function statCard(cls, label, summary) {
+  return `<div class="stat-card ${cls}"><div class="num">${summary.count}</div><div class="lbl">${label}</div><div class="val">${fmt(summary.value)}</div></div>`;
+}
 function renderStats() {
-  const total = quotes.length;
-  const totalVal = quotes.reduce((s,q)=>s+(q.total||0),0);
-  const orders = quotes.filter(q=>q.status==='order').length;
-  const pending = quotes.filter(q=>q.status==='sent').length;
-  document.getElementById('stats-row').innerHTML = `
-    <div class="stat-card"><div class="num">${total}</div><div class="lbl">סה"כ הצעות</div></div>
-    <div class="stat-card"><div class="num">${fmt(totalVal)}</div><div class="lbl">שווי כולל</div></div>
-    <div class="stat-card"><div class="num">${orders}</div><div class="lbl">הזמנות עבודה</div></div>
-    <div class="stat-card"><div class="num">${pending}</div><div class="lbl">ממתינות לאישור</div></div>
-  `;
+  const sent = statusSummary('sent');
+  const approved = statusSummary('approved');
+  const orders = statusSummary('order');
+  const drafts = statusSummary('draft');
+  const cancelled = statusSummary('cancelled');
+  let html = statCard('stat-sent','נשלחו',sent)
+    + statCard('stat-approved','אושרו',approved)
+    + statCard('stat-order','הזמנות עבודה',orders)
+    + statCard('stat-draft','טיוטות',drafts);
+  if (cancelled.count) html += statCard('stat-cancelled','בוטלו',cancelled);
+  document.getElementById('stats-row').innerHTML = html;
 }
 function filterQuotes(f, el) {
   currentFilter = f;
