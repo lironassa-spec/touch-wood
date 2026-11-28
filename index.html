@@ -2584,15 +2584,16 @@ function renderSendOptions(kind, q) {
     html += `<div class="send-hint">${!ph?'<b>אין מספר טלפון ללקוח</b> – וואטסאפ יבקש לבחור איש קשר.<br>':''}${share?'בטלפון: "שתף את ה-PDF" שולח את הקובץ עצמו. אחריו אפשר לשלוח גם את ההודעה.':'וואטסאפ לא מאפשר לצרף קובץ דרך קישור: ה-PDF ירד למחשב, ואז בצ\'אט לוחצים על 📎 (או גוררים את הקובץ לחלון).'}</div>`;
   } else {
     const to = q.clientEmail||'';
-    const gmail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
+    const from = ((settings.email||'') || 'touchwood752@gmail.com').trim();
+    const gmail = `https://mail.google.com/mail/?authuser=${encodeURIComponent(from)}&view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
     const outlook = `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(to)}&subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
     const mailto = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
-    if (share) html += `<button class="btn" style="background:#2563eb;color:white" onclick="shareSendPdf('mail')">📎 שתף את ה-PDF (בחר Gmail / מייל)</button>`;
-    html += `<a class="btn" style="background:${share?'#eff6ff':'#2563eb'};color:${share?'#1d4ed8':'white'}" href="${esc2(gmail)}" target="_blank" rel="noopener" id="send-gmail-link">✉ פתח הודעה ב-Gmail</a>`;
+    html += `<a class="btn" style="background:#2563eb;color:white" href="${esc2(gmail)}" target="_blank" rel="noopener" id="send-gmail-link">✉ פתח הודעה ב-Gmail של טאץ' ווד</a>`;
+    if (share) html += `<button class="btn btn-outline" onclick="shareSendPdf('mail')">📎 שתף את ה-PDF (Gmail / מייל)</button>`;
     html += `<a class="btn btn-outline" href="${esc2(outlook)}" target="_blank" rel="noopener">✉ פתח הודעה ב-Outlook</a>`;
     html += `<a class="btn btn-outline" href="${esc2(mailto)}" id="send-mailto-link">✉ תוכנת דואר במכשיר</a>`;
     html += `<button class="btn btn-outline" onclick="downloadSendPdf()">⬇ הורד את ה-PDF</button></div>`;
-    html += `<div class="send-hint">${!to?'<b>אין כתובת מייל ללקוח</b> – יש להקליד אותה בהודעה.<br>':''}אי אפשר לצרף קובץ דרך קישור: ${mobile?'השתמש ב"שתף את ה-PDF", או ':''}הורד את ה-PDF וצרף אותו להודעה (📎). "תוכנת דואר במכשיר" עובד רק אם מוגדרת תוכנת דואר ב-Windows.</div>`;
+    html += `<div class="send-hint">${!to?'<b>אין כתובת מייל ללקוח</b> – יש להקליד אותה בהודעה.<br>':''}נפתח חלון כתיבה בחשבון <b>${esc2(from)}</b>. אי אפשר לצרף קובץ דרך קישור: ${mobile?'אפשר גם "שתף את ה-PDF", או ':''}הורד את ה-PDF וצרף אותו להודעה (📎). Outlook ותוכנת הדואר הם אפשרויות נוספות.</div>`;
   }
   box.innerHTML = html;
   // במחשב: מורידים את ה-PDF מיד כדי שיהיה מוכן לצירוף
