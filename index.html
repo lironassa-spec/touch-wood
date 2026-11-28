@@ -87,7 +87,14 @@ tr:hover td { background: #f8faf9; }
 .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
 .badge-draft { background: #e2e8f0; color: #475569; }
 .badge-sent { background: #dbeafe; color: #1d4ed8; }
-.badge-approved { background: #dcfce7; color: #15803d; }
+.badge-approved { background: #fef3c7; color: #92400e; border: 1px solid #d4af6a; }
+#screen-edit .order-only { display: none; }
+#screen-edit.order-mode .order-only { display: block; }
+#screen-edit.order-mode .quote-only { display: none; }
+.send-opts { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.send-opts a.btn, .send-opts button.btn { justify-content: center; text-align: center; text-decoration: none; }
+.send-hint { font-size: 12.5px; color: #64748b; margin-top: 10px; line-height: 1.5; }
+.amt-lines small { display: block; color: #64748b; }
 .badge-cancelled { background: #fee2e2; color: #b91c1c; }
 .badge-order { background: #fef3c7; color: #92400e; border: 1px solid #d4af6a; }
 .badge-done { background: #ccfbf1; color: #0f766e; border: 1px solid #5eead4; }
@@ -281,13 +288,13 @@ textarea { resize: vertical; min-height: 80px; }
     </div>
     <div class="list-stats" id="stats-row"></div>
     <div class="tabs">
-      <button class="tab active" onclick="filterQuotes('all',this)">הכל</button>
-      <button class="tab" onclick="filterQuotes('quotes',this)">הצעות מחיר</button>
-      <button class="tab" onclick="filterQuotes('orders',this)">הזמנות</button>
+      <button class="tab active" onclick="filterQuotes('all',this)">כל הצעות המחיר</button>
+      <button class="tab" onclick="filterQuotes('orders',this)">הזמנות עבודה</button>
       <button class="tab" onclick="filterQuotes('done',this)">בוצע</button>
+      <button class="tab" onclick="filterQuotes('cancelled',this)">לא אושרו</button>
     </div>
     <div class="list-header">
-      <h2 id="list-title">כל ההצעות</h2>
+      <h2 id="list-title">כל הצעות המחיר</h2>
       <button class="btn btn-gold" onclick="newQuote()">+ הצעת מחיר חדשה</button>
     </div>
     <div class="search-bar">
@@ -325,8 +332,24 @@ textarea { resize: vertical; min-height: 80px; }
       </div>
     </div>
 
+    <!-- Order (order-edit mode only) -->
+    <div class="card order-only">
+      <div class="card-title">📦 פרטי הזמנת העבודה</div>
+      <div class="form-grid form-grid-4">
+        <div class="form-group">
+          <label>מספר הזמנה</label>
+          <input type="text" id="o-number" placeholder="אופציונלי">
+        </div>
+        <div class="form-group">
+          <label>תאריך הזמנה</label>
+          <input type="date" id="o-date">
+        </div>
+      </div>
+      <p style="font-size:13px;color:#64748b;margin-top:8px" id="o-hint"></p>
+    </div>
+
     <!-- Meta -->
-    <div class="card">
+    <div class="card quote-only">
       <div class="card-title">📄 פרטי הצעה</div>
       <div class="form-grid form-grid-4">
         <div class="form-group">
@@ -344,23 +367,17 @@ textarea { resize: vertical; min-height: 80px; }
         <div class="form-group">
           <label>סטטוס</label>
           <select id="f-status">
-            <option value="draft">טיוטה</option>
             <option value="sent">נשלחה</option>
-            <option value="approved">אושרה</option>
             <option value="order">הזמנת עבודה</option>
             <option value="done">בוצע</option>
-            <option value="cancelled">בוטלה</option>
+            <option value="cancelled">לא אושרה</option>
           </select>
-        </div>
-        <div class="form-group">
-          <label>מזהה פרויקט (אקסל)</label>
-          <input type="number" id="f-project-id" min="1" step="1" placeholder="אופציונלי">
         </div>
       </div>
     </div>
 
     <!-- Client -->
-    <div class="card">
+    <div class="card quote-only">
       <div class="card-title">👤 פרטי לקוח</div>
       <div class="form-grid">
         <div class="form-group">
@@ -449,7 +466,7 @@ textarea { resize: vertical; min-height: 80px; }
     </div>
 
     <!-- Timeline -->
-    <div class="card">
+    <div class="card quote-only">
       <div class="card-title">📅 לוח זמנים</div>
       <div class="timeline-grid">
         <div class="timeline-item form-group">
@@ -468,7 +485,7 @@ textarea { resize: vertical; min-height: 80px; }
     </div>
 
     <!-- Payment -->
-    <div class="card">
+    <div class="card quote-only">
       <div class="card-title">💳 תנאי תשלום</div>
       <table id="payment-table" style="width:100%;border-collapse:collapse;margin-bottom:10px">
         <thead>
@@ -496,14 +513,14 @@ textarea { resize: vertical; min-height: 80px; }
     </div>
 
     <!-- Notes -->
-    <div class="card">
+    <div class="card quote-only">
       <div class="card-title">📝 הערות נוספות</div>
       <textarea id="f-notes" placeholder="הערות חופשיות נוספות..."></textarea>
     </div>
 
     <div class="form-actions">
       <button class="btn btn-outline" onclick="showList()">ביטול</button>
-      <button class="btn btn-primary" onclick="saveQuote()">💾 שמור הצעה</button>
+      <button class="btn btn-primary" onclick="saveQuote()" id="btn-save-bottom">💾 שמור הצעה</button>
       <button class="btn btn-gold" onclick="saveAndPreview()">👁 שמור ותצוגה מקדימה</button>
     </div>
   </div>
@@ -515,6 +532,8 @@ textarea { resize: vertical; min-height: 80px; }
       <button class="btn btn-outline btn-sm" onclick="editCurrentQuote()">✏ עריכה</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-convert" onclick="openConvertModal(currentPreviewId)">📦 המרה להזמנת עבודה</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-done" onclick="openDoneModal(currentPreviewId)" style="display:none">✓ סמן כבוצע</button>
+      <button class="btn btn-outline btn-sm" id="btn-preview-order-edit" onclick="openOrderEdit(currentPreviewId)" style="display:none">📝 עריכת הזמנה</button>
+      <button class="btn btn-outline btn-sm" id="btn-preview-toggle" onclick="togglePreviewView()" style="display:none">הצג הצעה מקורית</button>
       <button class="btn btn-gold btn-sm" onclick="exportPDF()">⬇ הורד PDF</button>
       <button class="btn btn-sm" style="background:#25D366;color:white" onclick="shareWhatsApp()">📱 שלח בוואטסאפ</button>
       <button class="btn btn-sm" style="background:#2563eb;color:white" onclick="shareEmail()">✉ שלח במייל</button>
@@ -876,6 +895,17 @@ textarea { resize: vertical; min-height: 80px; }
   </div>
 </div>
 
+<!-- Send Modal -->
+<div class="modal-overlay" id="modal-send">
+  <div class="modal" style="max-width:420px">
+    <h3 id="send-modal-title">שליחה</h3>
+    <div id="send-modal-body"></div>
+    <div class="modal-actions" style="margin-top:14px">
+      <button class="btn btn-outline" onclick="closeModal('modal-send')">סגור</button>
+    </div>
+  </div>
+</div>
+
 <!-- Done / actual amount Modal -->
 <div class="modal-overlay" id="modal-done">
   <div class="modal">
@@ -966,6 +996,10 @@ textarea { resize: vertical; min-height: 80px; }
 // STATE
 // ================================================================
 let quotes = JSON.parse(localStorage.getItem('tw_quotes') || '[]');
+// אין יותר סטטוס טיוטה: כל הצעה שנרשמה נחשבת כנשלחה (נשמר כך בפעם הבאה שההצעה נשמרת)
+quotes.forEach(q => { if (!q.status || q.status==='draft') q.status = 'sent'; });
+let editMode = 'quote'; // 'quote' | 'order'
+let previewView = 'auto'; // 'auto' | 'quote'
 let settings = JSON.parse(localStorage.getItem('tw_settings') || 'null') || defaultSettings();
 let currentFilter = 'all';
 let currentEditId = null;
@@ -1073,14 +1107,21 @@ function genNum() {
 }
 function fmt(n) { return '₪' + parseFloat(n||0).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function fmtDate(d) { if(!d) return ''; const [y,m,dd]=d.split('-'); return dd+'/'+m+'/'+y; }
-function today() { return new Date().toISOString().split('T')[0]; }
+function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }); } // תאריך לפי שעון ישראל (לא UTC)
 function addDays(d,n) { const dt=new Date(d); dt.setDate(dt.getDate()+n); return dt.toISOString().split('T')[0]; }
-function statusLabel(s) { return {draft:'טיוטה',sent:'נשלחה',approved:'אושרה',cancelled:'בוטלה',order:'הזמנת עבודה',done:'בוצע'}[s]||s; }
-function statusBadge(s) { return `<span class="badge badge-${s}">${statusLabel(s)}</span>`; }
+function statusLabel(s) { return {draft:'נשלחה',sent:'נשלחה',approved:'הזמנת עבודה',cancelled:'לא אושרה',order:'הזמנת עבודה',done:'בוצע'}[s]||s; }
+function statusBadge(s) { const c = s==='draft'?'sent':(s==='approved'?'order':s); return `<span class="badge badge-${c}">${statusLabel(s)}</span>`; }
 function isQuoteStatus(s) { return s==='draft' || s==='sent'; }
+function isOrderLike(s) { return s==='approved' || s==='order' || s==='done'; }
+function orderTotal(q) { return (q && q.order && q.order.total!==undefined && q.order.total!==null) ? (Number(q.order.total)||0) : ((q&&q.total)||0); }
+function hasActualTotal(q) { return q.actualTotal!==undefined && q.actualTotal!==null && q.actualTotal!==''; }
+function snapshotOrder(q) {
+  return { items: JSON.parse(JSON.stringify(q.items||[])), discVal: q.discVal||0, discType: q.discType||'percent', vatRate: (q.vatRate!==undefined?q.vatRate:18),
+    subtotal: q.subtotal||0, discAmt: q.discAmt||0, vatAmt: q.vatAmt||0, total: q.total||0, orderNumber: q.orderNumber||'', date: today() };
+}
 function isOrderStatus(s) { return s==='approved' || s==='order'; }
 function actualAmount(q) {
-  return (q.actualTotal!==undefined && q.actualTotal!==null && q.actualTotal!=='') ? (parseFloat(q.actualTotal)||0) : (q.total||0);
+  return hasActualTotal(q) ? (parseFloat(q.actualTotal)||0) : orderTotal(q);
 }
 function amountDiffHtml(actual, orig) {
   const diff = (actual||0) - (orig||0);
@@ -1393,7 +1434,7 @@ function inPeriod(q) {
   return true;
 }
 function quotesInPeriod() { return quotes.filter(inPeriod); }
-function isFunnelQuoteStatus(s) { return s==='sent' || s==='approved' || s==='order' || s==='done' || s==='cancelled'; }
+function isFunnelQuoteStatus(s) { return true; } // כל הצעה שנרשמה נשלחה ללקוח
 function isFunnelOrderStatus(s) { return s==='approved' || s==='order' || s==='done'; }
 
 function setPeriod(mode) {
@@ -1439,16 +1480,14 @@ function renderStats() {
   const quoteList = inP.filter(q=>isFunnelQuoteStatus(q.status));
   const orderList = inP.filter(q=>isFunnelOrderStatus(q.status));
   const doneList = inP.filter(q=>q.status==='done');
-  const draftList = inP.filter(q=>q.status==='draft');
   const quotesCard = summaryOf(quoteList);
-  const orders = summaryOf(orderList);
+  const orders = summaryOf(orderList, orderTotal);
   const done = summaryOf(doneList, actualAmount);
-  const origSum = doneList.reduce((s,q)=>s+(q.total||0),0);
+  const origSum = doneList.reduce((s,q)=>s+orderTotal(q),0);
   const diff = done.value - origSum;
 
-  let quotesExtra = '';
-  if (draftList.length===1) quotesExtra = `<div class="sub">1 טיוטה שלא נשלחה</div>`;
-  else if (draftList.length) quotesExtra = `<div class="sub">${draftList.length} טיוטות שלא נשלחו</div>`;
+  const notApproved = inP.filter(q=>q.status==='cancelled').length;
+  let quotesExtra = notApproved ? `<div class="sub">${notApproved} לא אושרו</div>` : '';
 
   const closeCount = fmtPct(orders.count, quotesCard.count);
   const closeVal = fmtPct(orders.value, quotesCard.value);
@@ -1460,12 +1499,12 @@ function renderStats() {
   if (done.count) {
     const diffTxt = diff===0 ? 'ללא הפרש' : ('הפרש: ' + (diff>0?'+':'−') + fmt(Math.abs(diff)));
     const diffCls = diff>0 ? 'diff-up' : (diff<0 ? 'diff-down' : '');
-    doneExtra += `<div class="sub">הזמנה מקורית: ${fmt(origSum)}<br><span class="${diffCls}">${diffTxt}</span></div>`;
+    doneExtra += `<div class="sub">סכום ההזמנות: ${fmt(origSum)}<br><span class="${diffCls}">${diffTxt}</span></div>`;
   }
 
   document.getElementById('stats-row').innerHTML =
     statCard('stat-sent','הצעות מחיר',quotesCard, quotesExtra)
-    + statCard('stat-orders','הזמנות',orders, ordersExtra)
+    + statCard('stat-orders','הזמנות עבודה',orders, ordersExtra)
     + statCard('stat-done','ביצוע בפועל',done, doneExtra);
 }
 
@@ -1481,7 +1520,7 @@ function buildPeriodCsv(list) {
   rows.forEach(q => {
     const hasActual = q.status==='done' || (q.actualTotal!==undefined && q.actualTotal!==null && q.actualTotal!=='');
     const actual = hasActual ? actualAmount(q) : '';
-    const diff = hasActual ? (actualAmount(q)-(q.total||0)) : '';
+    const diff = hasActual ? (actualAmount(q)-orderTotal(q)) : '';
     lines.push([
       csvCell(q.number||''),
       csvCell(q.clientName||''),
@@ -1537,7 +1576,8 @@ function loadSheetJS() {
 }
 const HE_MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
 function excelStatus(s) {
-  return {draft:'הצעה', sent:'הצעה', approved:'אושר', order:'בביצוע', done:'בוצע', cancelled:'בוטל'}[s] || '';
+  // באקסל "אושר" נספר בצבר העבודות; הזמנת עבודה באפליקציה = אושר
+  return {draft:'הצעה', sent:'הצעה', approved:'אושר', order:'אושר', done:'בוצע', cancelled:'לא אושר'}[s] || '';
 }
 function isoToSerial(iso) {
   if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null;
@@ -1545,7 +1585,7 @@ function isoToSerial(iso) {
   return Math.round((Date.UTC(y,m-1,d) - Date.UTC(1899,11,30)) / 86400000);
 }
 function execMonthLabel(q) {
-  const iso = [q.executedAt, q.tlEnd, q.tlStart, q.date].find(x => x && /^\d{4}-\d{2}/.test(x));
+  const iso = [q.executedAt, q.tlEnd, q.tlStart, q.order&&q.order.date, q.date].find(x => x && /^\d{4}-\d{2}/.test(x));
   if (!iso) return '';
   return HE_MONTHS[parseInt(iso.slice(5,7),10)-1] + ' ' + iso.slice(0,4);
 }
@@ -1559,20 +1599,21 @@ function stampToSerial(st) {
   const ms = Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]) - Date.UTC(1899,11,30);
   return ms / 86400000;
 }
-const EXPORT_HEADERS = ['מזהה פרויקט','מספר הצעה','מספר הזמנה','לקוח','תיאור פרויקט','סטטוס באפליקציה','סטטוס אקסל','תאריך הצעה','תאריך ביצוע','חודש ביצוע','סכום הצעה כולל מע"מ','סכום ביצוע כולל מע"מ','הכנסה לאקסל כולל מע"מ','ימי צוות','עודכן ב'];
+const EXPORT_HEADERS = ['מזהה פרויקט','לקוח','תיאור פרויקט','סטטוס אקסל','חודש ביצוע','תאריך ביצוע','סכום הצעה כולל מע"מ','סכום הזמנה כולל מע"מ','הכנסה בפועל כולל מע"מ','סוג הכנסה','ימי צוות','עודכן ב'];
 function buildExportRows() {
   const stamp = nowIsraelStamp();
-  return quotes.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.number||'').localeCompare(b.number||'','he')).map(q => {
-    const hasActual = q.status==='done' || (q.actualTotal!==undefined && q.actualTotal!==null && q.actualTotal!=='');
+  // רק הזמנות עבודה ועבודות שבוצעו: זו ההכנסה מהפרויקטים
+  return quotes.filter(q => isOrderLike(q.status))
+    .sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.number||'').localeCompare(b.number||'','he')).map(q => {
     const days = (q.profit && q.profit.projectDays) ? q.profit.projectDays : parseDays(q.tlDuration||'');
-    const pid = (q.projectId!==undefined && q.projectId!==null && q.projectId!=='') ? Number(q.projectId) : null;
+    const done = q.status==='done';
     return {
-      pid, number: q.number||'', orderNumber: q.orderNumber||'', client: q.clientName||'', desc: q.projectDesc||'',
-      appStatus: statusLabel(q.status), xlStatus: excelStatus(q.status),
-      date: q.date||'', executedAt: q.executedAt||'', month: execMonthLabel(q),
+      pid: q.number||'', client: q.clientName||'', desc: q.projectDesc||'',
+      xlStatus: excelStatus(q.status), month: execMonthLabel(q), executedAt: q.executedAt||'',
       total: (q.total!==undefined && q.total!==null) ? Number(q.total) : null,
-      actual: hasActual ? actualAmount(q) : null,
-      revenue: q.status==='done' ? actualAmount(q) : (q.total||0),
+      order: orderTotal(q),
+      revenue: done ? actualAmount(q) : orderTotal(q),
+      kind: done ? 'בפועל' : 'צפוי (לפי הזמנה)',
       days: days ? Number(days) : null,
       stamp
     };
@@ -1580,19 +1621,18 @@ function buildExportRows() {
 }
 function exportProfitabilityXlsx() {
   const rows = buildExportRows();
-  if (!rows.length) { toast('אין הצעות לייצוא'); return; }
+  if (!rows.length) { toast('אין הזמנות עבודה לייצוא'); return; }
   loadSheetJS().then(XLSX => {
     const cell = (v, t, z) => { if (v===null || v===undefined || v==='') return null; const c = {v, t}; if (z) c.z = z; return c; };
     const aoa = [EXPORT_HEADERS.map(h => ({v:h, t:'s'}))];
     rows.forEach(r => aoa.push([
-      cell(r.pid,'n','0'), cell(r.number,'s'), cell(r.orderNumber,'s'), cell(r.client,'s'), cell(r.desc,'s'),
-      cell(r.appStatus,'s'), cell(r.xlStatus,'s'),
-      cell(isoToSerial(r.date),'n','dd/mm/yyyy'), cell(isoToSerial(r.executedAt),'n','dd/mm/yyyy'), cell(r.month,'s'),
-      cell(r.total,'n','#,##0.00'), cell(r.actual,'n','#,##0.00'), cell(r.revenue,'n','#,##0.00'),
+      cell(r.pid,'s'), cell(r.client,'s'), cell(r.desc,'s'), cell(r.xlStatus,'s'), cell(r.month,'s'),
+      cell(isoToSerial(r.executedAt),'n','dd/mm/yyyy'),
+      cell(r.total,'n','#,##0.00'), cell(r.order,'n','#,##0.00'), cell(r.revenue,'n','#,##0.00'), cell(r.kind,'s'),
       cell(r.days,'n','0.0'), cell(stampToSerial(r.stamp),'n','dd/mm/yyyy hh:mm')
     ]));
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [10,12,12,28,36,16,14,13,13,15,18,18,20,10,18].map(w => ({wch:w}));
+    ws['!cols'] = [12,26,34,12,15,13,18,18,20,16,10,18].map(w => ({wch:w}));
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:aoa.length-1, c:EXPORT_HEADERS.length-1}}) };
     const wb = XLSX.utils.book_new();
     wb.Workbook = { Views: [{ RTL: true }] };
@@ -1600,15 +1640,10 @@ function exportProfitabilityXlsx() {
     XLSX.writeFile(wb, 'touch-wood-import.xlsx');
     toast('הקובץ touch-wood-import.xlsx ירד ✓');
   }).catch(() => {
-    // fallback: CSV with the same columns
-    const iso = s => s || '';
     const lines = [EXPORT_HEADERS.map(csvCell).join(',')];
-    rows.forEach(r => lines.push([r.pid,r.number,r.orderNumber,r.client,r.desc,r.appStatus,r.xlStatus,iso(r.date),iso(r.executedAt),r.month,r.total,r.actual,r.revenue,r.days,r.stamp].map(csvCell).join(',')));
+    rows.forEach(r => lines.push([r.pid,r.client,r.desc,r.xlStatus,r.month,r.executedAt,r.total,r.order,r.revenue,r.kind,r.days,r.stamp].map(csvCell).join(',')));
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'touch-wood-import.csv';
-    document.body.appendChild(a); a.click();
-    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    downloadBlob(blob, 'touch-wood-import.csv');
     toast('לא הצלחתי לטעון את ספריית האקסל, ירד קובץ CSV במקום');
   });
 }
@@ -1622,17 +1657,21 @@ function filterQuotes(f, el) {
   currentFilter = f;
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   if(el) el.classList.add('active');
-  const titles={all:'כל ההצעות',quotes:'הצעות מחיר',orders:'הזמנות',done:'בוצע',approved:'הצעות שאושרו',order:'הזמנות עבודה',cancelled:'בוטלו'};
+  const titles={all:'כל הצעות המחיר',quotes:'הצעות מחיר',orders:'הזמנות עבודה',done:'בוצע',approved:'הזמנות עבודה',order:'הזמנות עבודה',cancelled:'לא אושרו'};
   document.getElementById('list-title').textContent = titles[f]||'';
   renderList();
 }
 function listAmountCell(q) {
-  if (q.status!=='done') return `<strong style="color:#1a3a2a">${fmt(q.total)}</strong>`;
+  const quoteT = q.total||0;
+  if (!isOrderLike(q.status)) return `<strong style="color:#1a3a2a">${fmt(quoteT)}</strong>`;
+  const ordT = orderTotal(q);
+  if (q.status!=='done') {
+    return `<div class="amt-lines"><strong style="color:#92400e">${fmt(ordT)}</strong><small>הזמנה</small>${Math.abs(ordT-quoteT)>0.005?`<small>הצעה: ${fmt(quoteT)}</small>`:''}</div>`;
+  }
   const actual = actualAmount(q);
-  const orig = q.total||0;
-  const diff = amountDiffHtml(actual, orig);
-  const date = q.executedAt ? `<br><small style="color:#64748b">בוצע: ${fmtDate(q.executedAt)}</small>` : '';
-  return `<strong style="color:#0f766e">${fmt(actual)}</strong><br><small style="color:#64748b">מקורי: ${fmt(orig)}</small>${diff?`<br><small>${diff}</small>`:''}${date}`;
+  const diff = amountDiffHtml(actual, ordT);
+  const date = q.executedAt ? `<small>בוצע: ${fmtDate(q.executedAt)}</small>` : '';
+  return `<div class="amt-lines"><strong style="color:#0f766e">${fmt(actual)}</strong><small>בפועל</small><small>הזמנה: ${fmt(ordT)}</small>${Math.abs(ordT-quoteT)>0.005?`<small>הצעה: ${fmt(quoteT)}</small>`:''}${diff?`<small>${diff}</small>`:''}${date}</div>`;
 }
 function renderList() {
   renderStats();
@@ -1646,7 +1685,7 @@ function renderList() {
   empty.style.display='none'; document.getElementById('quotes-table').style.display='table';
   tbody.innerHTML = list.map(q=>`
     <tr>
-      <td><strong>${q.number||'—'}</strong>${q.orderNumber?`<br><small style="color:#92400e">הזמנה: ${q.orderNumber}</small>`:''}${(q.projectId!==undefined&&q.projectId!==null&&q.projectId!=='')?`<br><small style="color:#94a3b8">פרויקט #${q.projectId}</small>`:''}</td>
+      <td><strong>${q.number||'—'}</strong>${(q.order&&q.order.orderNumber||q.orderNumber)?`<br><small style="color:#92400e">הזמנה: ${q.order&&q.order.orderNumber||q.orderNumber}</small>`:''}</td>
       <td><strong>${q.clientName||'—'}</strong>${q.clientAddress?`<br><small style="color:#64748b">${q.clientAddress}</small>`:''}</td>
       <td>${fmtDate(q.date)}</td>
       <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${q.projectDesc||'—'}</td>
@@ -1657,7 +1696,8 @@ function renderList() {
           <button class="btn btn-outline btn-sm btn-icon" title="תצוגה מקדימה" onclick="openPreview('${q.id}')">👁</button>
           <button class="btn btn-outline btn-sm btn-icon" title="עריכה" onclick="openEdit('${q.id}')">✏</button>
           <button class="btn btn-outline btn-sm btn-icon" title="שכפל" onclick="duplicateQuote('${q.id}')">📋</button>
-          ${q.status!=='order'&&q.status!=='done'&&q.status!=='cancelled'?`<button class="btn btn-outline btn-sm btn-icon" title="המר להזמנת עבודה" onclick="openConvertModal('${q.id}')">📦</button>`:''}
+          ${!isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="המר להזמנת עבודה" onclick="openConvertModal('${q.id}')">📦</button>`:''}
+          ${isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="עריכת הזמנה" onclick="openOrderEdit('${q.id}')">📝</button>`:''}
           ${isOrderStatus(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="סמן כבוצע" onclick="openDoneModal('${q.id}')">✓</button>`:''}
           ${q.status==='done'?`<button class="btn btn-outline btn-sm btn-icon" title="עריכת סכום ביצוע" onclick="openDoneModal('${q.id}')">₪</button>`:''}
           <button class="btn btn-outline btn-sm btn-icon" title="מחק" style="color:#ef4444" onclick="openDeleteModal('${q.id}')">🗑</button>
@@ -1670,14 +1710,19 @@ function renderList() {
 // ================================================================
 // EDIT
 // ================================================================
+function setEditMode(mode) {
+  editMode = mode;
+  document.getElementById('screen-edit').classList.toggle('order-mode', mode==='order');
+  const bb = document.getElementById('btn-save-bottom'); if (bb) bb.textContent = mode==='order' ? '💾 שמור הזמנה' : '💾 שמור הצעה';
+}
 function newQuote() {
+  setEditMode('quote');
   currentEditId = null;
   document.getElementById('edit-title').textContent = 'הצעת מחיר חדשה';
   document.getElementById('f-number').value = genNum();
   document.getElementById('f-date').value = today();
   document.getElementById('f-expiry').value = addDays(today(),14);
-  document.getElementById('f-status').value = 'draft';
-  document.getElementById('f-project-id').value = '';
+  document.getElementById('f-status').value = 'sent';
   document.getElementById('f-client-name').value = '';
   document.getElementById('f-client-phone').value = '';
   document.getElementById('f-client-address').value = '';
@@ -1698,13 +1743,13 @@ function newQuote() {
 }
 function openEdit(id) {
   const q = quotes.find(x=>x.id===id); if(!q) return;
+  setEditMode('quote');
   currentEditId = id;
-  document.getElementById('edit-title').textContent = 'עריכת הצעה ' + (q.number||'');
+  document.getElementById('edit-title').textContent = 'עריכת הצעה ' + (q.number||'') + (isOrderLike(q.status) ? ' (ההצעה המקורית – ההזמנה נערכת בנפרד)' : '');
   document.getElementById('f-number').value = q.number||'';
   document.getElementById('f-date').value = q.date||today();
   document.getElementById('f-expiry').value = q.expiry||'';
-  document.getElementById('f-status').value = q.status||'draft';
-  document.getElementById('f-project-id').value = (q.projectId!==undefined && q.projectId!==null) ? q.projectId : '';
+  document.getElementById('f-status').value = (q.status==='approved' ? 'order' : (q.status==='draft'||!q.status ? 'sent' : q.status));
   document.getElementById('f-client-name').value = q.clientName||'';
   document.getElementById('f-client-phone').value = q.clientPhone||'';
   document.getElementById('f-client-address').value = q.clientAddress||'';
@@ -2037,7 +2082,7 @@ function buildPaymentPreviewHTML(q) {
     <tbody>${rows}</tbody>
   </table>`;
 }
-function getFormData() {
+function readItemsAndTotals() {
   const items = [];
   document.querySelectorAll('#items-tbody tr').forEach(tr=>{
     if(tr.dataset.type==='section') {
@@ -2054,10 +2099,14 @@ function getFormData() {
   const afterDisc=sub-discAmt;
   const vr=parseFloat(document.getElementById('t-vat').value)||0;
   const vatAmt=afterDisc*vr/100;
+  return { items, discVal:dv, discType:dt, vatRate:vr, subtotal:sub, discAmt, vatAmt, total:afterDisc+vatAmt };
+}
+function getFormData() {
+  const t = readItemsAndTotals();
+  const items = t.items, dv = t.discVal, dt = t.discType, vr = t.vatRate, sub = t.subtotal, discAmt = t.discAmt, vatAmt = t.vatAmt, afterDisc = t.subtotal - t.discAmt;
   return {
     number: document.getElementById('f-number').value.trim(),
     status: document.getElementById('f-status').value,
-    projectId: (function(){ const n=parseInt(document.getElementById('f-project-id').value,10); return isNaN(n)||n<1 ? null : n; })(),
     date: document.getElementById('f-date').value,
     expiry: document.getElementById('f-expiry').value,
     clientName: document.getElementById('f-client-name').value.trim(),
@@ -2075,21 +2124,60 @@ function getFormData() {
     items
   };
 }
+// ================================================================
+// ORDER EDIT (הזמנת עבודה נפרדת מההצעה)
+// ================================================================
+function openOrderEdit(id) {
+  const q = quotes.find(x=>x.id===id); if(!q) return;
+  if (!q.order) { q.order = snapshotOrder(q); }
+  const o = q.order;
+  setEditMode('order');
+  currentEditId = id;
+  document.getElementById('edit-title').textContent = 'עריכת הזמנת עבודה – ' + (q.number||'') + (q.clientName ? ' / ' + q.clientName : '');
+  document.getElementById('o-number').value = o.orderNumber || q.orderNumber || '';
+  document.getElementById('o-date').value = o.date || '';
+  document.getElementById('o-hint').textContent = 'השינויים כאן משפיעים רק על ההזמנה. הצעת המחיר המקורית נשארת כפי שהיא (סכום ההצעה: ' + fmt(q.total) + ').';
+  document.getElementById('t-disc-val').value = o.discVal||0;
+  document.getElementById('t-disc-type').value = o.discType||'percent';
+  document.getElementById('t-vat').value = o.vatRate!==undefined ? o.vatRate : 18;
+  document.getElementById('items-tbody').innerHTML = '';
+  (o.items||[]).forEach(it => it.isSection ? addSectionRow(it.title) : addItemRow(it));
+  calcTotals();
+  screenLabels['screen-edit'] = 'עריכת הזמנה ' + (q.number||'');
+  showScreen('screen-edit');
+}
+function saveOrderEdit(andPreview) {
+  const idx = quotes.findIndex(q=>q.id===currentEditId); if (idx===-1) return;
+  const it = readItemsAndTotals();
+  const on = document.getElementById('o-number').value.trim();
+  const prev = quotes[idx].order || {};
+  quotes[idx].order = { ...prev, ...it, orderNumber: on, date: document.getElementById('o-date').value || prev.date || today() };
+  if (on) quotes[idx].orderNumber = on; else delete quotes[idx].orderNumber;
+  if (quotes[idx].status==='approved') quotes[idx].status = 'order';
+  localStorage.setItem('tw_quotes', JSON.stringify(quotes));
+  toast('ההזמנה נשמרה ✓');
+  const id = currentEditId;
+  setEditMode('quote');
+  if (andPreview) openPreview(id); else showList();
+}
 function saveQuote(andPreview) {
+  if (editMode==='order') return saveOrderEdit(andPreview);
   const data = getFormData();
   if (currentEditId) {
     const idx = quotes.findIndex(q=>q.id===currentEditId);
     if(idx!==-1) {
       const merged = {...quotes[idx],...data};
+      if (isOrderLike(merged.status) && !merged.order) merged.order = snapshotOrder(merged);
       if (merged.status==='done') {
-        if (merged.actualTotal===undefined || merged.actualTotal===null || merged.actualTotal==='') merged.actualTotal = merged.total;
+        if (!hasActualTotal(merged)) merged.actualTotal = orderTotal(merged);
         if (!merged.executedAt) merged.executedAt = today();
       }
       quotes[idx] = merged;
     }
   } else {
+    if (isOrderLike(data.status)) data.order = snapshotOrder(data);
     if (data.status==='done') {
-      if (data.actualTotal===undefined || data.actualTotal===null || data.actualTotal==='') data.actualTotal = data.total;
+      if (!hasActualTotal(data)) data.actualTotal = orderTotal(data);
       if (!data.executedAt) data.executedAt = today();
     }
     const q = {id:genId(),...data}; quotes.push(q); currentEditId=q.id;
@@ -2106,7 +2194,8 @@ function saveAndPreview() { saveQuote(true); }
 // ================================================================
 function duplicateQuote(id) {
   const q = quotes.find(x=>x.id===id); if(!q) return;
-  const nq = {...JSON.parse(JSON.stringify(q)), id:genId(), number:genNum(), status:'draft', date:today()};
+  const nq = {...JSON.parse(JSON.stringify(q)), id:genId(), number:genNum(), status:'sent', date:today()};
+  delete nq.order;
   delete nq.orderNumber;
   delete nq.projectId;
   delete nq.actualTotal;
@@ -2134,8 +2223,10 @@ document.getElementById('btn-confirm-convert').onclick = function() {
   quotes[idx].status='order';
   const on=document.getElementById('order-num-input').value.trim();
   if(on) quotes[idx].orderNumber=on;
+  if (!quotes[idx].order) quotes[idx].order = snapshotOrder(quotes[idx]);
+  if (on) quotes[idx].order.orderNumber = on;
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
-  closeModal('modal-convert'); toast('הומרה להזמנת עבודה ✓');
+  closeModal('modal-convert'); toast('הומרה להזמנת עבודה ✓ – אפשר לערוך את ההזמנה (📝)');
   if(currentPreviewId===convertTargetId) openPreview(convertTargetId); else renderList();
 };
 
@@ -2146,10 +2237,9 @@ let doneTargetId=null;
 function openDoneModal(id) {
   const q = quotes.find(x=>x.id===id); if(!q) return;
   doneTargetId=id;
-  const hasActual = q.actualTotal!==undefined && q.actualTotal!==null && q.actualTotal!=='';
-  const pref = (q.status==='done' && hasActual) ? q.actualTotal : (q.total||0);
-  document.getElementById('done-amount-input').value = pref;
-  document.getElementById('done-original-hint').textContent = 'סכום ההזמנה המקורי: ' + fmt(q.total);
+  const pref = (q.status==='done' && hasActualTotal(q)) ? q.actualTotal : orderTotal(q);
+  document.getElementById('done-amount-input').value = Math.round(pref*100)/100;
+  document.getElementById('done-original-hint').textContent = 'סכום ההזמנה: ' + fmt(orderTotal(q)) + '  |  סכום ההצעה: ' + fmt(q.total);
   const editing = q.status==='done';
   document.getElementById('done-modal-title').textContent = editing ? 'עריכת סכום ביצוע' : 'סמן כבוצע';
   document.getElementById('btn-confirm-done').textContent = editing ? 'עדכן סכום' : 'שמור כבוצע';
@@ -2160,6 +2250,7 @@ document.getElementById('btn-confirm-done').onclick = function() {
   const raw=document.getElementById('done-amount-input').value;
   const amt=parseFloat(raw);
   if (raw==='' || isNaN(amt) || amt<0) { toast('יש להזין סכום ביצוע תקין'); return; }
+  if (!quotes[idx].order) quotes[idx].order = snapshotOrder(quotes[idx]);
   quotes[idx].status='done';
   quotes[idx].actualTotal=amt;
   if (!quotes[idx].executedAt) quotes[idx].executedAt=today();
@@ -2180,8 +2271,12 @@ function closeModal(id) { document.getElementById(id).classList.remove('open'); 
 function updatePreviewActions(q) {
   const convertBtn = document.getElementById('btn-preview-convert');
   const doneBtn = document.getElementById('btn-preview-done');
-  const canConvert = q.status!=='order' && q.status!=='done' && q.status!=='cancelled';
+  const canConvert = !isOrderLike(q.status);
   convertBtn.style.display = canConvert ? '' : 'none';
+  document.getElementById('btn-preview-order-edit').style.display = isOrderLike(q.status) ? '' : 'none';
+  const tg = document.getElementById('btn-preview-toggle');
+  tg.style.display = (isOrderLike(q.status) && q.order) ? '' : 'none';
+  tg.textContent = previewView==='quote' ? 'הצג הזמנת עבודה' : 'הצג הצעה מקורית';
   if (isOrderStatus(q.status)) {
     doneBtn.style.display = '';
     doneBtn.textContent = '✓ סמן כבוצע';
@@ -2194,6 +2289,7 @@ function updatePreviewActions(q) {
 }
 function openPreview(id) {
   const q=quotes.find(x=>x.id===id); if(!q) return;
+  if (currentPreviewId!==id) previewView='auto';
   currentPreviewId=id; currentEditId=id;
   buildPreviewDoc(q);
   updatePreviewActions(q);
@@ -2201,9 +2297,21 @@ function openPreview(id) {
   screenLabels['screen-preview'] = label;
   showScreen('screen-preview');
 }
-function buildPreviewDoc(q) {
+function togglePreviewView() {
+  previewView = previewView==='quote' ? 'auto' : 'quote';
+  const q = quotes.find(x=>x.id===currentPreviewId); if (!q) return;
+  buildPreviewDoc(q); updatePreviewActions(q);
+}
+function docSource(q) {
+  // הזמנת עבודה מוצגת לפי פריטי ההזמנה; הצעה מקורית לפי פריטי ההצעה
+  const isOrder = isOrderLike(q.status) && previewView!=='quote';
+  if (isOrder && q.order) return { ...q, items:q.order.items||[], subtotal:q.order.subtotal, discAmt:q.order.discAmt, vatAmt:q.order.vatAmt, vatRate:q.order.vatRate, total:q.order.total, orderNumber:q.order.orderNumber||q.orderNumber, orderDate:q.order.date, _isOrder:true };
+  return { ...q, _isOrder:isOrder };
+}
+function buildPreviewDoc(q0) {
   const s = settings;
-  const isOrder = q.status==='order' || q.status==='done';
+  const q = docSource(q0);
+  const isOrder = q._isOrder;
   const logoSrc = s.logo||'image2.png';
   const companyLines = [s.phone?'טל: '+s.phone:'', s.email||'', s.address||'', s.regno?'ח.פ: '+s.regno:''].filter(Boolean).join('  |  ');
   const remarks = (s.remarks||'').split('\n').filter(r=>r.trim());
@@ -2261,7 +2369,8 @@ function buildPreviewDoc(q) {
       <div class="doc-meta-box">
         <div class="doc-meta-row"><span class="doc-meta-label">מספר הצעה:</span> <strong>${q.number||'—'}</strong></div>
         <div class="doc-meta-row"><span class="doc-meta-label">תאריך:</span> ${fmtDate(q.date)}</div>
-        ${q.expiry?`<div class="doc-meta-row"><span class="doc-meta-label">תוקף:</span> ${fmtDate(q.expiry)}</div>`:''}
+        ${isOrder&&q.orderDate?`<div class="doc-meta-row"><span class="doc-meta-label">תאריך הזמנה:</span> ${fmtDate(q.orderDate)}</div>`:''}
+        ${!isOrder&&q.expiry?`<div class="doc-meta-row"><span class="doc-meta-label">תוקף:</span> ${fmtDate(q.expiry)}</div>`:''}
       </div>
     </div>
 
@@ -2329,7 +2438,7 @@ function buildPreviewDoc(q) {
 // ================================================================
 async function exportPDF() {
   const q = quotes.find(x=>x.id===currentPreviewId);
-  const name = `הצעת_מחיר_${(q&&q.number)||currentPreviewId}.pdf`;
+  const name = `${currentDocIsOrder()?'הזמנת_עבודה':'הצעת_מחיר'}_${(q&&q.number)||currentPreviewId}.pdf`;
   const el = document.getElementById('quote-doc');
   const canvas = await html2canvas(el,{scale:2,useCORS:true,allowTaint:true,backgroundColor:'#ffffff'});
   const {jsPDF} = window.jspdf;
@@ -2358,9 +2467,13 @@ async function exportPDF() {
 // ================================================================
 // SHARE HELPERS
 // ================================================================
+function currentDocIsOrder() {
+  const q = quotes.find(x=>x.id===currentPreviewId);
+  return !!(q && isOrderLike(q.status) && previewView!=='quote');
+}
 async function buildPdfBlob() {
   const q = quotes.find(x=>x.id===currentPreviewId);
-  const name = `הצעת_מחיר_${(q&&q.number)||currentPreviewId}.pdf`;
+  const name = `${currentDocIsOrder()?'הזמנת_עבודה':'הצעת_מחיר'}_${(q&&q.number)||currentPreviewId}.pdf`;
   const el = document.getElementById('quote-doc');
   const canvas = await html2canvas(el,{scale:2,useCORS:true,allowTaint:true,backgroundColor:'#ffffff'});
   const {jsPDF} = window.jspdf;
@@ -2387,51 +2500,105 @@ async function buildPdfBlob() {
   return { blob, name };
 }
 
-async function shareWhatsApp() {
-  const q = quotes.find(x=>x.id===currentPreviewId);
-  const msg = `שלום ${q&&q.clientName?q.clientName:''},\nמצורפת הצעת מחיר מטאץ ווד עיצוב חוץ.\n\nמספר הצעה: ${q&&q.number||''}\nסכום: ${fmt(q&&q.total||0)}\n\nבברכה,\nטאץ' ווד עיצוב נוף`;
-
-  // נסה Web Share API (עובד בדפדפנים מודרניים – שולח קובץ ישירות)
-  if (navigator.share && navigator.canShare) {
-    try {
-      toast('מכין PDF לשליחה...');
-      const {blob, name} = await buildPdfBlob();
-      const file = new File([blob], name, {type:'application/pdf'});
-      if (navigator.canShare({files:[file]})) {
-        await navigator.share({files:[file], title:'הצעת מחיר', text: msg});
-        return;
-      }
-    } catch(e) { if(e.name==='AbortError') return; }
+// ---------- שליחה בוואטסאפ / מייל ----------
+// הסיבה שהכפתורים "לא עבדו": החלון של וואטסאפ/מייל נפתח עם window.open רק אחרי
+// יצירת PDF (כמה שניות) ועוד השהיה של 800ms. הדפדפן כבר לא מחשיב את זה כלחיצה של המשתמש
+// וחוסם את החלון בשקט (בחלון אפליקציה של Chrome אין אפילו סימן של חסימה).
+// גם navigator.share הופעל אחרי ההמתנה ונכשל. mailto לא עושה כלום כשאין תוכנת דואר מוגדרת ב-Windows.
+// הפתרון: חלון שליחה שבו כל פעולה היא לחיצה ישירה (קישור אמיתי / שיתוף) על PDF שכבר הוכן.
+let _sendPdf = null; // { id, view, blob, name, file }
+function waPhone(raw) {
+  let d = String(raw||'').replace(/\D/g,'');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('9720')) d = '972' + d.slice(4);
+  else if (d.startsWith('0')) d = '972' + d.slice(1);
+  else if (/^5\d{8}$/.test(d)) d = '972' + d;
+  return d.length >= 11 ? d : '';
+}
+function isMobileDevice() {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints>1 && /Macintosh/.test(navigator.userAgent));
+}
+function canShareFiles() {
+  try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] })); }
+  catch (e) { return false; }
+}
+function sendTexts(q) {
+  const isOrder = currentDocIsOrder();
+  const docName = isOrder ? 'הזמנת העבודה' : 'הצעת המחיר';
+  const amount = isOrder ? orderTotal(q) : (q.total||0);
+  const company = settings.company || "טאץ' ווד עיצוב נוף";
+  const hello = `שלום ${q.clientName||''},`;
+  const wa = `${hello}\nמצורפת ${docName} מ${company}.\n\nמספר: ${q.number||''}\nסכום: ${fmt(amount)}\n\nבברכה,\n${company}${settings.phone?'\n'+settings.phone:''}`;
+  const subject = `${isOrder?'הזמנת עבודה':'הצעת מחיר'} ${q.number||''} – ${company}`;
+  const body = `${hello}\n\nמצורפת ${docName} שלנו מספר ${q.number||''} בסך ${fmt(amount)}.\nנשמח לעמוד לרשותך בכל שאלה.\n\nבברכה,\n${company}\n${settings.phone||''}`;
+  return { wa, subject, body };
+}
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
+}
+function downloadSendPdf() { if (_sendPdf) downloadBlob(_sendPdf.blob, _sendPdf.name); }
+async function shareSendPdf(kind) {
+  if (!_sendPdf) return;
+  const q = quotes.find(x=>x.id===currentPreviewId) || {};
+  const t = sendTexts(q);
+  try {
+    await navigator.share({ files: [_sendPdf.file], title: t.subject, text: kind==='mail' ? t.body : t.wa });
+  } catch (e) {
+    if (e && e.name==='AbortError') return;
+    toast('השיתוף לא הצליח. הורד את ה-PDF ושלח אותו ידנית');
   }
-
-  // Fallback: הורד PDF + פתח וואטסאפ עם הודעה
-  toast('מוריד PDF... לאחר מכן עבור לוואטסאפ וצרף את הקובץ');
-  const {blob, name} = await buildPdfBlob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href=url; a.download=name; a.click();
-  URL.revokeObjectURL(url);
-  // פתח וואטסאפ עם מספר הלקוח אם קיים
-  const phone = (q&&q.clientPhone||'').replace(/\D/g,'').replace(/^0/,'972');
-  const waUrl = phone
-    ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
-    : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-  setTimeout(()=>window.open(waUrl,'_blank'), 800);
 }
-
-async function shareEmail() {
-  const q = quotes.find(x=>x.id===currentPreviewId);
-  toast('מוריד PDF... לאחר מכן צרף אותו למייל שייפתח');
-  const {blob, name} = await buildPdfBlob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href=url; a.download=name; a.click();
-  URL.revokeObjectURL(url);
-  const subject = encodeURIComponent(`הצעת מחיר ${q&&q.number||''} – טאץ' ווד עיצוב נוף`);
-  const body = encodeURIComponent(
-    `שלום ${q&&q.clientName||''},\n\nמצורפת הצעת המחיר שלנו מספר ${q&&q.number||''} בסך ${fmt(q&&q.total||0)}.\nאנא עיין/י בקובץ המצורף ואנו עומדים לרשותך לכל שאלה.\n\nבברכה,\n${settings.company||"טאץ' ווד עיצוב נוף"}\n${settings.phone||''}`
-  );
-  const to = encodeURIComponent(q&&q.clientEmail||'');
-  setTimeout(()=>window.open(`mailto:${to}?subject=${subject}&body=${body}`,'_blank'), 800);
+function openSendModal(kind) {
+  const q = quotes.find(x=>x.id===currentPreviewId); if (!q) return;
+  const box = document.getElementById('send-modal-body');
+  document.getElementById('send-modal-title').textContent = kind==='wa' ? 'שליחה בוואטסאפ' : 'שליחה במייל';
+  box.innerHTML = '<p style="color:#64748b">מכין את קובץ ה-PDF...</p>';
+  openModal('modal-send');
+  const view = previewView;
+  const ready = (_sendPdf && _sendPdf.id===q.id && _sendPdf.view===view && _sendPdf.ver===JSON.stringify(docSource(q)).length) ? Promise.resolve(_sendPdf)
+    : buildPdfBlob().then(({blob, name}) => (_sendPdf = { id:q.id, view, ver: JSON.stringify(docSource(q)).length, blob, name, file: new File([blob], name, { type:'application/pdf' }) }));
+  ready.then(() => renderSendOptions(kind, q)).catch(() => {
+    box.innerHTML = '<p style="color:#b91c1c">לא הצלחתי להכין PDF. נסה שוב.</p>';
+  });
 }
+function renderSendOptions(kind, q) {
+  const box = document.getElementById('send-modal-body');
+  const t = sendTexts(q);
+  const mobile = isMobileDevice();
+  const share = canShareFiles() && mobile;
+  const esc2 = v => String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+  let html = '<div class="send-opts">';
+  if (kind==='wa') {
+    const ph = waPhone(q.clientPhone);
+    const textQ = encodeURIComponent(t.wa);
+    const appUrl = `https://api.whatsapp.com/send?${ph?'phone='+ph+'&':''}text=${textQ}`;
+    const webUrl = `https://web.whatsapp.com/send?${ph?'phone='+ph+'&':''}text=${textQ}`;
+    if (share) html += `<button class="btn" style="background:#25D366;color:white" onclick="shareSendPdf('wa')">📎 שתף את ה-PDF (בחר וואטסאפ)</button>`;
+    html += `<a class="btn" style="background:${share?'#e7f9ee':'#25D366'};color:${share?'#166534':'white'}" href="${esc2(appUrl)}" target="_blank" rel="noopener" id="send-wa-link">💬 פתח צ'אט ${ph?'עם הלקוח':''} עם ההודעה</a>`;
+    if (!mobile) html += `<a class="btn btn-outline" href="${esc2(webUrl)}" target="_blank" rel="noopener" id="send-waweb-link">🌐 וואטסאפ ווב (בדפדפן)</a>`;
+    html += `<button class="btn btn-outline" onclick="downloadSendPdf()">⬇ הורד את ה-PDF</button></div>`;
+    html += `<div class="send-hint">${!ph?'<b>אין מספר טלפון ללקוח</b> – וואטסאפ יבקש לבחור איש קשר.<br>':''}${share?'בטלפון: "שתף את ה-PDF" שולח את הקובץ עצמו. אחריו אפשר לשלוח גם את ההודעה.':'וואטסאפ לא מאפשר לצרף קובץ דרך קישור: ה-PDF ירד למחשב, ואז בצ\'אט לוחצים על 📎 (או גוררים את הקובץ לחלון).'}</div>`;
+  } else {
+    const to = q.clientEmail||'';
+    const gmail = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
+    const outlook = `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(to)}&subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
+    const mailto = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
+    if (share) html += `<button class="btn" style="background:#2563eb;color:white" onclick="shareSendPdf('mail')">📎 שתף את ה-PDF (בחר Gmail / מייל)</button>`;
+    html += `<a class="btn" style="background:${share?'#eff6ff':'#2563eb'};color:${share?'#1d4ed8':'white'}" href="${esc2(gmail)}" target="_blank" rel="noopener" id="send-gmail-link">✉ פתח הודעה ב-Gmail</a>`;
+    html += `<a class="btn btn-outline" href="${esc2(outlook)}" target="_blank" rel="noopener">✉ פתח הודעה ב-Outlook</a>`;
+    html += `<a class="btn btn-outline" href="${esc2(mailto)}" id="send-mailto-link">✉ תוכנת דואר במכשיר</a>`;
+    html += `<button class="btn btn-outline" onclick="downloadSendPdf()">⬇ הורד את ה-PDF</button></div>`;
+    html += `<div class="send-hint">${!to?'<b>אין כתובת מייל ללקוח</b> – יש להקליד אותה בהודעה.<br>':''}אי אפשר לצרף קובץ דרך קישור: ${mobile?'השתמש ב"שתף את ה-PDF", או ':''}הורד את ה-PDF וצרף אותו להודעה (📎). "תוכנת דואר במכשיר" עובד רק אם מוגדרת תוכנת דואר ב-Windows.</div>`;
+  }
+  box.innerHTML = html;
+  // במחשב: מורידים את ה-PDF מיד כדי שיהיה מוכן לצירוף
+  if (!mobile) downloadSendPdf();
+}
+function shareWhatsApp() { openSendModal('wa'); }
+function shareEmail() { openSendModal('mail'); }
 
 // ================================================================
 // TOAST
@@ -2502,7 +2669,7 @@ function openProfit(id) {
   const q = quotes.find(x => x.id === id); if (!q) return;
   currentProfitId = id;
   document.getElementById('profit-subtitle').textContent =
-    'הצעה ' + (q.number||'') + (q.clientName ? ' — ' + q.clientName : '') + ' | הכנסה (לפני מע"מ): ' + fmt(q.subtotal - (q.discAmt||0));
+    'הצעה ' + (q.number||'') + (q.clientName ? ' — ' + q.clientName : '') + ' | ' + profitRevenueLabel(q) + ' (לפני מע"מ): ' + fmt(profitRevenue(q));
 
   const p = q.profit || { materials:[], subcontractors:[], variable:[], fixedExtra:[], projectDays: null };
 
@@ -2636,10 +2803,21 @@ function getFixTotal() {
   return total;
 }
 
+// הכנסה לניתוח: בפועל אם בוצע, אחרת לפי ההזמנה, אחרת לפי ההצעה (לפני מע"מ)
+function profitRevenue(q) {
+  if (q.status==='done' && hasActualTotal(q)) { const vr = (q.order&&q.order.vatRate!==undefined?q.order.vatRate:(q.vatRate||0)); return (parseFloat(q.actualTotal)||0)/(1+vr/100); }
+  if (isOrderLike(q.status) && q.order) return (q.order.subtotal||0)-(q.order.discAmt||0);
+  return (q.subtotal||0)-(q.discAmt||0);
+}
+function profitRevenueLabel(q) {
+  if (q.status==='done' && hasActualTotal(q)) return 'הכנסה בפועל';
+  if (isOrderLike(q.status) && q.order) return 'הכנסה לפי ההזמנה';
+  return 'הכנסה לפי ההצעה';
+}
 function calcProfitSummary(q) {
   if (!q) q = quotes.find(x => x.id === currentProfitId);
   if (!q) return;
-  const revenue = (q.subtotal||0) - (q.discAmt||0);
+  const revenue = profitRevenue(q);
   const mat = getSectionSum('mat-tbody');
   const sub = getSectionSum('sub-tbody');
   const varr = getSectionSum('var-tbody');
