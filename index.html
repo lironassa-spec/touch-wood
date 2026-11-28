@@ -274,7 +274,10 @@ textarea { resize: vertical; min-height: 80px; }
           <input type="date" id="period-to" onchange="onPeriodDatesChange()">
         </div>
       </div>
-      <button type="button" class="btn btn-outline btn-sm" id="btn-export-csv" onclick="exportPeriodCsv()">ייצוא לאקסל</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-export-csv" onclick="exportPeriodCsv()">ייצוא תקופה (CSV)</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-export-xlsx" onclick="exportProfitabilityXlsx()">ייצוא לאקסל הרווחיות</button>
+      </div>
     </div>
     <div class="list-stats" id="stats-row"></div>
     <div class="tabs">
@@ -348,6 +351,10 @@ textarea { resize: vertical; min-height: 80px; }
             <option value="done">בוצע</option>
             <option value="cancelled">בוטלה</option>
           </select>
+        </div>
+        <div class="form-group">
+          <label>מזהה פרויקט (אקסל)</label>
+          <input type="number" id="f-project-id" min="1" step="1" placeholder="אופציונלי">
         </div>
       </div>
     </div>
@@ -1503,6 +1510,108 @@ function exportPeriodCsv() {
   a.click();
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
+// ---------- ייצוא לאקסל הרווחיות (touch-wood-import.xlsx) ----------
+const XLSX_CDNS = [
+  'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',
+  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
+];
+let _xlsxLoading = null;
+function loadSheetJS() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  if (_xlsxLoading) return _xlsxLoading;
+  _xlsxLoading = (async () => {
+    for (const url of XLSX_CDNS) {
+      try {
+        await new Promise((res, rej) => {
+          const sc = document.createElement('script');
+          sc.src = url; sc.onload = res; sc.onerror = () => rej(new Error('load failed'));
+          document.head.appendChild(sc);
+        });
+        if (window.XLSX) return window.XLSX;
+      } catch (e) { /* try next */ }
+    }
+    _xlsxLoading = null;
+    throw new Error('SheetJS not available');
+  })();
+  return _xlsxLoading;
+}
+const HE_MONTHS = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+function excelStatus(s) {
+  return {draft:'הצעה', sent:'הצעה', approved:'אושר', order:'בביצוע', done:'בוצע', cancelled:'בוטל'}[s] || '';
+}
+function isoToSerial(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return null;
+  const [y,m,d] = iso.slice(0,10).split('-').map(Number);
+  return Math.round((Date.UTC(y,m-1,d) - Date.UTC(1899,11,30)) / 86400000);
+}
+function execMonthLabel(q) {
+  const iso = [q.executedAt, q.tlEnd, q.tlStart, q.date].find(x => x && /^\d{4}-\d{2}/.test(x));
+  if (!iso) return '';
+  return HE_MONTHS[parseInt(iso.slice(5,7),10)-1] + ' ' + iso.slice(0,4);
+}
+function nowIsraelStamp() {
+  // 'YYYY-MM-DD HH:MM:SS' in Israel time
+  return new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jerusalem' });
+}
+function stampToSerial(st) {
+  const m = st.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);
+  if (!m) return null;
+  const ms = Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]) - Date.UTC(1899,11,30);
+  return ms / 86400000;
+}
+const EXPORT_HEADERS = ['מזהה פרויקט','מספר הצעה','מספר הזמנה','לקוח','תיאור פרויקט','סטטוס באפליקציה','סטטוס אקסל','תאריך הצעה','תאריך ביצוע','חודש ביצוע','סכום הצעה כולל מע"מ','סכום ביצוע כולל מע"מ','הכנסה לאקסל כולל מע"מ','ימי צוות','עודכן ב'];
+function buildExportRows() {
+  const stamp = nowIsraelStamp();
+  return quotes.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.number||'').localeCompare(b.number||'','he')).map(q => {
+    const hasActual = q.status==='done' || (q.actualTotal!==undefined && q.actualTotal!==null && q.actualTotal!=='');
+    const days = (q.profit && q.profit.projectDays) ? q.profit.projectDays : parseDays(q.tlDuration||'');
+    const pid = (q.projectId!==undefined && q.projectId!==null && q.projectId!=='') ? Number(q.projectId) : null;
+    return {
+      pid, number: q.number||'', orderNumber: q.orderNumber||'', client: q.clientName||'', desc: q.projectDesc||'',
+      appStatus: statusLabel(q.status), xlStatus: excelStatus(q.status),
+      date: q.date||'', executedAt: q.executedAt||'', month: execMonthLabel(q),
+      total: (q.total!==undefined && q.total!==null) ? Number(q.total) : null,
+      actual: hasActual ? actualAmount(q) : null,
+      revenue: q.status==='done' ? actualAmount(q) : (q.total||0),
+      days: days ? Number(days) : null,
+      stamp
+    };
+  });
+}
+function exportProfitabilityXlsx() {
+  const rows = buildExportRows();
+  if (!rows.length) { toast('אין הצעות לייצוא'); return; }
+  loadSheetJS().then(XLSX => {
+    const cell = (v, t, z) => { if (v===null || v===undefined || v==='') return null; const c = {v, t}; if (z) c.z = z; return c; };
+    const aoa = [EXPORT_HEADERS.map(h => ({v:h, t:'s'}))];
+    rows.forEach(r => aoa.push([
+      cell(r.pid,'n','0'), cell(r.number,'s'), cell(r.orderNumber,'s'), cell(r.client,'s'), cell(r.desc,'s'),
+      cell(r.appStatus,'s'), cell(r.xlStatus,'s'),
+      cell(isoToSerial(r.date),'n','dd/mm/yyyy'), cell(isoToSerial(r.executedAt),'n','dd/mm/yyyy'), cell(r.month,'s'),
+      cell(r.total,'n','#,##0.00'), cell(r.actual,'n','#,##0.00'), cell(r.revenue,'n','#,##0.00'),
+      cell(r.days,'n','0.0'), cell(stampToSerial(r.stamp),'n','dd/mm/yyyy hh:mm')
+    ]));
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [10,12,12,28,36,16,14,13,13,15,18,18,20,10,18].map(w => ({wch:w}));
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:aoa.length-1, c:EXPORT_HEADERS.length-1}}) };
+    const wb = XLSX.utils.book_new();
+    wb.Workbook = { Views: [{ RTL: true }] };
+    XLSX.utils.book_append_sheet(wb, ws, 'נתונים');
+    XLSX.writeFile(wb, 'touch-wood-import.xlsx');
+    toast('הקובץ touch-wood-import.xlsx ירד ✓');
+  }).catch(() => {
+    // fallback: CSV with the same columns
+    const iso = s => s || '';
+    const lines = [EXPORT_HEADERS.map(csvCell).join(',')];
+    rows.forEach(r => lines.push([r.pid,r.number,r.orderNumber,r.client,r.desc,r.appStatus,r.xlStatus,iso(r.date),iso(r.executedAt),r.month,r.total,r.actual,r.revenue,r.days,r.stamp].map(csvCell).join(',')));
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'touch-wood-import.csv';
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    toast('לא הצלחתי לטעון את ספריית האקסל, ירד קובץ CSV במקום');
+  });
+}
 function matchesFilter(q, f) {
   if (f==='all') return true;
   if (f==='quotes') return isQuoteStatus(q.status);
@@ -1537,7 +1646,7 @@ function renderList() {
   empty.style.display='none'; document.getElementById('quotes-table').style.display='table';
   tbody.innerHTML = list.map(q=>`
     <tr>
-      <td><strong>${q.number||'—'}</strong>${q.orderNumber?`<br><small style="color:#92400e">הזמנה: ${q.orderNumber}</small>`:''}</td>
+      <td><strong>${q.number||'—'}</strong>${q.orderNumber?`<br><small style="color:#92400e">הזמנה: ${q.orderNumber}</small>`:''}${(q.projectId!==undefined&&q.projectId!==null&&q.projectId!=='')?`<br><small style="color:#94a3b8">פרויקט #${q.projectId}</small>`:''}</td>
       <td><strong>${q.clientName||'—'}</strong>${q.clientAddress?`<br><small style="color:#64748b">${q.clientAddress}</small>`:''}</td>
       <td>${fmtDate(q.date)}</td>
       <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${q.projectDesc||'—'}</td>
@@ -1568,6 +1677,7 @@ function newQuote() {
   document.getElementById('f-date').value = today();
   document.getElementById('f-expiry').value = addDays(today(),14);
   document.getElementById('f-status').value = 'draft';
+  document.getElementById('f-project-id').value = '';
   document.getElementById('f-client-name').value = '';
   document.getElementById('f-client-phone').value = '';
   document.getElementById('f-client-address').value = '';
@@ -1594,6 +1704,7 @@ function openEdit(id) {
   document.getElementById('f-date').value = q.date||today();
   document.getElementById('f-expiry').value = q.expiry||'';
   document.getElementById('f-status').value = q.status||'draft';
+  document.getElementById('f-project-id').value = (q.projectId!==undefined && q.projectId!==null) ? q.projectId : '';
   document.getElementById('f-client-name').value = q.clientName||'';
   document.getElementById('f-client-phone').value = q.clientPhone||'';
   document.getElementById('f-client-address').value = q.clientAddress||'';
@@ -1946,6 +2057,7 @@ function getFormData() {
   return {
     number: document.getElementById('f-number').value.trim(),
     status: document.getElementById('f-status').value,
+    projectId: (function(){ const n=parseInt(document.getElementById('f-project-id').value,10); return isNaN(n)||n<1 ? null : n; })(),
     date: document.getElementById('f-date').value,
     expiry: document.getElementById('f-expiry').value,
     clientName: document.getElementById('f-client-name').value.trim(),
@@ -1996,6 +2108,7 @@ function duplicateQuote(id) {
   const q = quotes.find(x=>x.id===id); if(!q) return;
   const nq = {...JSON.parse(JSON.stringify(q)), id:genId(), number:genNum(), status:'draft', date:today()};
   delete nq.orderNumber;
+  delete nq.projectId;
   delete nq.actualTotal;
   delete nq.executedAt;
   quotes.push(nq);
