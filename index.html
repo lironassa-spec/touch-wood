@@ -38,6 +38,10 @@ header { background: #1a3a2a; color: white; padding: 0 24px; height: 64px; displ
 /* SCREENS */
 .screen { display: none; }
 .screen.active { display: block; }
+#pdf-render { position: fixed; left: -12000px; top: 0; width: 860px; max-width: none; box-shadow: none; border-radius: 0; }
+.folder-status { font-size: 13px; margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: #f8fafc; }
+.folder-status.ok { background: #f0fdf4; color: #166534; }
+.folder-status.warn { background: #fffbeb; color: #92400e; }
 
 /* CARDS */
 .card { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.07); padding: 22px 24px; margin-bottom: 16px; }
@@ -162,7 +166,7 @@ textarea { resize: vertical; min-height: 80px; }
 .preview-actions h2 { font-size: 20px; font-weight: 700; flex: 1; color: #1a3a2a; }
 
 /* QUOTE DOCUMENT */
-#quote-doc { background: white; padding: 36px 44px; max-width: 860px; margin: 0 auto; border-radius: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.1); }
+#quote-doc, #pdf-render { background: white; padding: 36px 44px; max-width: 860px; margin: 0 auto; border-radius: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.1); }
 .doc-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 3px solid #1a3a2a; }
 .doc-company-info { font-size: 12px; color: #475569; line-height: 1.9; text-align: left; }
 .doc-logo { max-height: 72px; max-width: 160px; object-fit: contain; }
@@ -345,6 +349,15 @@ textarea { resize: vertical; min-height: 80px; }
           <label>תאריך הזמנה</label>
           <input type="date" id="o-date">
         </div>
+        <div class="form-group">
+          <label>סטטוס</label>
+          <select id="o-status">
+            <option value="order">הזמנת עבודה</option>
+            <option value="done">בוצע</option>
+            <option value="cancelled">לא אושרה</option>
+            <option value="sent">החזר להצעה (נשלחה)</option>
+          </select>
+        </div>
       </div>
       <p style="font-size:13px;color:#64748b;margin-top:8px" id="o-hint"></p>
     </div>
@@ -378,7 +391,7 @@ textarea { resize: vertical; min-height: 80px; }
     </div>
 
     <!-- Client -->
-    <div class="card quote-only">
+    <div class="card">
       <div class="card-title">👤 פרטי לקוח</div>
       <div class="form-grid">
         <div class="form-group">
@@ -467,7 +480,7 @@ textarea { resize: vertical; min-height: 80px; }
     </div>
 
     <!-- Timeline -->
-    <div class="card quote-only">
+    <div class="card">
       <div class="card-title">📅 לוח זמנים</div>
       <div class="timeline-grid">
         <div class="timeline-item form-group">
@@ -486,7 +499,7 @@ textarea { resize: vertical; min-height: 80px; }
     </div>
 
     <!-- Payment -->
-    <div class="card quote-only">
+    <div class="card">
       <div class="card-title">💳 תנאי תשלום</div>
       <table id="payment-table" style="width:100%;border-collapse:collapse;margin-bottom:10px">
         <thead>
@@ -514,7 +527,7 @@ textarea { resize: vertical; min-height: 80px; }
     </div>
 
     <!-- Notes -->
-    <div class="card quote-only">
+    <div class="card">
       <div class="card-title">📝 הערות נוספות</div>
       <textarea id="f-notes" placeholder="הערות חופשיות נוספות..."></textarea>
     </div>
@@ -681,6 +694,15 @@ textarea { resize: vertical; min-height: 80px; }
         <button class="btn btn-primary" onclick="exportAllData()">⬇ ייצא נתונים</button>
         <button class="btn" style="background:#f1f5f9;color:#1a3a2a" onclick="document.getElementById('import-file').click()">⬆ ייבא נתונים</button>
         <input type="file" id="import-file" accept="application/json,.json" style="display:none" onchange="importAllData(this)">
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">📁 שמירת PDF בתיקייה</div>
+      <p style="font-size:13px;color:#64748b;margin:0 0 10px">בכל שמירה של הצעה (או הזמנת עבודה) האפליקציה תשמור את ה-PDF גם בתיקייה במחשב, בשם הלקוח. בחר פעם אחת את התיקייה:<br><b>OneDrive ← מסמכים ← TOUCH WOOD ← טאץ ווד עיצוב נוף ← הצעות מחיר</b></p>
+      <div class="folder-status" id="folder-status">בודק...</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="btn-pick-folder" onclick="pickPdfFolder()">📁 בחר תיקייה</button>
+        <button class="btn" style="background:#f1f5f9;color:#1a3a2a" id="btn-forget-folder" onclick="forgetPdfFolder()">נתק תיקייה</button>
       </div>
     </div>
     <div class="card">
@@ -907,6 +929,20 @@ textarea { resize: vertical; min-height: 80px; }
   </div>
 </div>
 
+<!-- PDF folder Modal -->
+<div class="modal-overlay" id="modal-folder">
+  <div class="modal" style="max-width:440px">
+    <h3>שמירת PDF בתיקיית הצעות מחיר</h3>
+    <p style="font-size:14px;line-height:1.6">ההצעה נשמרה. כדי שה-PDF יישמר אוטומטית גם בתיקייה, בחר פעם אחת את התיקייה:<br><b>OneDrive ← מסמכים ← TOUCH WOOD ← טאץ ווד עיצוב נוף ← הצעות מחיר</b></p>
+    <p style="font-size:12px;color:#64748b">כשהדפדפן ישאל, אשר "עריכה" / "אפשר בכל ביקור".</p>
+    <div class="modal-actions" style="margin-top:14px">
+      <button class="btn btn-outline" onclick="closeModal('modal-folder');folderPromptDismissed=true">לא עכשיו</button>
+      <button class="btn btn-gold" onclick="pickPdfFolder(true)">📁 בחר תיקייה</button>
+    </div>
+  </div>
+</div>
+<div id="pdf-render" aria-hidden="true"></div>
+
 <!-- Done / actual amount Modal -->
 <div class="modal-overlay" id="modal-done">
   <div class="modal">
@@ -996,9 +1032,12 @@ textarea { resize: vertical; min-height: 80px; }
 // ================================================================
 // STATE
 // ================================================================
+// שדות המסמך שהזמנת העבודה מחזיקה כעותק נפרד (מוגדר לפני טעינת הנתונים)
+const ORDER_DOC_FIELDS = ['clientName','clientPhone','clientAddress','clientEmail','projectDesc','paymentMilestones','notes','tlStart','tlDuration','tlEnd'];
 let quotes = JSON.parse(localStorage.getItem('tw_quotes') || '[]');
 // אין יותר סטטוס טיוטה: כל הצעה שנרשמה נחשבת כנשלחה (נשמר כך בפעם הבאה שההצעה נשמרת)
 quotes.forEach(q => { if (!q.status || q.status==='draft') q.status = 'sent'; });
+quotes.forEach(fillOrderDocFields);
 let editMode = 'quote'; // 'quote' | 'order'
 let previewView = 'auto'; // 'auto' | 'quote'
 let settings = JSON.parse(localStorage.getItem('tw_settings') || 'null') || defaultSettings();
@@ -1116,9 +1155,18 @@ function isQuoteStatus(s) { return s==='draft' || s==='sent'; }
 function isOrderLike(s) { return s==='approved' || s==='order' || s==='done'; }
 function orderTotal(q) { return (q && q.order && q.order.total!==undefined && q.order.total!==null) ? (Number(q.order.total)||0) : ((q&&q.total)||0); }
 function hasActualTotal(q) { return q.actualTotal!==undefined && q.actualTotal!==null && q.actualTotal!==''; }
+// שדות המסמך שהזמנת העבודה מחזיקה כעותק נפרד משלה (ההצעה המקורית לא משתנה כשעורכים את ההזמנה)
+function deepCopy(v) { return v===undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 function snapshotOrder(q) {
-  return { items: JSON.parse(JSON.stringify(q.items||[])), discVal: q.discVal||0, discType: q.discType||'percent', vatRate: (q.vatRate!==undefined?q.vatRate:18),
+  const o = { items: deepCopy(q.items||[]), discVal: q.discVal||0, discType: q.discType||'percent', vatRate: (q.vatRate!==undefined?q.vatRate:18),
     subtotal: q.subtotal||0, discAmt: q.discAmt||0, vatAmt: q.vatAmt||0, total: q.total||0, orderNumber: q.orderNumber||'', date: today() };
+  ORDER_DOC_FIELDS.forEach(f => { if (q[f]!==undefined) o[f] = deepCopy(q[f]); });
+  return o;
+}
+// הזמנות ישנות שנוצרו לפני התיקון: משלימים להן עותק של פרטי המסמך (רק שדות חסרים, בזיכרון; לא נוגעים בהצעה)
+function fillOrderDocFields(q) {
+  if (!q || !q.order) return;
+  ORDER_DOC_FIELDS.forEach(f => { if (q.order[f]===undefined && q[f]!==undefined) q.order[f] = deepCopy(q[f]); });
 }
 function isOrderStatus(s) { return s==='approved' || s==='order'; }
 function actualAmount(q) {
@@ -1206,6 +1254,7 @@ function editCurrentQuote() { openEdit(currentEditId || currentPreviewId); }
 // SETTINGS
 // ================================================================
 function loadSettingsForm() {
+  renderFolderStatus();
   document.getElementById('s-company').value = settings.company||'';
   document.getElementById('s-regno').value = settings.regno||'';
   document.getElementById('s-phone').value = settings.phone||'';
@@ -1744,6 +1793,8 @@ function newQuote() {
 }
 function openEdit(id) {
   const q = quotes.find(x=>x.id===id); if(!q) return;
+  // אחרי שהצעה הפכה להזמנת עבודה ההצעה המקורית נשארת קבועה: עריכה = עריכת ההזמנה בלבד
+  if (isOrderLike(q.status)) return openOrderEdit(id);
   setEditMode('quote');
   currentEditId = id;
   document.getElementById('edit-title').textContent = 'עריכת הצעה ' + (q.number||'') + (isOrderLike(q.status) ? ' (ההצעה המקורית – ההזמנה נערכת בנפרד)' : '');
@@ -2137,7 +2188,19 @@ function openOrderEdit(id) {
   document.getElementById('edit-title').textContent = 'עריכת הזמנת עבודה – ' + (q.number||'') + (q.clientName ? ' / ' + q.clientName : '');
   document.getElementById('o-number').value = o.orderNumber || q.orderNumber || '';
   document.getElementById('o-date').value = o.date || '';
-  document.getElementById('o-hint').textContent = 'השינויים כאן משפיעים רק על ההזמנה. הצעת המחיר המקורית נשארת כפי שהיא (סכום ההצעה: ' + fmt(q.total) + ').';
+  document.getElementById('o-hint').textContent = 'השינויים כאן משפיעים רק על הזמנת העבודה. הצעת המחיר המקורית נשארת קבועה (סכום ההצעה: ' + fmt(q.total) + '). אפשר לראות אותה בתצוגה המקדימה ← "הצג הצעה מקורית".';
+  document.getElementById('o-status').value = (q.status==='approved' ? 'order' : q.status);
+  fillOrderDocFields(q);
+  document.getElementById('f-client-name').value = o.clientName||'';
+  document.getElementById('f-client-phone').value = o.clientPhone||'';
+  document.getElementById('f-client-address').value = o.clientAddress||'';
+  document.getElementById('f-client-email').value = o.clientEmail||'';
+  document.getElementById('f-project-desc').value = o.projectDesc||'';
+  setPaymentMilestones(deepCopy(o.paymentMilestones || settings.defaultMilestones || defaultMilestones()));
+  document.getElementById('f-notes').value = o.notes||'';
+  document.getElementById('tl-start').value = o.tlStart||'';
+  document.getElementById('tl-duration').value = o.tlDuration||'';
+  document.getElementById('tl-end').value = o.tlEnd||'';
   document.getElementById('t-disc-val').value = o.discVal||0;
   document.getElementById('t-disc-type').value = o.discType||'percent';
   document.getElementById('t-vat').value = o.vatRate!==undefined ? o.vatRate : 18;
@@ -2152,12 +2215,31 @@ function saveOrderEdit(andPreview) {
   const it = readItemsAndTotals();
   const on = document.getElementById('o-number').value.trim();
   const prev = quotes[idx].order || {};
-  quotes[idx].order = { ...prev, ...it, orderNumber: on, date: document.getElementById('o-date').value || prev.date || today() };
+  const doc = {
+    clientName: document.getElementById('f-client-name').value.trim(),
+    clientPhone: document.getElementById('f-client-phone').value.trim(),
+    clientAddress: document.getElementById('f-client-address').value.trim(),
+    clientEmail: document.getElementById('f-client-email').value.trim(),
+    projectDesc: document.getElementById('f-project-desc').value.trim(),
+    paymentMilestones: getPaymentMilestones(),
+    notes: document.getElementById('f-notes').value.trim(),
+    tlStart: document.getElementById('tl-start').value,
+    tlDuration: document.getElementById('tl-duration').value,
+    tlEnd: document.getElementById('tl-end').value,
+  };
+  // רק אובייקט ההזמנה מתעדכן. שדות ההצעה (items, total, לקוח, הערות...) לא נוגעים בהם
+  quotes[idx].order = { ...prev, ...deepCopy(it), ...deepCopy(doc), orderNumber: on, date: document.getElementById('o-date').value || prev.date || today() };
   if (on) quotes[idx].orderNumber = on; else delete quotes[idx].orderNumber;
-  if (quotes[idx].status==='approved') quotes[idx].status = 'order';
+  const st = document.getElementById('o-status').value || 'order';
+  quotes[idx].status = st;
+  if (st==='done') {
+    if (!hasActualTotal(quotes[idx])) quotes[idx].actualTotal = orderTotal(quotes[idx]);
+    if (!quotes[idx].executedAt) quotes[idx].executedAt = today();
+  }
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   toast('ההזמנה נשמרה ✓');
   const id = currentEditId;
+  if (isOrderLike(st)) savePdfToFolder(id, 'order');
   setEditMode('quote');
   if (andPreview) openPreview(id); else showList();
 }
@@ -2167,7 +2249,7 @@ function saveQuote(andPreview) {
   if (currentEditId) {
     const idx = quotes.findIndex(q=>q.id===currentEditId);
     if(idx!==-1) {
-      const merged = {...quotes[idx],...data};
+      const merged = {...quotes[idx],...deepCopy(data)};
       if (isOrderLike(merged.status) && !merged.order) merged.order = snapshotOrder(merged);
       if (merged.status==='done') {
         if (!hasActualTotal(merged)) merged.actualTotal = orderTotal(merged);
@@ -2185,6 +2267,7 @@ function saveQuote(andPreview) {
   }
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   toast('נשמר ✓');
+  savePdfToFolder(currentEditId, 'quote');
   if (andPreview) openPreview(currentEditId);
   else showList();
 }
@@ -2201,6 +2284,7 @@ function duplicateQuote(id) {
   delete nq.projectId;
   delete nq.actualTotal;
   delete nq.executedAt;
+  delete nq.pdfNames; // לשכפול יהיה קובץ PDF משלו (לא לדרוס את קובץ ההצעה המקורית)
   quotes.push(nq);
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   toast('שוכפל ✓');
@@ -2303,15 +2387,17 @@ function togglePreviewView() {
   const q = quotes.find(x=>x.id===currentPreviewId); if (!q) return;
   buildPreviewDoc(q); updatePreviewActions(q);
 }
-function docSource(q) {
+function docSource(q, view) {
   // הזמנת עבודה מוצגת לפי פריטי ההזמנה; הצעה מקורית לפי פריטי ההצעה
-  const isOrder = isOrderLike(q.status) && previewView!=='quote';
-  if (isOrder && q.order) return { ...q, items:q.order.items||[], subtotal:q.order.subtotal, discAmt:q.order.discAmt, vatAmt:q.order.vatAmt, vatRate:q.order.vatRate, total:q.order.total, orderNumber:q.order.orderNumber||q.orderNumber, orderDate:q.order.date, _isOrder:true };
+  const v = view || previewView;
+  const isOrder = isOrderLike(q.status) && v!=='quote';
+  if (isOrder && q.order) { const od = {}; ORDER_DOC_FIELDS.forEach(f => { if (q.order[f]!==undefined) od[f] = q.order[f]; });
+    return { ...q, ...od, items:q.order.items||[], subtotal:q.order.subtotal, discAmt:q.order.discAmt, vatAmt:q.order.vatAmt, vatRate:q.order.vatRate, total:q.order.total, orderNumber:q.order.orderNumber||q.orderNumber, orderDate:q.order.date, _isOrder:true }; }
   return { ...q, _isOrder:isOrder };
 }
-function buildPreviewDoc(q0) {
+function buildPreviewDoc(q0, targetId, view) {
   const s = settings;
-  const q = docSource(q0);
+  const q = docSource(q0, view);
   const isOrder = q._isOrder;
   const logoSrc = s.logo||'image2.png';
   const companyLines = [s.phone?'טל: '+s.phone:'', s.email||'', s.address||'', s.regno?'ח.פ: '+s.regno:''].filter(Boolean).join('  |  ');
@@ -2351,7 +2437,7 @@ function buildPreviewDoc(q0) {
     </div>` : '';
   const notesHtml = q.notes ? `<div style="margin-bottom:14px;font-size:12.5px;color:#475569;border-top:1px solid #e2e8f0;padding-top:12px"><strong style="color:#1a3a2a">הערות נוספות:</strong><br><span style="white-space:pre-wrap">${q.notes}</span></div>` : '';
 
-  document.getElementById('quote-doc').innerHTML = `
+  document.getElementById(targetId||'quote-doc').innerHTML = `
     <div class="doc-header">
       <div>
         <img src="${logoSrc}" class="doc-logo" alt="לוגו" onerror="this.style.display='none'">
@@ -2437,10 +2523,24 @@ function buildPreviewDoc(q0) {
 // ================================================================
 // PDF
 // ================================================================
-async function exportPDF() {
-  const q = quotes.find(x=>x.id===currentPreviewId);
-  const name = `${currentDocIsOrder()?'הזמנת_עבודה':'הצעת_מחיר'}_${(q&&q.number)||currentPreviewId}.pdf`;
-  const el = document.getElementById('quote-doc');
+// שם קובץ: שם הלקוח בלבד (בהזמנת עבודה: "<לקוח> הזמנת עבודה"), בלי תווים שאסורים בשם קובץ
+function safeFileBase(name) {
+  let n = String(name||'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+  if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n)) n = n + '_';
+  return n.slice(0, 100).trim();
+}
+function pdfBaseName(q, isOrder) {
+  const client = safeFileBase(isOrder && q.order && q.order.clientName ? q.order.clientName : q.clientName) || safeFileBase(q.number) || 'ללא שם';
+  return isOrder ? client + ' הזמנת עבודה' : client;
+}
+function pdfFileName(q, isOrder) {
+  const kind = isOrder ? 'order' : 'quote';
+  const saved = q.pdfNames && q.pdfNames[kind];
+  const base = pdfBaseName(q, isOrder);
+  if (saved && saved.replace(/( \d+)?\.pdf$/, '') === base) return saved; // אותו קובץ שכבר נשמר להצעה הזאת
+  return base + '.pdf';
+}
+async function renderPdfBlob(el) {
   const canvas = await html2canvas(el,{scale:2,useCORS:true,allowTaint:true,backgroundColor:'#ffffff'});
   const {jsPDF} = window.jspdf;
   const pdf = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
@@ -2449,7 +2549,7 @@ async function exportPDF() {
   const ratio = canvas.width/canvas.height;
   const imgH = pw/ratio;
   if(imgH<=ph) {
-    pdf.addImage(canvas.toDataURL('image/png'),'PNG',10,10,pw,imgH);
+    pdf.addImage(canvas.toDataURL('image/png'),'PNG',10,10,pw,imgH,undefined,'FAST');
   } else {
     const pagePixH = ph*(canvas.width/pw);
     let srcY=0;
@@ -2458,11 +2558,15 @@ async function exportPDF() {
       const sc=document.createElement('canvas'); sc.width=canvas.width; sc.height=sliceH;
       sc.getContext('2d').drawImage(canvas,0,srcY,canvas.width,sliceH,0,0,canvas.width,sliceH);
       if(srcY>0) pdf.addPage();
-      pdf.addImage(sc.toDataURL('image/png'),'PNG',10,10,pw,sliceH*pw/canvas.width);
+      pdf.addImage(sc.toDataURL('image/png'),'PNG',10,10,pw,sliceH*pw/canvas.width,undefined,'FAST');
       srcY+=sliceH;
     }
   }
-  pdf.save(name);
+  return pdf.output('blob');
+}
+async function exportPDF() {
+  const { blob, name } = await buildPdfBlob();
+  downloadBlob(blob, name);
 }
 
 // ================================================================
@@ -2473,32 +2577,96 @@ function currentDocIsOrder() {
   return !!(q && isOrderLike(q.status) && previewView!=='quote');
 }
 async function buildPdfBlob() {
-  const q = quotes.find(x=>x.id===currentPreviewId);
-  const name = `${currentDocIsOrder()?'הזמנת_עבודה':'הצעת_מחיר'}_${(q&&q.number)||currentPreviewId}.pdf`;
-  const el = document.getElementById('quote-doc');
-  const canvas = await html2canvas(el,{scale:2,useCORS:true,allowTaint:true,backgroundColor:'#ffffff'});
-  const {jsPDF} = window.jspdf;
-  const pdf = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-  const pw = pdf.internal.pageSize.getWidth()-20;
-  const ph = pdf.internal.pageSize.getHeight()-20;
-  const ratio = canvas.width/canvas.height;
-  const imgH = pw/ratio;
-  if(imgH<=ph) {
-    pdf.addImage(canvas.toDataURL('image/png'),'PNG',10,10,pw,imgH);
-  } else {
-    const pagePixH = ph*(canvas.width/pw);
-    let srcY=0;
-    while(srcY<canvas.height) {
-      const sliceH=Math.min(pagePixH,canvas.height-srcY);
-      const sc=document.createElement('canvas'); sc.width=canvas.width; sc.height=sliceH;
-      sc.getContext('2d').drawImage(canvas,0,srcY,canvas.width,sliceH,0,0,canvas.width,sliceH);
-      if(srcY>0) pdf.addPage();
-      pdf.addImage(sc.toDataURL('image/png'),'PNG',10,10,pw,sliceH*pw/canvas.width);
-      srcY+=sliceH;
-    }
-  }
-  const blob = pdf.output('blob');
+  const q = quotes.find(x=>x.id===currentPreviewId) || {};
+  const name = pdfFileName(q, currentDocIsOrder());
+  const blob = await renderPdfBlob(document.getElementById('quote-doc'));
   return { blob, name };
+}
+// ---------- שמירת PDF בתיקייה (OneDrive\מסמכים\TOUCH WOOD\טאץ ווד עיצוב נוף\הצעות מחיר) ----------
+// אתר סטטי לא יכול לכתוב לבד לתיקייה במחשב. ב-Chrome/Edge במחשב אפשר לבחור תיקייה פעם אחת (File System Access API).
+// ההרשאה נשמרת במכשיר (IndexedDB, לא בענן). OneDrive מסנכרן את הקובץ משם.
+let _pdfDir = null, folderPromptDismissed = false;
+const FOLDER_SUPPORTED = typeof window.showDirectoryPicker === 'function';
+function idbDirStore(mode, fn) {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('tw_fs', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('h');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => { const tx = r.result.transaction('h', mode); const st = tx.objectStore('h'); const q = fn(st); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); };
+  });
+}
+async function loadPdfFolder() {
+  try { _pdfDir = (await idbDirStore('readonly', st => st.get('pdfDir'))) || null; } catch (e) { _pdfDir = null; }
+  renderFolderStatus();
+}
+async function pickPdfFolder(fromPrompt) {
+  if (!FOLDER_SUPPORTED) { toast('הדפדפן הזה לא תומך בבחירת תיקייה. השתמש ב-Chrome או Edge במחשב'); return; }
+  try {
+    const h = await window.showDirectoryPicker({ id: 'tw-quotes-pdf', mode: 'readwrite', startIn: 'documents' });
+    if (await h.requestPermission({ mode: 'readwrite' }) !== 'granted') { toast('לא ניתנה הרשאת כתיבה לתיקייה'); return; }
+    _pdfDir = h;
+    await idbDirStore('readwrite', st => st.put(h, 'pdfDir'));
+    renderFolderStatus();
+    toast(h.name==='הצעות מחיר' ? 'התיקייה נשמרה ✓' : 'התיקייה נשמרה ✓ (שים לב: שם התיקייה הוא "' + h.name + '")');
+    if (fromPrompt) { closeModal('modal-folder'); if (_pendingFolderSave) { const p = _pendingFolderSave; _pendingFolderSave = null; savePdfToFolder(p.id, p.kind); } }
+  } catch (e) { if (!(e && e.name==='AbortError')) toast('לא הצלחתי לבחור תיקייה: ' + (e && e.message || e)); }
+}
+async function forgetPdfFolder() {
+  _pdfDir = null;
+  try { await idbDirStore('readwrite', st => st.delete('pdfDir')); } catch (e) {}
+  renderFolderStatus(); toast('התיקייה נותקה');
+}
+function renderFolderStatus() {
+  const el = document.getElementById('folder-status'); if (!el) return;
+  const fb = document.getElementById('btn-forget-folder');
+  if (!FOLDER_SUPPORTED) { el.className = 'folder-status warn'; el.textContent = 'במכשיר/דפדפן הזה אין שמירה אוטומטית לתיקייה (זמין ב-Chrome או Edge במחשב). כאן אפשר להוריד PDF ידנית.'; if (fb) fb.style.display='none'; document.getElementById('btn-pick-folder').style.display='none'; return; }
+  if (_pdfDir) { el.className = 'folder-status ' + (_pdfDir.name==='הצעות מחיר' ? 'ok' : 'warn'); el.textContent = '✓ נשמר לתיקייה: ' + _pdfDir.name + (_pdfDir.name==='הצעות מחיר' ? '' : ' (זו לא תיקיית "הצעות מחיר")'); if (fb) fb.style.display=''; }
+  else { el.className = 'folder-status warn'; el.textContent = 'עדיין לא נבחרה תיקייה'; if (fb) fb.style.display='none'; }
+}
+let _pendingFolderSave = null;
+async function savePdfToFolder(id, kind) {
+  if (!FOLDER_SUPPORTED) return;
+  if (!_pdfDir) {
+    if (!folderPromptDismissed) { _pendingFolderSave = { id, kind }; openModal('modal-folder'); }
+    return;
+  }
+  try {
+    // חייב לקרות מיד אחרי הלחיצה על "שמור" (לפני יצירת ה-PDF), אחרת הדפדפן לא יציג בקשת הרשאה
+    let perm = await _pdfDir.queryPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') perm = await _pdfDir.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') { toast('אין הרשאה לתיקייה – ה-PDF לא נשמר בה'); return; }
+    const q = quotes.find(x=>x.id===id); if (!q) return;
+    const isOrder = kind==='order';
+    const host = document.getElementById('pdf-render');
+    buildPreviewDoc(q, 'pdf-render', isOrder ? 'auto' : 'quote');
+    await Promise.all([...host.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+    const blob = await renderPdfBlob(host);
+    host.innerHTML = '';
+    const name = await uniqueFolderName(q, isOrder);
+    const fh = await _pdfDir.getFileHandle(name, { create: true });
+    const w = await fh.createWritable(); await w.write(blob); await w.close();
+    q.pdfNames = { ...(q.pdfNames||{}), [kind]: name };
+    localStorage.setItem('tw_quotes', JSON.stringify(quotes));
+    toast('ה-PDF נשמר בתיקייה: ' + name);
+  } catch (e) {
+    console.error(e); toast('שמירת ה-PDF בתיקייה נכשלה: ' + (e && e.message || e));
+  }
+}
+// לא דורסים קובץ שלא נוצר עבור ההצעה הזאת (למשל קובץ ידני ישן עם אותו שם לקוח, או הצעה אחרת לאותו לקוח)
+async function uniqueFolderName(q, isOrder) {
+  const kind = isOrder ? 'order' : 'quote';
+  const own = pdfFileName(q, isOrder);
+  const base = pdfBaseName(q, isOrder);
+  const takenByOther = n => quotes.some(o => o.id!==q.id && o.pdfNames && Object.values(o.pdfNames).includes(n));
+  if (q.pdfNames && q.pdfNames[kind] === own && !takenByOther(own)) return own;
+  for (let i = 1; i < 100; i++) {
+    const n = i===1 ? base + '.pdf' : `${base} ${i}.pdf`;
+    if (takenByOther(n)) continue;
+    let exists = false;
+    try { await _pdfDir.getFileHandle(n); exists = true; } catch (e) { exists = false; }
+    if (!exists) return n;
+  }
+  return `${base} ${Date.now()}.pdf`;
 }
 
 // ---------- שליחה בוואטסאפ / מייל ----------
@@ -2529,7 +2697,8 @@ function sendTexts(q) {
   const amount = isOrder ? orderTotal(q) : (q.total||0);
   const company = settings.company || "טאץ' ווד עיצוב נוף";
   const hello = `שלום ${q.clientName||''},`;
-  const wa = `${hello}\nמצורפת ${docName} מ${company}.\n\nמספר: ${q.number||''}\nסכום: ${fmt(amount)}\n\nבברכה,\n${company}${settings.phone?'\n'+settings.phone:''}`;
+  const qd = docSource(q);
+  const wa = `שלום ${qd.clientName||''}, מצורפת ${isOrder?'הזמנת עבודה':'הצעת מחיר'} מטאץ' ווד עיצוב נוף. בברכה, לירון אסא`;
   const subject = `${isOrder?'הזמנת עבודה':'הצעת מחיר'} ${q.number||''} – ${company}`;
   const body = `${hello}\n\nמצורפת ${docName} שלנו מספר ${q.number||''} בסך ${fmt(amount)}.\nנשמח לעמוד לרשותך בכל שאלה.\n\nבברכה,\n${company}\n${settings.phone||''}`;
   return { wa, subject, body };
@@ -2545,8 +2714,10 @@ async function shareSendPdf(kind) {
   if (!_sendPdf) return;
   const q = quotes.find(x=>x.id===currentPreviewId) || {};
   const t = sendTexts(q);
+  const text = kind==='mail' ? t.body : t.wa;
+  try { navigator.clipboard && navigator.clipboard.writeText(text).catch(()=>{}); } catch (e) {}
   try {
-    await navigator.share({ files: [_sendPdf.file], title: t.subject, text: kind==='mail' ? t.body : t.wa });
+    await navigator.share({ files: [_sendPdf.file], title: t.subject, text });
   } catch (e) {
     if (e && e.name==='AbortError') return;
     toast('השיתוף לא הצליח. הורד את ה-PDF ושלח אותו ידנית');
@@ -2569,19 +2740,30 @@ function renderSendOptions(kind, q) {
   const box = document.getElementById('send-modal-body');
   const t = sendTexts(q);
   const mobile = isMobileDevice();
-  const share = canShareFiles() && mobile;
+  const canFiles = canShareFiles();
+  const share = canFiles && mobile;
   const esc2 = v => String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
   let html = '<div class="send-opts">';
   if (kind==='wa') {
-    const ph = waPhone(q.clientPhone);
+    const ph = waPhone(docSource(q).clientPhone);
     const textQ = encodeURIComponent(t.wa);
     const appUrl = `https://api.whatsapp.com/send?${ph?'phone='+ph+'&':''}text=${textQ}`;
     const webUrl = `https://web.whatsapp.com/send?${ph?'phone='+ph+'&':''}text=${textQ}`;
-    if (share) html += `<button class="btn" style="background:#25D366;color:white" onclick="shareSendPdf('wa')">📎 שתף את ה-PDF (בחר וואטסאפ)</button>`;
-    html += `<a class="btn" style="background:${share?'#e7f9ee':'#25D366'};color:${share?'#166534':'white'}" href="${esc2(appUrl)}" target="_blank" rel="noopener" id="send-wa-link">💬 פתח צ'אט ${ph?'עם הלקוח':''} עם ההודעה</a>`;
-    if (!mobile) html += `<a class="btn btn-outline" href="${esc2(webUrl)}" target="_blank" rel="noopener" id="send-waweb-link">🌐 וואטסאפ ווב (בדפדפן)</a>`;
-    html += `<button class="btn btn-outline" onclick="downloadSendPdf()">⬇ הורד את ה-PDF</button></div>`;
-    html += `<div class="send-hint">${!ph?'<b>אין מספר טלפון ללקוח</b> – וואטסאפ יבקש לבחור איש קשר.<br>':''}${share?'בטלפון: "שתף את ה-PDF" שולח את הקובץ עצמו. אחריו אפשר לשלוח גם את ההודעה.':'וואטסאפ לא מאפשר לצרף קובץ דרך קישור: ה-PDF ירד למחשב, ואז בצ\'אט לוחצים על 📎 (או גוררים את הקובץ לחלון).'}</div>`;
+    const fname = esc2(_sendPdf ? _sendPdf.name : '');
+    if (share) {
+      // טלפון: שיתוף אמיתי של הקובץ + ההודעה. בוחרים וואטסאפ ואת הלקוח
+      html += `<button class="btn" style="background:#25D366;color:white" onclick="shareSendPdf('wa')" id="send-wa-share">📎 שלח PDF + הודעה בוואטסאפ</button>`;
+      html += `<a class="btn" style="background:#e7f9ee;color:#166534" href="${esc2(appUrl)}" target="_blank" rel="noopener" id="send-wa-link">💬 רק הודעה (בלי קובץ) ${ph?'לצ\'אט של הלקוח':''}</a>`;
+    } else {
+      // מחשב: וואטסאפ ווב לא מקבל קובץ דרך קישור. ה-PDF יורד, הצ'אט נפתח עם ההודעה, ומצרפים ב-📎
+      html += `<a class="btn" style="background:#25D366;color:white" href="${esc2(webUrl)}" target="_blank" rel="noopener" id="send-waweb-link">💬 פתח וואטסאפ ${ph?'בצ\'אט של הלקוח':''} עם ההודעה</a>`;
+      if (canFiles) html += `<button class="btn btn-outline" onclick="shareSendPdf('wa')" id="send-wa-share">📎 שתף PDF דרך Windows (אם מותקנת אפליקציית WhatsApp)</button>`;
+      html += `<a class="btn btn-outline" href="${esc2(appUrl)}" target="_blank" rel="noopener" id="send-wa-link">📱 פתח באפליקציית WhatsApp</a>`;
+    }
+    html += `<button class="btn btn-outline" onclick="downloadSendPdf()">⬇ הורד את ה-PDF${share?'':' שוב'}</button></div>`;
+    html += `<div class="send-hint">${!ph?'<b>אין מספר טלפון ללקוח</b> – וואטסאפ יבקש לבחור איש קשר.<br>':''}${share
+      ? 'לוחצים "שלח PDF + הודעה", בוחרים וואטסאפ ואת הלקוח. הקובץ נשלח עם ההודעה. ההודעה גם מועתקת, כך שאם היא לא מופיעה אפשר להדביק אותה.'
+      : `במחשב וואטסאפ לא מאפשר לצרף קובץ אוטומטית. הקובץ <b>${fname}</b> כבר ירד למחשב (תיקיית ההורדות). בצ'אט שנפתח לוחצים <b>📎 ← מסמך</b> ובוחרים אותו (או גוררים אותו לחלון), ואז שולחים.`}</div>`;
   } else {
     const to = q.clientEmail||'';
     const from = ((settings.email||'') || 'touchwood752@gmail.com').trim();
@@ -2876,6 +3058,7 @@ function saveProfit() {
   dl.innerHTML = ['aluminum','wood','misc'].flatMap(g => MATERIALS[g]||[]).map(m => `<option value="${esc(m.title)}">`).join('');
 })();
 renderList();
+loadPdfFolder();
 </script>
 </body>
 </html>
