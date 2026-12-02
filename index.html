@@ -984,7 +984,7 @@ textarea { resize: vertical; min-height: 80px; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '6.4';
+  window.TW_APP_VERSION = '6.5';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2790,7 +2790,9 @@ function sendTexts(q) {
   const wa = `שלום ${name}, מצורפת ${docKind} מטאץ' ווד עיצוב נוף.${link?'\n'+link:''}\nבברכה, לירון אסא`;
   const subject = `${docKind} מטאץ' ווד עיצוב נוף – ${name}`.replace(/\s–\s$/,'').trim();
   const body = `שלום ${name},\nמצורפת ${docKind} מטאץ' ווד עיצוב נוף.${link?'\n'+link:''}\n\nבברכה,\nלירון אסא`;
-  return { wa, subject, body };
+  const linkKind = isOrder ? 'להזמנת העבודה' : 'להצעת המחיר';
+  const gmailBody = `שלום ${name},\nלהלן קישור ${linkKind} מטאץ' ווד עיצוב נוף:${link?'\n'+link:''}\n\nבברכה,\nלירון אסא`;
+  return { wa, subject, body, gmailBody };
 }
 function downloadBlob(blob, name) {
   const url = URL.createObjectURL(blob);
@@ -2799,10 +2801,13 @@ function downloadBlob(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
 }
 function downloadSendPdf() { if (_sendPdf) downloadBlob(_sendPdf.blob, _sendPdf.name); }
+function mailAttachShare() {
+  return isMobileDevice() && canShareFiles();
+}
 function copySendText() {
   const q = quotes.find(x=>x.id===currentPreviewId) || {};
   const t = sendTexts(q);
-  const text = (_sendKind==='mail') ? t.body : t.wa;
+  const text = (_sendKind==='mail') ? (mailAttachShare() ? t.body : t.gmailBody) : t.wa;
   const go = () => toast('ההודעה הועתקה');
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(go).catch(()=>prompt('העתק את ההודעה:', text));
   else prompt('העתק את ההודעה:', text);
@@ -2892,8 +2897,8 @@ function renderSendOptions(kind, q) {
     html += `<div class="send-hint">${!ph?'אין מספר טלפון ללקוח – וואטסאפ יבקש לבחור איש קשר.':(_sendShare && _sendShare.url)?'ההודעה כוללת קישור למסמך, והועתקה.':'ההודעה הועתקה. צרפו את ה-PDF ידנית אם הקישור חסר.'}</div>`;
   } else {
     const to = (docSource(q).clientEmail||q.clientEmail||'').trim();
-    const gmail = gmailComposeUrl(to, t.subject, t.body);
-    try { navigator.clipboard && navigator.clipboard.writeText(t.body).catch(()=>{}); } catch (e) {}
+    const gmail = gmailComposeUrl(to, t.subject, t.gmailBody);
+    try { navigator.clipboard && navigator.clipboard.writeText(share ? t.body : t.gmailBody).catch(()=>{}); } catch (e) {}
     if (share) {
       html += `<button class="btn" style="background:#2563eb;color:white" onclick="shareSendPdf('mail')" id="send-mail-share">📎 שלח PDF + הודעה במייל</button>`;
     } else {
