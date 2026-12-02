@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <title>טאץ' ווד – הצעות מחיר</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -541,6 +543,7 @@ textarea { resize: vertical; min-height: 80px; }
 
   <!-- ===== PREVIEW ===== -->
   <div class="screen main" id="screen-preview">
+    <div id="preview-quote-bar" class="folder-status" style="display:none;margin-bottom:12px"></div>
     <div class="preview-actions">
       <h2>תצוגה מקדימה</h2>
       <button class="btn btn-outline btn-sm" onclick="editCurrentQuote()">✏ עריכה</button>
@@ -684,7 +687,7 @@ textarea { resize: vertical; min-height: 80px; }
       <h2 style="font-size:22px;font-weight:700;color:#1a3a2a">הגדרות חברה</h2>
     </div>
     <div class="card">
-      <div class="card-title">💾 סנכרון בין מכשירים</div>
+      <div class="card-title">💾 סנכרון בין מכשירים <small style="font-weight:500;color:#94a3b8;margin-right:8px" id="app-version-label"></small></div>
       <p style="font-size:13px;color:#64748b;margin:0 0 12px">כדי שהמכשיר השני יראה את אותם נתונים, העתק את הקישור ופתח אותו בטלפון.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
         <button class="btn btn-primary" onclick="copySyncLink()">🔗 העתק קישור סנכרון</button>
@@ -893,6 +896,13 @@ textarea { resize: vertical; min-height: 80px; }
 <datalist id="mat-list"></datalist>
 
 <!-- Delete Modal -->
+<div class="screen main" id="screen-share" style="text-align:center;padding:48px 20px;max-width:560px;margin:0 auto">
+  <h2 id="share-title" style="color:#1a3a2a;margin-bottom:8px">הצעת מחיר</h2>
+  <p id="share-company" style="color:#64748b;margin-bottom:18px"></p>
+  <p id="share-status" style="color:#64748b;margin-bottom:18px">טוען את המסמך...</p>
+  <a class="btn btn-gold" id="share-download" style="display:none">⬇ הורד PDF</a>
+</div>
+
 <div class="modal-overlay" id="modal-delete">
   <div class="modal">
     <h3>מחיקת הצעה</h3>
@@ -972,11 +982,17 @@ textarea { resize: vertical; min-height: 80px; }
   const _setItem = Storage.prototype.setItem;
   const _getItem = Storage.prototype.getItem;
   const params = new URLSearchParams(location.search);
-  let syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
-  if (!syncKey) {
-    syncKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  const shareId = params.get('d');
+  window.TW_SHARE_ID = shareId || '';
+  window.TW_APP_VERSION = '6.1';
+  let syncKey = null;
+  if (!shareId) {
+    syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
+    if (!syncKey) {
+      syncKey = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    }
+    _setItem.call(localStorage, 'tw_sync_key', syncKey);
   }
-  _setItem.call(localStorage, 'tw_sync_key', syncKey);
   const cloud = { db: null, fs: null };
 
   Storage.prototype.setItem = function(k, v) {
@@ -1014,16 +1030,59 @@ textarea { resize: vertical; min-height: 80px; }
       .catch(() => prompt('העתק את הקישור:', url));
   };
 
+  function newShareToken() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function blobToBase64(blob) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => {
+        const t = String(r.result||'');
+        const i = t.indexOf(',');
+        res(i>=0 ? t.slice(i+1) : t);
+      };
+      r.onerror = rej;
+      r.readAsDataURL(blob);
+    });
+  }
+  function shareDocRef(token) {
+    return cloud.fs.doc(cloud.db, 'sync', token, 'data', 'share');
+  }
+  function publicAppUrl(token) {
+    const path = (location.pathname||'/').replace(/index\.html$/, '');
+    return location.origin + path + '?d=' + token;
+  }
+  // קישור ציבורי למסמך: נשמר במסמך Firestore נפרד (מפתח אקראי, לא מפתח הסנכרון של העסק)
+  window.twPublishPdf = async function(blob, name, meta) {
+    if (!cloud.db) throw new Error('אין חיבור לענן');
+    const token = newShareToken();
+    const b64 = await blobToBase64(blob);
+    if (b64.length > 900000) throw new Error('הקובץ גדול מדי לשליחה כקישור');
+    const payload = JSON.stringify({ name: name||'document.pdf', mime:'application/pdf', pdf:b64, created:Date.now(), ...(meta||{}) });
+    await cloud.fs.setDoc(shareDocRef(token), { value: payload, updated: Date.now() });
+    return { token, url: publicAppUrl(token), name: name||'document.pdf' };
+  };
+  window.twFetchShare = async function(token) {
+    if (!cloud.db) throw new Error('אין חיבור לענן');
+    const snap = await cloud.fs.getDoc(shareDocRef(token));
+    if (!snap.exists()) throw new Error('המסמך לא נמצא או שפג תוקפו');
+    const raw = snap.data().value;
+    return typeof raw === 'string' ? JSON.parse(raw) : raw;
+  };
+
   async function init() {
     try {
       const appMod = await import(FB + 'firebase-app.js');
       cloud.fs = await import(FB + 'firebase-firestore.js');
       const app = appMod.initializeApp(FB_CONFIG);
       cloud.db = cloud.fs.getFirestore(app);
+      if (shareId) { window.twFirebaseReady = true; return; }
       await cloudPull();
     } catch (e) {
-      alert('שגיאה בחיבור לענן: ' + e.message);
+      if (!shareId) alert('שגיאה בחיבור לענן: ' + e.message);
+      else window.twFirebaseError = e.message||String(e);
     }
+    window.twFirebaseReady = true;
   }
   init();
 })();
@@ -1168,6 +1227,16 @@ function fillOrderDocFields(q) {
   if (!q || !q.order) return;
   ORDER_DOC_FIELDS.forEach(f => { if (q.order[f]===undefined && q[f]!==undefined) q.order[f] = deepCopy(q[f]); });
 }
+function quoteCore(q) {
+  const o = { items:q.items, subtotal:q.subtotal, discAmt:q.discAmt, vatAmt:q.vatAmt, vatRate:q.vatRate, total:q.total, discVal:q.discVal, discType:q.discType };
+  ORDER_DOC_FIELDS.forEach(f => { o[f] = q[f]; });
+  return JSON.stringify(o);
+}
+function restoreQuoteCore(q, json) {
+  const o = JSON.parse(json);
+  ['items','subtotal','discAmt','vatAmt','vatRate','total','discVal','discType'].forEach(k => { q[k] = o[k]; });
+  ORDER_DOC_FIELDS.forEach(f => { q[f] = o[f]; });
+}
 function isOrderStatus(s) { return s==='approved' || s==='order'; }
 function actualAmount(q) {
   return hasActualTotal(q) ? (parseFloat(q.actualTotal)||0) : orderTotal(q);
@@ -1254,6 +1323,8 @@ function editCurrentQuote() { openEdit(currentEditId || currentPreviewId); }
 // SETTINGS
 // ================================================================
 function loadSettingsForm() {
+  const vl = document.getElementById('app-version-label');
+  if (vl) vl.textContent = 'גרסה ' + (window.TW_APP_VERSION||'');
   renderFolderStatus();
   document.getElementById('s-company').value = settings.company||'';
   document.getElementById('s-regno').value = settings.regno||'';
@@ -1716,12 +1787,12 @@ function listAmountCell(q) {
   if (!isOrderLike(q.status)) return `<strong style="color:#1a3a2a">${fmt(quoteT)}</strong>`;
   const ordT = orderTotal(q);
   if (q.status!=='done') {
-    return `<div class="amt-lines"><strong style="color:#92400e">${fmt(ordT)}</strong><small>הזמנה</small>${Math.abs(ordT-quoteT)>0.005?`<small>הצעה: ${fmt(quoteT)}</small>`:''}</div>`;
+    return `<div class="amt-lines"><strong style="color:#92400e">${fmt(ordT)}</strong><small>הזמנה</small><small>הצעה: ${fmt(quoteT)}</small></div>`;
   }
   const actual = actualAmount(q);
   const diff = amountDiffHtml(actual, ordT);
   const date = q.executedAt ? `<small>בוצע: ${fmtDate(q.executedAt)}</small>` : '';
-  return `<div class="amt-lines"><strong style="color:#0f766e">${fmt(actual)}</strong><small>בפועל</small><small>הזמנה: ${fmt(ordT)}</small>${Math.abs(ordT-quoteT)>0.005?`<small>הצעה: ${fmt(quoteT)}</small>`:''}${diff?`<small>${diff}</small>`:''}${date}</div>`;
+  return `<div class="amt-lines"><strong style="color:#0f766e">${fmt(actual)}</strong><small>בפועל</small><small>הזמנה: ${fmt(ordT)}</small><small>הצעה: ${fmt(quoteT)}</small>${diff?`<small>${diff}</small>`:''}${date}</div>`;
 }
 function renderList() {
   renderStats();
@@ -2230,14 +2301,20 @@ function saveOrderEdit(andPreview) {
   // רק אובייקט ההזמנה מתעדכן. שדות ההצעה (items, total, לקוח, הערות...) לא נוגעים בהם
   quotes[idx].order = { ...prev, ...deepCopy(it), ...deepCopy(doc), orderNumber: on, date: document.getElementById('o-date').value || prev.date || today() };
   if (on) quotes[idx].orderNumber = on; else delete quotes[idx].orderNumber;
+  const frozen = quoteCore(quotes[idx]);
   const st = document.getElementById('o-status').value || 'order';
   quotes[idx].status = st;
   if (st==='done') {
     if (!hasActualTotal(quotes[idx])) quotes[idx].actualTotal = orderTotal(quotes[idx]);
     if (!quotes[idx].executedAt) quotes[idx].executedAt = today();
   }
+  const afterCore = quoteCore(quotes[idx]);
+  if (afterCore !== frozen) {
+    restoreQuoteCore(quotes[idx], frozen);
+    console.error('saveOrderEdit blocked a write to the original quote');
+  }
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
-  toast('ההזמנה נשמרה ✓');
+  toast('ההזמנה נשמרה ✓  |  הצעת המחיר המקורית נשארה ' + fmt(quotes[idx].total));
   const id = currentEditId;
   if (isOrderLike(st)) savePdfToFolder(id, 'order');
   setEditMode('quote');
@@ -2362,6 +2439,19 @@ function updatePreviewActions(q) {
   const tg = document.getElementById('btn-preview-toggle');
   tg.style.display = (isOrderLike(q.status) && q.order) ? '' : 'none';
   tg.textContent = previewView==='quote' ? 'הצג הזמנת עבודה' : 'הצג הצעה מקורית';
+  const bar = document.getElementById('preview-quote-bar');
+  if (bar) {
+    if (isOrderLike(q.status)) {
+      bar.style.display = '';
+      if (previewView==='quote') {
+        bar.className = 'folder-status ok';
+        bar.innerHTML = 'מציג את <b>הצעת המחיר המקורית</b> (סכום: '+fmt(q.total)+'). זה המסמך שנשלח ללקוח, והוא לא משתנה כשעורכים את ההזמנה.';
+      } else {
+        bar.className = 'folder-status' + (Math.abs(orderTotal(q)-(q.total||0))>0.005 ? ' warn' : ' ok');
+        bar.innerHTML = 'מציג את <b>הזמנת העבודה</b> (סכום: '+fmt(orderTotal(q))+'). הצעת המחיר המקורית נשארה '+fmt(q.total)+'.';
+      }
+    } else { bar.style.display='none'; }
+  }
   if (isOrderStatus(q.status)) {
     doneBtn.style.display = '';
     doneBtn.textContent = '✓ סמן כבוצע';
@@ -2676,6 +2766,7 @@ async function uniqueFolderName(q, isOrder) {
 // גם navigator.share הופעל אחרי ההמתנה ונכשל. mailto לא עושה כלום כשאין תוכנת דואר מוגדרת ב-Windows.
 // הפתרון: חלון שליחה שבו כל פעולה היא לחיצה ישירה (קישור אמיתי / שיתוף) על PDF שכבר הוכן.
 let _sendPdf = null; // { id, view, blob, name, file }
+let _sendShare = null; // { token, url, name }
 function waPhone(raw) {
   let d = String(raw||'').replace(/\D/g,'');
   if (d.startsWith('00')) d = d.slice(2);
@@ -2698,7 +2789,8 @@ function sendTexts(q) {
   const company = settings.company || "טאץ' ווד עיצוב נוף";
   const hello = `שלום ${q.clientName||''},`;
   const qd = docSource(q);
-  const wa = `שלום ${qd.clientName||''}, מצורפת ${isOrder?'הזמנת עבודה':'הצעת מחיר'} מטאץ' ווד עיצוב נוף. בברכה, לירון אסא`;
+  const link = (_sendShare && _sendShare.url) || '';
+  const wa = `שלום ${qd.clientName||''}, מצורפת ${isOrder?'הזמנת עבודה':'הצעת מחיר'} מטאץ' ווד עיצוב נוף.${link?'\n'+link:''}\nבברכה, לירון אסא`;
   const subject = `${isOrder?'הזמנת עבודה':'הצעת מחיר'} ${q.number||''} – ${company}`;
   const body = `${hello}\n\nמצורפת ${docName} שלנו מספר ${q.number||''} בסך ${fmt(amount)}.\nנשמח לעמוד לרשותך בכל שאלה.\n\nבברכה,\n${company}\n${settings.phone||''}`;
   return { wa, subject, body };
@@ -2710,6 +2802,13 @@ function downloadBlob(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
 }
 function downloadSendPdf() { if (_sendPdf) downloadBlob(_sendPdf.blob, _sendPdf.name); }
+function copySendText() {
+  const q = quotes.find(x=>x.id===currentPreviewId) || {};
+  const t = sendTexts(q);
+  const go = () => toast('ההודעה הועתקה');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.wa).then(go).catch(()=>prompt('העתק את ההודעה:', t.wa));
+  else prompt('העתק את ההודעה:', t.wa);
+}
 async function shareSendPdf(kind) {
   if (!_sendPdf) return;
   const q = quotes.find(x=>x.id===currentPreviewId) || {};
@@ -2732,10 +2831,19 @@ function openSendModal(kind) {
   const view = previewView;
   const ready = (_sendPdf && _sendPdf.id===q.id && _sendPdf.view===view && _sendPdf.ver===JSON.stringify(docSource(q)).length) ? Promise.resolve(_sendPdf)
     : buildPdfBlob().then(({blob, name}) => (_sendPdf = { id:q.id, view, ver: JSON.stringify(docSource(q)).length, blob, name, file: new File([blob], name, { type:'application/pdf' }) }));
-  ready.then(() => renderSendOptions(kind, q)).catch(() => {
+  ready.then(async (pdf) => {
+    _sendShare = (_sendShare && _sendShare.id===q.id && _sendShare.view===view && _sendShare.name===pdf.name) ? _sendShare : null;
+    if (kind==='wa' && !_sendShare && typeof window.twPublishPdf === 'function') {
+      box.innerHTML = '<p style="color:#64748b">מכין קישור למסמך...</p>';
+      try { _sendShare = { ...await window.twPublishPdf(pdf.blob, pdf.name, { clientName:q.clientName, number:q.number, kind: currentDocIsOrder()?'order':'quote' }), id:q.id, view }; }
+      catch (e) { console.error(e); _sendShare = null; _sendShareError = (e && e.message) || String(e); }
+    }
+    renderSendOptions(kind, q);
+  }).catch(() => {
     box.innerHTML = '<p style="color:#b91c1c">לא הצלחתי להכין PDF. נסה שוב.</p>';
   });
 }
+let _sendShareError = null;
 function renderSendOptions(kind, q) {
   const box = document.getElementById('send-modal-body');
   const t = sendTexts(q);
@@ -2747,23 +2855,29 @@ function renderSendOptions(kind, q) {
   if (kind==='wa') {
     const ph = waPhone(docSource(q).clientPhone);
     const textQ = encodeURIComponent(t.wa);
-    const appUrl = `https://api.whatsapp.com/send?${ph?'phone='+ph+'&':''}text=${textQ}`;
+    // קישור ישיר לאפליקציה – בלי דף הנחיתה של wa.me / api.whatsapp.com (בוואטסאפ Business במחשב הדף רק מעלה את האפליקציה בלי הצ'אט)
+    const appUrl = `whatsapp://send?${ph?'phone='+ph+'&':''}text=${textQ}`;
     const webUrl = `https://web.whatsapp.com/send?${ph?'phone='+ph+'&':''}text=${textQ}`;
     const fname = esc2(_sendPdf ? _sendPdf.name : '');
+    const linkNote = _sendShare && _sendShare.url
+      ? 'ההודעה כוללת קישור להצעת המחיר (PDF) שהלקוח יכול לפתוח.'
+      : 'לא הצלחתי ליצור קישור למסמך' + (_sendShareError?': '+esc2(_sendShareError):'') + '. צריך לצרף את קובץ ה-PDF ידנית.';
+    try { navigator.clipboard && navigator.clipboard.writeText(t.wa).catch(()=>{}); } catch (e) {}
     if (share) {
-      // טלפון: שיתוף אמיתי של הקובץ + ההודעה. בוחרים וואטסאפ ואת הלקוח
       html += `<button class="btn" style="background:#25D366;color:white" onclick="shareSendPdf('wa')" id="send-wa-share">📎 שלח PDF + הודעה בוואטסאפ</button>`;
-      html += `<a class="btn" style="background:#e7f9ee;color:#166534" href="${esc2(appUrl)}" target="_blank" rel="noopener" id="send-wa-link">💬 רק הודעה (בלי קובץ) ${ph?'לצ\'אט של הלקוח':''}</a>`;
+      html += `<a class="btn" style="background:#e7f9ee;color:#166534" href="${esc2(appUrl)}" id="send-wa-app">💬 פתח בצ'אט באפליקציה (עם קישור למסמך)</a>`;
     } else {
-      // מחשב: וואטסאפ ווב לא מקבל קובץ דרך קישור. ה-PDF יורד, הצ'אט נפתח עם ההודעה, ומצרפים ב-📎
-      html += `<a class="btn" style="background:#25D366;color:white" href="${esc2(webUrl)}" target="_blank" rel="noopener" id="send-waweb-link">💬 פתח וואטסאפ ${ph?'בצ\'אט של הלקוח':''} עם ההודעה</a>`;
-      if (canFiles) html += `<button class="btn btn-outline" onclick="shareSendPdf('wa')" id="send-wa-share">📎 שתף PDF דרך Windows (אם מותקנת אפליקציית WhatsApp)</button>`;
-      html += `<a class="btn btn-outline" href="${esc2(appUrl)}" target="_blank" rel="noopener" id="send-wa-link">📱 פתח באפליקציית WhatsApp</a>`;
+      html += `<a class="btn" style="background:#25D366;color:white" href="${esc2(appUrl)}" id="send-wa-app">💬 פתח בצ'אט באפליקציה (WhatsApp Business)</a>`;
+      html += `<a class="btn btn-outline" href="${esc2(webUrl)}" target="_blank" rel="noopener" id="send-waweb-link">🌐 פתח בצ'אט בוואטסאפ ווב</a>`;
+      if (canFiles) html += `<button class="btn btn-outline" onclick="shareSendPdf('wa')" id="send-wa-share">📎 שתף את ה-PDF דרך Windows</button>`;
     }
-    html += `<button class="btn btn-outline" onclick="downloadSendPdf()">⬇ הורד את ה-PDF${share?'':' שוב'}</button></div>`;
-    html += `<div class="send-hint">${!ph?'<b>אין מספר טלפון ללקוח</b> – וואטסאפ יבקש לבחור איש קשר.<br>':''}${share
-      ? 'לוחצים "שלח PDF + הודעה", בוחרים וואטסאפ ואת הלקוח. הקובץ נשלח עם ההודעה. ההודעה גם מועתקת, כך שאם היא לא מופיעה אפשר להדביק אותה.'
-      : `במחשב וואטסאפ לא מאפשר לצרף קובץ אוטומטית. הקובץ <b>${fname}</b> כבר ירד למחשב (תיקיית ההורדות). בצ'אט שנפתח לוחצים <b>📎 ← מסמך</b> ובוחרים אותו (או גוררים אותו לחלון), ואז שולחים.`}</div>`;
+    html += `<button class="btn btn-outline" onclick="downloadSendPdf()">⬇ הורד את ה-PDF${share?'':' שוב'}</button>`;
+    html += `<button class="btn btn-outline" onclick="copySendText()">📋 העתק את ההודעה</button></div>`;
+    html += `<div class="send-hint">${!ph?'<b>אין מספר טלפון ללקוח</b> – וואטסאפ יבקש לבחור איש קשר.<br>':''}${linkNote} `;
+    html += share
+      ? 'בטלפון עדיף "שלח PDF + הודעה" (בוחרים וואטסאפ Business). ההודעה גם מועתקת.'
+      : `אם האפליקציה רק עולה בלי הצ'אט – השתמשו בוואטסאפ ווב. הקובץ <b>${fname}</b> ירד למחשב, ואפשר גם לצרף אותו ב-📎. ההודעה הועתקה.`;
+    html += '</div>';
   } else {
     const to = q.clientEmail||'';
     const from = ((settings.email||'') || 'touchwood752@gmail.com').trim();
@@ -3057,8 +3171,45 @@ function saveProfit() {
   const dl = document.getElementById('mat-list');
   dl.innerHTML = ['aluminum','wood','misc'].flatMap(g => MATERIALS[g]||[]).map(m => `<option value="${esc(m.title)}">`).join('');
 })();
-renderList();
-loadPdfFolder();
+if (window.TW_SHARE_ID) {
+  showPublicShare(window.TW_SHARE_ID);
+} else {
+  renderList();
+  loadPdfFolder();
+}
+
+async function showPublicShare(token) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const sc = document.getElementById('screen-share');
+  sc.classList.add('active');
+  const nav = document.getElementById('breadcrumb'); if (nav) nav.style.display='none';
+  const status = document.getElementById('share-status');
+  const btn = document.getElementById('share-download');
+  const waitReady = async () => {
+    for (let i=0;i<50;i++) { if (window.twFirebaseReady || window.twFirebaseError) return; await new Promise(r=>setTimeout(r,100)); }
+  };
+  try {
+    await waitReady();
+    if (window.twFirebaseError && !window.twFetchShare) throw new Error(window.twFirebaseError);
+    const data = await window.twFetchShare(token);
+    const bin = atob(data.pdf||'');
+    const bytes = new Uint8Array(bin.length);
+    for (let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+    const blob = new Blob([bytes], { type: data.mime||'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const name = data.name || 'document.pdf';
+    document.getElementById('share-title').textContent = (data.kind==='order'?'הזמנת עבודה':'הצעת מחיר') + (data.clientName?(' – '+data.clientName):'');
+    document.getElementById('share-company').textContent = "טאץ' ווד עיצוב נוף";
+    status.textContent = 'המסמך מוכן להורדה.';
+    btn.href = url; btn.download = name; btn.style.display = '';
+    // הורדה אוטומטית; אם הדפדפן חוסם, נשאר הכפתור
+    const a = document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) {
+    status.textContent = 'לא הצלחתי לפתוח את המסמך. בקשו מטאץ\' ווד לשלוח שוב את הקישור.';
+    status.style.color = '#b91c1c';
+    console.error(e);
+  }
+}
 </script>
 </body>
 </html>
