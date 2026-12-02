@@ -984,7 +984,7 @@ textarea { resize: vertical; min-height: 80px; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '6.2';
+  window.TW_APP_VERSION = '6.3';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2847,26 +2847,6 @@ let _sendShareError = null;
 function waAppDeepLink(ph, text) {
   return 'whatsapp://send?' + (ph ? 'phone=' + ph + '&' : '') + 'text=' + encodeURIComponent(text);
 }
-function waWebDirect(ph, text) {
-  return 'https://web.whatsapp.com/send/?phone=' + (ph||'') + '&text=' + encodeURIComponent(text) + '&type=phone_number&app_absent=0';
-}
-function waWebClickToChat(ph, text) {
-  // app_absent=1: לא מנסים לפתוח אפליקציית דסקטופ; נפתח בלשונית רגילה (לא נתפסת ע"י וואטסאפ ווב שכבר פתוח) ואז ממשיכים לווב עם הפרמטרים
-  return 'https://api.whatsapp.com/send/?phone=' + (ph||'') + '&text=' + encodeURIComponent(text) + '&type=phone_number&app_absent=1';
-}
-function openExternalUrl(url) {
-  const a = document.createElement('a');
-  a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-  document.body.appendChild(a); a.click(); a.remove();
-}
-function openWhatsAppWeb(ev) {
-  ev.preventDefault();
-  const url = ev.currentTarget.getAttribute('href');
-  const w = window.open(url, '_blank', 'noopener,noreferrer');
-  if (!w) openExternalUrl(url);
-  toast('אם הצ\u05d0ט לא נפתח, חפשו את הלקוח והדביקו את ההודעה (Ctrl+V)');
-  return false;
-}
 function openWhatsAppApp(ev) {
   ev.preventDefault();
   const url = ev.currentTarget.getAttribute('href');
@@ -2884,29 +2864,15 @@ function renderSendOptions(kind, q) {
   let html = '<div class="send-opts">';
   if (kind==='wa') {
     const ph = waPhone(docSource(q).clientPhone);
-    const textQ = encodeURIComponent(t.wa);
     const appUrl = waAppDeepLink(ph, t.wa);
-    const webUrl = waWebClickToChat(ph, t.wa);
-    const fname = esc2(_sendPdf ? _sendPdf.name : '');
-    const linkNote = _sendShare && _sendShare.url
-      ? 'ההודעה כוללת קישור להצעת המחיר (PDF) שהלקוח יכול לפתוח.'
-      : 'לא הצלחתי ליצור קישור למסמך' + (_sendShareError?': '+esc2(_sendShareError):'') + '. צריך לצרף את קובץ ה-PDF ידנית.';
     try { navigator.clipboard && navigator.clipboard.writeText(t.wa).catch(()=>{}); } catch (e) {}
     if (share) {
       html += `<button class="btn" style="background:#25D366;color:white" onclick="shareSendPdf('wa')" id="send-wa-share">📎 שלח PDF + הודעה בוואטסאפ</button>`;
-      html += `<a class="btn" style="background:#e7f9ee;color:#166534" href="${esc2(appUrl)}" onclick="return openWhatsAppApp(event)" id="send-wa-app">💬 פתח בצ'אט באפליקציה (עם קישור למסמך)</a>`;
     } else {
-      html += `<a class="btn" style="background:#25D366;color:white" href="${esc2(webUrl)}" target="_blank" rel="noopener noreferrer" onclick="return openWhatsAppWeb(event)" id="send-waweb-link">🌐 פתח בצ'אט בוואטסאפ ווב</a>`;
-      html += `<a class="btn btn-outline" href="${esc2(appUrl)}" onclick="return openWhatsAppApp(event)" id="send-wa-app">💬 פתח באפליקציית WhatsApp במחשב</a>`;
-      if (canFiles) html += `<button class="btn btn-outline" onclick="shareSendPdf('wa')" id="send-wa-share">📎 שתף את ה-PDF דרך Windows</button>`;
+      html += `<a class="btn" style="background:#25D366;color:white" href="${esc2(appUrl)}" onclick="return openWhatsAppApp(event)" id="send-wa-app">💬 פתח בצ'אט באפליקציה</a>`;
     }
-    html += `<button class="btn btn-outline" onclick="downloadSendPdf()">⬇ הורד את ה-PDF${share?'':' שוב'}</button>`;
     html += `<button class="btn btn-outline" onclick="copySendText()">📋 העתק את ההודעה</button></div>`;
-    html += `<div class="send-hint">${!ph?'<b>אין מספר טלפון ללקוח</b> – וואטסאפ יבקש לבחור איש קשר.<br>':''}${linkNote} `;
-    html += share
-      ? 'בטלפון עדיף "שלח PDF + הודעה" (בוחרים וואטסאפ Business). ההודעה גם מועתקת.'
-      : `ההודעה הועתקה. אם וואטסאפ נפתח בלי הצ'אט של הלקוח, חפשו אותו והדביקו עם <b>Ctrl+V</b> (הקישור ל-PDF כבר בהודעה). כפתור האפליקציה במחשב עובד רק אם מותקנת אפליקציית WhatsApp, לא וואטסאפ ווב. הקובץ <b>${fname}</b> ירד למחשב.`;
-    html += '</div>';
+    html += `<div class="send-hint">${!ph?'אין מספר טלפון ללקוח – וואטסאפ יבקש לבחור איש קשר.':(_sendShare && _sendShare.url)?'ההודעה כוללת קישור למסמך, והועתקה.':'ההודעה הועתקה. צרפו את ה-PDF ידנית אם הקישור חסר.'}</div>`;
   } else {
     const to = q.clientEmail||'';
     const from = ((settings.email||'') || 'touchwood752@gmail.com').trim();
@@ -2921,8 +2887,8 @@ function renderSendOptions(kind, q) {
     html += `<div class="send-hint">${!to?'<b>אין כתובת מייל ללקוח</b> – יש להקליד אותה בהודעה.<br>':''}נפתח חלון כתיבה בחשבון <b>${esc2(from)}</b>. אי אפשר לצרף קובץ דרך קישור: ${mobile?'אפשר גם "שתף את ה-PDF", או ':''}הורד את ה-PDF וצרף אותו להודעה (📎). Outlook ותוכנת הדואר הם אפשרויות נוספות.</div>`;
   }
   box.innerHTML = html;
-  // במחשב: מורידים את ה-PDF מיד כדי שיהיה מוכן לצירוף
-  if (!mobile) downloadSendPdf();
+  // במייל במחשב: מורידים את ה-PDF לצירוף. בוואטסאפ הקישור כבר בהודעה, אין צורך בהורדה אוטומטית
+  if (!mobile && kind!=='wa') downloadSendPdf();
 }
 function shareWhatsApp() { openSendModal('wa'); }
 function shareEmail() { openSendModal('mail'); }
