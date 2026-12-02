@@ -129,6 +129,9 @@ tr:hover td { background: #f8faf9; }
 .add-table .add-gross { white-space: nowrap; direction: ltr; text-align: left; font-weight: 600; color: #1a3a2a; }
 .add-table select.st-pending { background: #fef3c7; border-color: #d4af6a; }
 .add-table select.st-approved { background: #dcfce7; border-color: #4ade80; }
+.add-round { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; background: #fafcfb; }
+.add-round-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.add-round-head input[type=date] { border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 8px; font-family: inherit; font-size: 13px; }
 .add-sum { margin-top: 14px; max-width: 360px; margin-inline-start: auto; font-size: 14px; }
 .add-sum div { display: flex; justify-content: space-between; padding: 3px 0; }
 .add-sum .grand { font-weight: 700; color: #1a3a2a; border-top: 2px solid #1a3a2a; margin-top: 4px; padding-top: 6px; font-size: 15px; }
@@ -578,6 +581,8 @@ textarea { resize: vertical; min-height: 80px; }
       <button class="btn btn-outline btn-sm" onclick="editCurrentQuote()">✏ עריכה</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-convert" onclick="openConvertModal(currentPreviewId)">📦 המרה להזמנת עבודה</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-done" onclick="openDoneModal(currentPreviewId)" style="display:none">✓ סמן כבוצע</button>
+      <button class="btn btn-outline btn-sm" id="btn-preview-summary" onclick="openDocSend(currentPreviewId,'summary')" style="display:none">📋 סיכום פרויקט</button>
+      <button class="btn btn-outline btn-sm" id="btn-preview-additions" onclick="openDocSend(currentPreviewId,'additions')" style="display:none">📤 הזמנה + תוספות</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-order-edit" onclick="openOrderEdit(currentPreviewId)" style="display:none">📝 עריכת הזמנה</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-stage" onclick="openStageModal(currentPreviewId)" style="display:none">🏷 סטטוס</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-toggle" onclick="togglePreviewView()" style="display:none">הצג הצעה מקורית</button>
@@ -1035,15 +1040,15 @@ textarea { resize: vertical; min-height: 80px; }
   </div>
 </div>
 
-<!-- Send additions Modal -->
+<!-- Send combined doc Modal (הזמנה + תוספות / סיכום פרויקט) -->
 <div class="modal-overlay" id="modal-add-send">
   <div class="modal">
-    <h3>שליחת תוספות ללקוח לאישור</h3>
-    <p style="font-size:13px;color:#64748b">יוצר מסמך PDF עם כל התוספות ואת הסכום המעודכן. איך לשלוח?</p>
+    <h3 id="add-send-title">שליחה ללקוח</h3>
+    <p style="font-size:13px;color:#64748b" id="add-send-sub"></p>
     <div class="send-opts">
-      <button class="btn" style="background:#25D366;color:white" onclick="sendAdditions('wa')">📱 שלח בוואטסאפ</button>
-      <button class="btn" style="background:#2563eb;color:white" onclick="sendAdditions('mail')">✉ שלח במייל</button>
-      <button class="btn btn-gold" onclick="sendAdditions('pdf')">⬇ הורד PDF</button>
+      <button class="btn" style="background:#25D366;color:white" onclick="sendCombined('wa')">📱 שלח בוואטסאפ</button>
+      <button class="btn" style="background:#2563eb;color:white" onclick="sendCombined('mail')">✉ שלח במייל</button>
+      <button class="btn btn-gold" onclick="sendCombined('pdf')">⬇ הורד PDF</button>
     </div>
     <div class="modal-actions" style="margin-top:14px">
       <button class="btn btn-outline" onclick="closeModal('modal-add-send')">ביטול</button>
@@ -1061,6 +1066,9 @@ textarea { resize: vertical; min-height: 80px; }
     <div class="modal-actions" style="margin-top:14px">
       <button class="btn btn-outline" onclick="closeModal('modal-done')">ביטול</button>
       <button class="btn btn-gold" id="btn-confirm-done">שמור כבוצע</button>
+    </div>
+    <div style="margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px;text-align:center">
+      <button class="btn btn-outline btn-sm" id="btn-done-summary" onclick="summaryFromDoneModal()">📋 קודם לשלוח ללקוח סיכום פרויקט</button>
     </div>
   </div>
 </div>
@@ -1314,20 +1322,44 @@ function statusBadge(s, id) {
 }
 // ---------- תוספות לעבודה + שלב הזמנה (פתוחה / בוצע / שולם במלואו) ----------
 // מודל הנתונים (על אובייקט ההצעה/הזמנה, תואם לאחור: הזמנות ישנות בלי השדות האלה = פתוחה, בלי תוספות):
-//   q.additions = [{ id, desc, amount (לפני מע"מ), date, status:'pending'|'approved', approvedDate }]
+//   q.additions = [ סבבים: { id, date, lines:[
+//       { id, type:'new', title, qty, price }                          // פריט חדש
+//       { id, type:'qty', ref (אינדקס פריט בהזמנה), title, baseQty, price, delta }   // שינוי כמות בפריט קיים (delta = ההפרש, יכול להיות שלילי)
+//   ] } ]
+//   סכום שורה = כמות (או delta) × מחיר ליחידה, לפני מע"מ. מע"מ = שיעור המע"מ של ההזמנה. כל התוספות נספרות אוטומטית (אין אישור לכל שורה).
 //   q.paid = true/false, q.paidAt = 'YYYY-MM-DD'   (שלב "שולם במלואו"; q.status נשאר order/done כמו קודם)
 //   לשלבים הבאים (תנאי תשלום, תשלומים, קבלות, לוח בקרה): q.payments = { terms, schedule:[{id,date,amount,label}], receipts:[{id,date,amount,note}] }
-//   אז "שולם במלואו" יחושב מסכום הקבלות מול grandTotal(q).
 const STAGE_LABEL = { open:'פתוחה', done:'בוצע', paid:'שולם במלואו' };
 function additionsOf(q) { return (q && Array.isArray(q.additions)) ? q.additions : []; }
+function additionLinesOf(q) { return additionsOf(q).reduce((a, r) => a.concat(r.lines||[]), []); }
 function additionVatRate(q) { const o = q && q.order; return (o && o.vatRate!==undefined && o.vatRate!==null) ? (Number(o.vatRate)||0) : (Number(q && q.vatRate)||0); }
-function additionGross(q, a) { return (Number(a && a.amount)||0) * (1 + additionVatRate(q)/100); }
-function additionsSum(q, status, gross) { return additionsOf(q).filter(a => a.status===status).reduce((s,a) => s + (gross ? additionGross(q,a) : (Number(a.amount)||0)), 0); }
-function additionsApprovedGross(q) { return additionsSum(q, 'approved', true); }
-function additionsPendingGross(q) { return additionsSum(q, 'pending', true); }
-function additionsPendingCount(q) { return additionsOf(q).filter(a => a.status!=='approved').length; }
-// סך ההזמנה כולל תוספות שאושרו (כולל מע"מ)
-function grandTotal(q) { return orderTotal(q) + additionsApprovedGross(q); }
+function lineAmount(l) { return (l.type==='qty' ? (Number(l.delta)||0) : (Number(l.qty)||0)) * (Number(l.price)||0); }
+function additionsNet(q) { return additionLinesOf(q).reduce((t,l) => t + lineAmount(l), 0); }
+function additionsVat(q) { return additionsNet(q) * additionVatRate(q) / 100; }
+function additionsGross(q) { return additionsNet(q) + additionsVat(q); }
+// סך ההזמנה כולל כל התוספות (כולל מע"מ)
+function grandTotal(q) { return orderTotal(q) + additionsGross(q); }
+function orderItemsOf(q) { return (q && q.order && q.order.items) || (q && q.items) || []; }
+// הפריט בהזמנה שאליו מתייחסת שורת "שינוי כמות" (לפי מקום, ואם הוזז: לפי שם)
+function resolveOrderItem(q, l) {
+  const items = orderItemsOf(q);
+  let it = items[l.ref];
+  if (!it || it.isSection || (l.title && it.title!==l.title)) it = items.find(x => !x.isSection && x.title===l.title) || null;
+  return it;
+}
+// הכמות לפני שורת השינוי: כמות בהזמנה + שינויים קודמים באותו פריט
+function lineFromQty(q, line) {
+  const it = resolveOrderItem(q, line);
+  let qty = it ? (parseFloat(it.area)||0) : (Number(line.baseQty)||0);
+  for (const l of additionLinesOf(q)) {
+    if (l===line || l.id===line.id) break;
+    if (l.type==='qty' && l.ref===line.ref && l.title===line.title) qty += Number(l.delta)||0;
+  }
+  return qty;
+}
+function fmtQty(n) { return String(Math.round((Number(n)||0)*100)/100); }
+function fmtSigned(n) { n = Number(n)||0; return (n<0?'−':'') + fmt(Math.abs(n)); }
+function fmtDelta(n) { n = Number(n)||0; return (n<0?'−':'+') + fmtQty(Math.abs(n)); }
 function orderStage(q) { if (!q || !isOrderLike(q.status)) return null; if (q.status==='done') return q.paid ? 'paid' : 'done'; return 'open'; }
 function orderStageBadge(q) {
   const st = orderStage(q);
@@ -1911,11 +1943,10 @@ function listAmountCell(q) {
   if (!isOrderLike(q.status)) return `<strong style="color:#1a3a2a">${fmt(quoteT)}</strong>`;
   const ordT = orderTotal(q);
   const grand = grandTotal(q);
-  const apr = additionsApprovedGross(q);
-  const pend = additionsPendingCount(q);
-  const addLines = (apr ? `<small>תוספות שאושרו: +${fmt(apr)}</small>` : '') + (pend ? `<small style="color:#b45309">${pend} תוספות ממתינות לאישור</small>` : '');
+  const apr = additionsGross(q);
+  const addLines = additionLinesOf(q).length ? `<small>תוספות: ${apr<0?'−':'+'}${fmt(Math.abs(apr))}</small>` : '';
   if (q.status!=='done') {
-    return `<div class="amt-lines"><strong style="color:#92400e">${fmt(grand)}</strong><small>${apr?'הזמנה כולל תוספות':'הזמנה'}</small>${apr?`<small>הזמנה מקורית: ${fmt(ordT)}</small>`:''}${addLines}<small>הצעה: ${fmt(quoteT)}</small></div>`;
+    return `<div class="amt-lines"><strong style="color:#92400e">${fmt(grand)}</strong><small>${addLines?'הזמנה כולל תוספות':'הזמנה'}</small>${addLines?`<small>הזמנה מקורית: ${fmt(ordT)}</small>`:''}${addLines}<small>הצעה: ${fmt(quoteT)}</small></div>`;
   }
   const actual = actualAmount(q);
   const diff = amountDiffHtml(actual, grand);
@@ -1948,7 +1979,7 @@ function renderList() {
           <button class="btn btn-outline btn-sm btn-icon" title="עריכה" onclick="openEdit('${q.id}')">✏</button>
           <button class="btn btn-outline btn-sm btn-icon" title="שכפל" onclick="duplicateQuote('${q.id}')">📋</button>
           ${!isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="המר להזמנת עבודה" onclick="openConvertModal('${q.id}')">📦</button>`:''}
-          ${isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-doc" title="תוספות להזמנה" style="color:#92400e;border-color:#d6b48a" onclick="openAdditions('${q.id}')">תוספות${additionsOf(q).length?' ('+additionsOf(q).length+')':''}</button>`:''}
+          ${isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-doc" title="תוספות להזמנה" style="color:#92400e;border-color:#d6b48a" onclick="openAdditions('${q.id}')">תוספות${additionLinesOf(q).length?' ('+additionLinesOf(q).length+')':''}</button>`:''}
           ${isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="עריכת הזמנה" onclick="openOrderEdit('${q.id}')">📝</button>`:''}
           ${isOrderStatus(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="סמן כבוצע" onclick="openDoneModal('${q.id}')">✓</button>`:''}
           ${q.status==='done'?`<button class="btn btn-outline btn-sm btn-icon" title="עריכת סכום ביצוע" onclick="openDoneModal('${q.id}')">₪</button>`:''}
@@ -2540,8 +2571,8 @@ function openDoneModal(id, alsoPaid) {
   doneTargetId=id; doneAlsoPaid=!!alsoPaid;
   const pref = (q.status==='done' && hasActualTotal(q)) ? q.actualTotal : grandTotal(q);
   document.getElementById('done-amount-input').value = Math.round(pref*100)/100;
-  const apr = additionsApprovedGross(q);
-  document.getElementById('done-original-hint').textContent = 'סכום ההזמנה: ' + fmt(orderTotal(q)) + (apr ? '  |  תוספות שאושרו: ' + fmt(apr) + '  |  סה"כ: ' + fmt(grandTotal(q)) : '') + '  |  סכום ההצעה: ' + fmt(q.total);
+  const apr = additionsGross(q);
+  document.getElementById('done-original-hint').textContent = 'סכום ההזמנה: ' + fmt(orderTotal(q)) + (additionLinesOf(q).length ? '  |  תוספות: ' + fmtSigned(apr) + '  |  סה"כ: ' + fmt(grandTotal(q)) : '') + '  |  סכום ההצעה: ' + fmt(q.total);
   const editing = q.status==='done';
   document.getElementById('done-modal-title').textContent = editing ? 'עריכת סכום ביצוע' : 'סמן כבוצע';
   document.getElementById('btn-confirm-done').textContent = editing ? 'עדכן סכום' : 'שמור כבוצע';
@@ -2579,7 +2610,8 @@ function updatePreviewActions(q) {
   document.getElementById('btn-preview-order-edit').style.display = isOrderLike(q.status) ? '' : 'none';
   const tg = document.getElementById('btn-preview-toggle');
   tg.style.display = (isOrderLike(q.status) && q.order) ? '' : 'none';
-  tg.textContent = previewView==='quote' ? 'הצג הזמנת עבודה' : (previewView==='additions' ? 'חזרה להזמנת עבודה' : 'הצג הצעה מקורית');
+  tg.textContent = previewView==='quote' ? 'הצג הזמנת עבודה' : (isCombinedView() ? 'חזרה להזמנת עבודה' : 'הצג הצעה מקורית');
+  ['btn-preview-additions','btn-preview-summary'].forEach(b => { const el = document.getElementById(b); if (el) el.style.display = isOrderLike(q.status) ? '' : 'none'; });
   const sb = document.getElementById('btn-preview-stage');
   if (sb) { sb.style.display = isOrderLike(q.status) ? '' : 'none'; sb.textContent = '🏷 סטטוס: ' + (STAGE_LABEL[orderStage(q)]||''); }
   renderAdditionsPanel(q);
@@ -2592,10 +2624,12 @@ function updatePreviewActions(q) {
         bar.innerHTML = 'מציג את <b>הצעת המחיר המקורית</b> (סכום: '+fmt(q.total)+'). זה המסמך שנשלח ללקוח, והוא לא משתנה כשעורכים את ההזמנה.';
       } else {
         bar.className = 'folder-status' + (Math.abs(orderTotal(q)-(q.total||0))>0.005 ? ' warn' : ' ok');
-        const apr = additionsApprovedGross(q);
+        const apr = additionsGross(q);
         bar.innerHTML = previewView==='additions'
-          ? 'מציג את <b>מסמך התוספות</b> שנשלח ללקוח לאישור. אפשר לשלוח אותו עם הכפתורים למעלה.'
-          : 'מציג את <b>הזמנת העבודה</b> (סכום: '+fmt(orderTotal(q))+(apr?' + תוספות '+fmt(apr)+' = '+fmt(grandTotal(q)):'')+'). הצעת המחיר המקורית נשארה '+fmt(q.total)+'.';
+          ? 'מציג את <b>הזמנה + תוספות</b> (סה"כ '+fmt(grandTotal(q))+'). אפשר לשלוח אותו ללקוח עם הכפתורים למעלה.'
+          : previewView==='summary'
+          ? 'מציג את <b>סיכום הפרויקט</b> (סה"כ '+fmt(grandTotal(q))+'). אפשר לשלוח אותו ללקוח עם הכפתורים למעלה.'
+          : 'מציג את <b>הזמנת העבודה המקורית</b> (סכום: '+fmt(orderTotal(q))+(additionLinesOf(q).length?' | תוספות '+fmtSigned(apr)+' | סה"כ '+fmt(grandTotal(q)):'')+'). הצעת המחיר המקורית נשארה '+fmt(q.total)+'.';
       }
     } else { bar.style.display='none'; }
   }
@@ -2613,7 +2647,7 @@ function openPreview(id, view) {
   const q=quotes.find(x=>x.id===id); if(!q) return;
   if (view==='quote') previewView = 'quote';
   else if (view==='order') previewView = 'auto';
-  else if (view==='additions' && isOrderLike(q.status)) previewView = 'additions';
+  else if ((view==='additions' || view==='summary') && isOrderLike(q.status)) previewView = view;
   else {
     // ברירת מחדל לפי הרשימה: בהצעות נפתחת ההצעה המקורית, בהזמנות/בוצע נפתחת הזמנת העבודה
     const preferOrder = isOrderLike(q.status) && (currentFilter==='orders' || currentFilter==='done' || currentFilter==='order' || currentFilter==='approved');
@@ -2627,7 +2661,7 @@ function openPreview(id, view) {
   showScreen('screen-preview');
 }
 function togglePreviewView() {
-  previewView = previewView==='quote' ? 'auto' : (previewView==='additions' ? 'auto' : 'quote');
+  previewView = previewView==='quote' ? 'auto' : (isCombinedView() ? 'auto' : 'quote');
   const q = quotes.find(x=>x.id===currentPreviewId); if (!q) return;
   buildPreviewDoc(q); updatePreviewActions(q);
 }
@@ -2640,7 +2674,7 @@ function docSource(q, view) {
   return { ...q, _isOrder:isOrder };
 }
 function buildPreviewDoc(q0, targetId, view) {
-  if ((view||previewView)==='additions' && isOrderLike(q0.status)) return buildAdditionsDoc(q0, targetId);
+  { const v = view||previewView; if ((v==='additions' || v==='summary') && isOrderLike(q0.status)) return buildCombinedDoc(q0, targetId, v); }
   const s = settings;
   const q = docSource(q0, view);
   const isOrder = q._isOrder;
@@ -2667,20 +2701,6 @@ function buildPreviewDoc(q0, targetId, view) {
       </tr>`;
     }
   });
-  // הזמנת עבודה: תוספות שאושרו (תוספות שממתינות לאישור לא נכנסות להזמנה ולא לסכום)
-  const apprAdds = isOrder ? additionsOf(q0).filter(a => a.status==='approved') : [];
-  const apprGross = apprAdds.reduce((t,a) => t + additionGross(q0,a), 0);
-  const addsHtml = apprAdds.length ? `
-    <h4 style="margin:6px 0 8px;color:#1a3a2a;font-size:14px">תוספות</h4>
-    <table class="doc-items-table">
-      <thead><tr><th style="width:32px">#</th><th>תיאור</th><th style="width:90px">תאריך</th><th style="width:105px;text-align:left">לפני מע"מ</th><th style="width:105px;text-align:left">כולל מע"מ</th></tr></thead>
-      <tbody>${apprAdds.map((a,i)=>`<tr><td style="text-align:center;color:#64748b;font-size:12px">${i+1}</td><td><strong>${esc(a.desc)}</strong></td><td>${fmtDate(a.approvedDate||a.date)}</td><td class="num">${fmt(a.amount)}</td><td class="num"><strong>${fmt(additionGross(q0,a))}</strong></td></tr>`).join('')}</tbody>
-    </table>` : '';
-  const grandRows = apprAdds.length
-    ? `<tr><td style="color:#64748b">סה"כ הזמנה מקורית</td><td class="num">${fmt(q.total)}</td></tr>
-          <tr><td style="color:#64748b">תוספות מאושרות</td><td class="num">+${fmt(apprGross)}</td></tr>
-          <tr class="grand"><td>סה"כ לתשלום כולל תוספות</td><td class="num">${fmt((q.total||0)+apprGross)}</td></tr>`
-    : `<tr class="grand"><td>סה"כ לתשלום</td><td class="num">${fmt(q.total)}</td></tr>`;
   const discRow = q.discAmt>0?`<tr><td style="color:#64748b">הנחה</td><td class="num">-${fmt(q.discAmt)}</td></tr>`:'';
   const vatRow = q.vatRate>0?`<tr><td style="color:#64748b">מע"מ ${q.vatRate}%</td><td class="num">${fmt(q.vatAmt)}</td></tr>`:'';
   const tlItems = [
@@ -2740,14 +2760,13 @@ function buildPreviewDoc(q0, targetId, view) {
       </thead>
       <tbody>${itemsHtml}</tbody>
     </table>
-    ${addsHtml}
 
     <div class="doc-bottom">
       <div class="doc-totals-wrap">
         <table class="doc-totals-table">
           <tr><td style="color:#64748b">סכום לפני הנחה</td><td class="num">${fmt(q.subtotal)}</td></tr>
           ${discRow}${vatRow}
-          ${grandRows}
+          <tr class="grand"><td>סה"כ לתשלום</td><td class="num">${fmt(q.total)}</td></tr>
         </table>
       </div>
       <div class="doc-payment">
@@ -2783,27 +2802,59 @@ function buildPreviewDoc(q0, targetId, view) {
 // ================================================================
 // ADDITIONS (תוספות) + ORDER STAGE
 // ================================================================
-function buildAdditionsDoc(q0, targetId) {
+// שורות הפריטים של ההזמנה המקורית (כמו במסמך הזמנת העבודה)
+function docItemsRowsHtml(items) {
+  let html = '', n = 0;
+  (items||[]).forEach(it => {
+    if (it.isSection) { html += `<tr><td colspan="6" style="background:#f0fdf4;font-weight:700;color:#1a3a2a;padding:8px 10px">${esc(it.title)}</td></tr>`; return; }
+    n++;
+    html += `<tr>
+      <td style="text-align:center;color:#64748b;font-size:12px">${n}</td>
+      <td><strong>${esc(it.title)}</strong></td>
+      <td style="color:#475569">${esc(it.detail)}</td>
+      <td class="num">${it.area||''}</td>
+      <td class="num">${it.price?fmt(it.price):''}</td>
+      <td class="num"><strong>${fmt((it.area||0)*(it.price||0))}</strong></td>
+    </tr>`;
+  });
+  return html;
+}
+// מסמך אחד: ההזמנה המקורית + כל התוספות לפי סבבים. mode: 'additions' (הזמנה + תוספות, לאישור) או 'summary' (סיכום פרויקט)
+function buildCombinedDoc(q0, targetId, mode) {
   const s = settings;
   const q = docSource(q0, 'auto');
+  const isSummary = mode==='summary';
   const logoSrc = s.logo||'image2.png';
   const companyLines = [s.phone?'טל: '+s.phone:'', s.email||'', s.address||'', s.regno?'ח.פ: '+s.regno:''].filter(Boolean).join('  |  ');
-  const list = additionsOf(q0).filter(a => (a.desc||'').trim() || Number(a.amount));
   const vr = additionVatRate(q0);
   const orig = orderTotal(q0);
-  const apr = additionsApprovedGross(q0);
-  const pend = additionsPendingGross(q0);
-  const rows = list.length ? list.map((a,i) => {
-    const ok = a.status==='approved';
-    return `<tr>
-      <td style="text-align:center;color:#64748b;font-size:12px">${i+1}</td>
-      <td><strong>${esc(a.desc)}</strong></td>
-      <td>${fmtDate(a.date)}</td>
-      <td class="num">${fmt(a.amount)}</td>
-      <td class="num"><strong>${fmt(additionGross(q0,a))}</strong></td>
-      <td style="font-weight:700;color:${ok?'#166534':'#b45309'}">${ok?'אושר':'ממתין לאישור'}</td>
-    </tr>`;
-  }).join('') : `<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px">אין תוספות</td></tr>`;
+  const rounds = additionsOf(q0).filter(r => (r.lines||[]).length);
+  const net = additionsNet(q0), vat = additionsVat(q0);
+  const roundsHtml = rounds.map((r, ri) => {
+    const rows = r.lines.map((l, i) => {
+      const isQty = l.type==='qty';
+      const from = isQty ? lineFromQty(q0, l) : 0;
+      const detail = isQty ? `שינוי כמות: ${fmtQty(from)} ← ${fmtQty(from + (Number(l.delta)||0))}` : 'פריט חדש';
+      return `<tr>
+        <td style="text-align:center;color:#64748b;font-size:12px">${i+1}</td>
+        <td><strong>${esc(l.title)}</strong></td>
+        <td style="color:#475569">${detail}</td>
+        <td class="num">${isQty ? fmtDelta(l.delta) : fmtQty(l.qty)}</td>
+        <td class="num">${l.price?fmt(l.price):''}</td>
+        <td class="num"><strong>${fmtSigned(lineAmount(l))}</strong></td>
+      </tr>`;
+    }).join('');
+    const rsum = r.lines.reduce((t,l) => t + lineAmount(l), 0);
+    return `<h4 style="margin:14px 0 6px;color:#1a3a2a;font-size:14px">תוספות – סבב ${ri+1}${r.date?' (' + fmtDate(r.date) + ')':''}</h4>
+    <table class="doc-items-table" style="margin-bottom:8px">
+      <thead><tr><th style="width:32px">#</th><th style="width:130px">תיאור</th><th>פירוט</th><th style="width:90px;text-align:left">כמות</th><th style="width:105px;text-align:left">מחיר</th><th style="width:105px;text-align:left">סכום</th></tr></thead>
+      <tbody>${rows}<tr><td colspan="5" style="text-align:left;color:#64748b">סה"כ סבב ${ri+1} (לפני מע"מ)</td><td class="num"><strong>${fmtSigned(rsum)}</strong></td></tr></tbody>
+    </table>`;
+  }).join('');
+  const intro = isSummary
+    ? 'להלן סיכום כל העבודות בפרויקט: ההזמנה המקורית וכל התוספות שנוספו במהלך העבודה.'
+    : 'להלן הזמנת העבודה המקורית יחד עם התוספות שנוספו במהלך העבודה. נבקש את אישורך.';
+  const grandLabel = isSummary ? 'סה"כ לתשלום' : 'סה"כ הזמנה כולל תוספות';
   document.getElementById(targetId||'quote-doc').innerHTML = `
     <div class="doc-header">
       <div><img src="${logoSrc}" class="doc-logo" alt="לוגו" onerror="this.style.display='none'"></div>
@@ -2814,7 +2865,7 @@ function buildAdditionsDoc(q0, targetId) {
     </div>
     <div class="doc-title-section">
       <div>
-        <h2>תוספות להזמנת עבודה${q.orderNumber?` <span class="doc-order-badge">מס' ${esc(q.orderNumber)}</span>`:''}</h2>
+        <h2>${isSummary?'סיכום פרויקט':'הזמנה + תוספות'}${q.orderNumber?` <span class="doc-order-badge">מס' ${esc(q.orderNumber)}</span>`:''}</h2>
         ${q.projectDesc?`<div style="color:#64748b;font-size:14px;margin-top:4px">${esc(q.projectDesc)}</div>`:''}
       </div>
       <div class="doc-meta-box">
@@ -2828,26 +2879,25 @@ function buildAdditionsDoc(q0, targetId) {
       ${q.clientAddress?`<span class="doc-client-label">כתובת</span><span class="doc-client-val">${esc(q.clientAddress)}</span>`:''}
       ${q.clientPhone?`<span class="doc-client-label">טלפון</span><span class="doc-client-val">${esc(q.clientPhone)}</span>`:''}
     </div>
-    <p style="font-size:13px;color:#475569;margin:0 0 12px">במהלך העבודה נוספו עבודות מעבר למה שסוכם בהזמנת העבודה. נבקש את אישורך לתוספות הבאות:</p>
+    <p style="font-size:13px;color:#475569;margin:0 0 12px">${intro}</p>
+    <h4 style="margin:0 0 6px;color:#1a3a2a;font-size:14px">ההזמנה המקורית</h4>
     <table class="doc-items-table">
-      <thead><tr>
-        <th style="width:32px">#</th><th>תיאור התוספת</th><th style="width:90px">תאריך</th>
-        <th style="width:105px;text-align:left">לפני מע"מ</th><th style="width:105px;text-align:left">כולל מע"מ${vr?' ('+vr+'%)':''}</th><th style="width:110px">סטטוס</th>
-      </tr></thead>
-      <tbody>${rows}</tbody>
+      <thead><tr><th style="width:32px">#</th><th style="width:130px">תיאור</th><th>פירוט</th><th style="width:90px;text-align:left">שטח / יחידות</th><th style="width:105px;text-align:left">מחיר</th><th style="width:105px;text-align:left">סכום</th></tr></thead>
+      <tbody>${docItemsRowsHtml(q.items)}</tbody>
     </table>
+    ${roundsHtml || '<p style="color:#94a3b8;font-size:13px">לא נוספו תוספות להזמנה.</p>'}
     <div class="doc-bottom">
       <div class="doc-totals-wrap">
         <table class="doc-totals-table">
           <tr><td style="color:#64748b">הזמנה מקורית (כולל מע"מ)</td><td class="num">${fmt(orig)}</td></tr>
-          ${apr?`<tr><td style="color:#64748b">תוספות שאושרו</td><td class="num">+${fmt(apr)}</td></tr>`:''}
-          ${pend?`<tr><td style="color:#b45309">תוספות לאישור</td><td class="num">+${fmt(pend)}</td></tr>`:''}
-          <tr class="grand"><td>${pend?'סה"כ אם כל התוספות יאושרו':'סה"כ לתשלום'}</td><td class="num">${fmt(orig+apr+pend)}</td></tr>
+          ${rounds.length?`<tr><td style="color:#64748b">תוספות (לפני מע"מ)</td><td class="num">${fmtSigned(net)}</td></tr>
+          ${vr>0?`<tr><td style="color:#64748b">מע"מ ${vr}% על התוספות</td><td class="num">${fmtSigned(vat)}</td></tr>`:''}`:''}
+          <tr class="grand"><td>${grandLabel}</td><td class="num">${fmt(orig+net+vat)}</td></tr>
         </table>
       </div>
     </div>
     <div class="doc-sig-section">
-      <div class="doc-sig-box"><div class="doc-sig-line">אישור הלקוח לתוספות (חתימה ותאריך)</div></div>
+      <div class="doc-sig-box"><div class="doc-sig-line">${isSummary?'אישור הלקוח לסיכום (חתימה ותאריך)':'אישור הלקוח (חתימה ותאריך)'}</div></div>
       <div class="doc-sig-box"><div class="doc-sig-line">חותמת וחתימת החברה</div></div>
     </div>
     <div class="doc-footer">${s.company||''} ${s.regno?'| ח.פ '+s.regno:''}</div>
@@ -2865,83 +2915,154 @@ function openAdditions(id) {
   openPreview(id, 'order');
   setTimeout(() => { const p = document.getElementById('additions-panel'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior:'smooth', block:'start' }); }, 50);
 }
+// ---------- לוח התוספות (מתחת להזמנה) ----------
 function renderAdditionsPanel(q) {
   const p = document.getElementById('additions-panel'); if (!p) return;
+  if (_softPanel) return;
   const show = !!(q && isOrderLike(q.status) && previewView!=='quote');
   p.style.display = show ? '' : 'none';
   if (!show) { p.innerHTML = ''; return; }
-  const list = additionsOf(q);
-  const rows = list.map(a => `<tr>
-      <td><input type="text" value="${esc(a.desc)}" placeholder="לדוגמה: תוספת תאורה בפרגולה" onchange="updAddition('${a.id}','desc',this.value)"></td>
-      <td style="width:130px"><input type="date" value="${esc(a.date)}" onchange="updAddition('${a.id}','date',this.value)"></td>
-      <td style="width:105px"><input type="number" min="0" step="0.01" value="${a.amount===undefined||a.amount===null?'':esc(a.amount)}" placeholder="0" onchange="updAddition('${a.id}','amount',this.value)"></td>
-      <td class="add-gross" style="width:100px">${fmt(additionGross(q,a))}</td>
-      <td style="width:140px"><select class="st-${a.status==='approved'?'approved':'pending'}" onchange="updAddition('${a.id}','status',this.value)">
-        <option value="pending"${a.status==='approved'?'':' selected'}>ממתין לאישור</option>
-        <option value="approved"${a.status==='approved'?' selected':''}>אושר</option></select></td>
-      <td style="width:34px;text-align:center"><button title="מחק תוספת" onclick="delAddition('${a.id}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:18px">×</button></td>
-    </tr>`).join('');
-  const apr = additionsApprovedGross(q), pend = additionsPendingGross(q);
+  const rounds = additionsOf(q);
+  const orderItems = orderItemsOf(q).map((it, i) => ({ it, i })).filter(x => !x.it.isSection);
+  const inp = (v, attrs) => `<input ${attrs} value="${esc(v)}">`;
+  const roundsHtml = rounds.map((r, ri) => {
+    const rows = (r.lines||[]).map(l => {
+      const isQty = l.type==='qty';
+      const rid = `'${r.id}','${l.id}'`;
+      let cells;
+      if (isQty) {
+        const from = lineFromQty(q, l), to = from + (Number(l.delta)||0);
+        const opts = orderItems.map(x => `<option value="${x.i}"${(x.i===l.ref && x.it.title===l.title)?' selected':''}>${esc(x.it.title)} (כמות ${fmtQty(x.it.area)})</option>`).join('');
+        cells = `<td style="width:90px">שינוי כמות</td>
+          <td><select onchange="updLine(${rid},'ref',this.value)">${opts}</select></td>
+          <td style="width:130px"><input type="number" step="any" value="${fmtQty(to)}" onchange="updLine(${rid},'to',this.value)" title="הכמות החדשה">
+            <small class="lhint" style="color:#64748b">היה ${fmtQty(from)} · הפרש ${fmtDelta(l.delta)}</small></td>`;
+      } else {
+        cells = `<td style="width:90px">פריט חדש</td>
+          <td>${inp(l.title,`type="text" placeholder="תיאור הפריט" onchange="updLine(${rid},'title',this.value)"`)}</td>
+          <td style="width:130px">${inp(l.qty===undefined||l.qty===null||l.qty===0?'':l.qty,`type="number" step="any" min="0" placeholder="כמות" onchange="updLine(${rid},'qty',this.value)"`)}</td>`;
+      }
+      return `<tr data-lid="${l.id}">${cells}
+        <td style="width:110px">${inp(l.price?l.price:'',`type="number" step="any" min="0" placeholder="מחיר ליחידה" onchange="updLine(${rid},'price',this.value)"`)}</td>
+        <td class="add-gross lamt" style="width:105px">${fmtSigned(lineAmount(l))}</td>
+        <td style="width:34px;text-align:center"><button title="מחק שורה" onclick="delLine(${rid})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:18px">×</button></td></tr>`;
+    }).join('');
+    const rsum = (r.lines||[]).reduce((t,l) => t + lineAmount(l), 0);
+    return `<div class="add-round">
+      <div class="add-round-head"><b>סבב ${ri+1}</b>
+        <input type="date" value="${esc(r.date)}" onchange="updRound('${r.id}',this.value)" style="width:150px">
+        <span style="flex:1"></span>
+        <button class="btn btn-outline btn-sm" onclick="addLine('${r.id}','new')">+ פריט חדש</button>
+        <button class="btn btn-outline btn-sm" onclick="addLine('${r.id}','qty')"${orderItems.length?'':' disabled'}>+ שינוי כמות בפריט קיים</button>
+        <button title="מחק את כל הסבב" onclick="delRound('${r.id}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:16px">🗑</button>
+      </div>
+      ${(r.lines||[]).length ? `<div style="overflow-x:auto"><table class="add-table">
+        <thead><tr><th>סוג</th><th>תיאור / פריט</th><th>כמות</th><th>מחיר ליחידה</th><th style="text-align:left">סכום</th><th></th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+        <div style="text-align:left;font-size:12.5px;color:#64748b;padding:4px 6px">סה"כ סבב ${ri+1} (לפני מע"מ): <b class="rsum" data-rid="${r.id}">${fmtSigned(rsum)}</b></div>`
+        : `<p style="color:#94a3b8;font-size:13px;margin:6px 0">הסבב ריק. הוסף פריט חדש או שינוי כמות.</p>`}
+    </div>`;
+  }).join('');
+  const hasLines = additionLinesOf(q).length > 0;
   p.innerHTML = `
     <div class="card-title">➕ תוספות</div>
-    <p style="font-size:13px;color:#64748b;margin:-6px 0 12px">עבודות שנוספו במהלך הפרויקט מעבר להזמנה המקורית. סכום התוספת מוזן לפני מע"מ (${additionVatRate(q)}%). רק תוספת שסומנה "אושר" נכנסת לסכום ההזמנה.</p>
-    ${list.length ? `<div style="overflow-x:auto"><table class="add-table">
-      <thead><tr><th>תיאור</th><th>תאריך</th><th>סכום לפני מע"מ</th><th style="text-align:left">כולל מע"מ</th><th>סטטוס</th><th></th></tr></thead>
-      <tbody>${rows}</tbody></table></div>` : `<p style="text-align:center;color:#94a3b8;padding:14px 0">עדיין אין תוספות להזמנה הזאת</p>`}
+    <p style="font-size:13px;color:#64748b;margin:-6px 0 12px">פריטים חדשים או שינוי כמות בפריט קיים, שנוספו אחרי ההזמנה המקורית. כל התוספות נכנסות לסכום אוטומטית. המחירים לפני מע"מ (${additionVatRate(q)}%).</p>
+    ${roundsHtml || `<p style="text-align:center;color:#94a3b8;padding:12px 0">עדיין אין תוספות להזמנה הזאת</p>`}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <button class="btn btn-outline btn-sm" id="btn-add-addition" onclick="addAddition()">+ הוסף תוספת</button>
-      <button class="btn btn-gold btn-sm" id="btn-send-additions" onclick="openAdditionsSend()">📤 שלח ללקוח לאישור</button>
+      <button class="btn btn-outline btn-sm" id="btn-add-round" onclick="addRound()">${rounds.length?'+ סבב תוספות חדש':'+ הוסף תוספות'}</button>
+      <button class="btn btn-gold btn-sm" id="btn-send-additions" onclick="openDocSend('${q.id}','additions')">📤 שלח ללקוח: הזמנה + תוספות</button>
     </div>
     <div class="add-sum">
       <div><span>הזמנה מקורית</span><span>${fmt(orderTotal(q))}</span></div>
-      <div><span>תוספות מאושרות</span><span>+${fmt(apr)}</span></div>
-      ${pend?`<div style="color:#b45309"><span>תוספות שממתינות לאישור</span><span>${fmt(pend)}</span></div>`:''}
-      <div class="grand"><span>סה"כ הזמנה</span><span>${fmt(grandTotal(q))}</span></div>
+      <div><span>תוספות (כולל מע"מ)</span><span id="add-sum-add">${fmtSigned(additionsGross(q))}</span></div>
+      <div class="grand"><span>סה"כ</span><span id="add-sum-grand">${fmt(grandTotal(q))}</span></div>
     </div>`;
 }
-// משנה את רשימת התוספות, שומר, ומעדכן את המסמך המוצג
-function additionsMutate(fn, focusLast) {
+// משנה את התוספות, שומר, ומעדכן את המסמך המוצג
+let _softPanel = false;
+// עדכון מספרים בלוח במקום, בלי לצייר אותו מחדש (כדי שהסמן לא יקפוץ בזמן הקלדה)
+function refreshAddNumbers(q) {
+  document.querySelectorAll('#additions-panel tr[data-lid]').forEach(tr => {
+    const l = additionLinesOf(q).find(x => x.id===tr.dataset.lid); if (!l) return;
+    const a = tr.querySelector('.lamt'); if (a) a.textContent = fmtSigned(lineAmount(l));
+    const h = tr.querySelector('.lhint'); if (h) h.textContent = 'היה ' + fmtQty(lineFromQty(q, l)) + ' · הפרש ' + fmtDelta(l.delta);
+  });
+  additionsOf(q).forEach(r => { const e = document.querySelector('#additions-panel .rsum[data-rid="'+r.id+'"]'); if (e) e.textContent = fmtSigned((r.lines||[]).reduce((t,l)=>t+lineAmount(l),0)); });
+  const g = document.getElementById('add-sum-grand'); if (g) g.textContent = fmt(grandTotal(q));
+  const d = document.getElementById('add-sum-add'); if (d) d.textContent = fmtSigned(additionsGross(q));
+}
+function additionsMutate(fn, soft) {
   const q = currentPreviewQuote(); if (!q) return;
-  const beforeGrand = grandTotal(q), beforeApr = additionsApprovedGross(q);
+  const beforeGrand = grandTotal(q);
   if (!Array.isArray(q.additions)) q.additions = [];
-  fn(q.additions);
+  fn(q.additions, q);
   // הזמנה שכבר סומנה בוצע עם סכום בפועל = סך ההזמנה הקודם: הסכום בפועל מתעדכן יחד עם התוספות
   if (q.status==='done' && hasActualTotal(q) && Math.abs((parseFloat(q.actualTotal)||0) - beforeGrand) < 0.005) q.actualTotal = grandTotal(q);
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
-  buildPreviewDoc(q); updatePreviewActions(q);
-  if (focusLast) { const ins = document.querySelectorAll('#additions-panel .add-table tbody tr:last-child input'); if (ins[0]) ins[0].focus(); }
-  // קובץ ההזמנה ב-OneDrive מתעדכן רק כשהתיקייה כבר מחוברת (בלי לקפוץ חלונות)
-  if (Math.abs(additionsApprovedGross(q) - beforeApr) > 0.005 && _pdfDir) savePdfToFolder(q.id, 'order');
+  buildPreviewDoc(q);
+  _softPanel = !!soft;
+  try { updatePreviewActions(q); } finally { _softPanel = false; }
+  if (soft) refreshAddNumbers(q);
 }
-function addAddition() {
-  additionsMutate(arr => arr.push({ id: genId(), desc: '', amount: 0, date: today(), status: 'pending' }), true);
+function findLine(arr, rid, lid) { const r = arr.find(x => x.id===rid); return r ? { r, l: (r.lines||[]).find(x => x.id===lid) } : {}; }
+function newLine(q, type) {
+  if (type==='qty') {
+    const first = orderItemsOf(q).map((it,i)=>({it,i})).find(x => !x.it.isSection);
+    if (!first) return null;
+    return { id: genId(), type:'qty', ref:first.i, title:first.it.title||'', baseQty:parseFloat(first.it.area)||0, price:Number(first.it.price)||0, delta:0 };
+  }
+  return { id: genId(), type:'new', title:'', qty:1, price:0 };
 }
-function updAddition(id, field, val) {
-  additionsMutate(arr => {
-    const a = arr.find(x => x.id===id); if (!a) return;
-    if (field==='amount') a.amount = Math.max(0, parseFloat(val)||0);
-    else if (field==='status') { a.status = val==='approved' ? 'approved' : 'pending'; if (a.status==='approved') a.approvedDate = today(); else delete a.approvedDate; }
-    else a[field] = val;
-  });
+function addRound() {
+  additionsMutate((arr, q) => arr.push({ id: genId(), date: today(), lines: [newLine(q,'new')] }));
+  const rs = document.querySelectorAll('#additions-panel .add-round'); const ins = rs.length ? rs[rs.length-1].querySelectorAll('tbody tr:last-child input') : []; if (ins[0]) ins[0].focus();
 }
-function delAddition(id) {
-  if (!confirm('למחוק את התוספת?')) return;
-  additionsMutate(arr => { const i = arr.findIndex(x => x.id===id); if (i>=0) arr.splice(i,1); });
+function addLine(rid, type) {
+  additionsMutate((arr, q) => { const r = arr.find(x => x.id===rid); const l = newLine(q, type); if (r && l) (r.lines = r.lines||[]).push(l); });
 }
-function openAdditionsSend() {
-  const q = currentPreviewQuote(); if (!q) return;
-  const valid = additionsOf(q).filter(a => (a.desc||'').trim() || Number(a.amount));
-  if (!valid.length) { toast('קודם להוסיף תוספת ולמלא תיאור וסכום'); return; }
-  if (valid.some(a => !(a.desc||'').trim() || !Number(a.amount))) { toast('יש תוספת בלי תיאור או בלי סכום. אפשר להשלים או למחוק אותה'); return; }
-  previewView = 'additions';
+function updRound(rid, val) { additionsMutate(arr => { const r = arr.find(x => x.id===rid); if (r) r.date = val; }, true); }
+function delRound(rid) {
+  if (!confirm('למחוק את כל הסבב?')) return;
+  additionsMutate(arr => { const i = arr.findIndex(x => x.id===rid); if (i>=0) arr.splice(i,1); });
+}
+function delLine(rid, lid) {
+  additionsMutate(arr => { const { r, l } = findLine(arr, rid, lid); if (r && l) r.lines.splice(r.lines.indexOf(l), 1); });
+}
+function updLine(rid, lid, field, val) {
+  additionsMutate((arr, q) => {
+    const { l } = findLine(arr, rid, lid); if (!l) return;
+    if (field==='title') l.title = val;
+    else if (field==='qty') l.qty = Math.max(0, parseFloat(val)||0);
+    else if (field==='price') l.price = Math.max(0, parseFloat(val)||0);
+    else if (field==='to') l.delta = (parseFloat(val)||0) - lineFromQty(q, l); // הכמות החדשה → ההפרש
+    else if (field==='ref') {
+      const it = orderItemsOf(q)[parseInt(val,10)]; if (!it) return;
+      l.ref = parseInt(val,10); l.title = it.title||''; l.baseQty = parseFloat(it.area)||0; l.price = Number(it.price)||0; l.delta = 0;
+    }
+  }, field!=='ref');
+}
+// ---------- שליחה: הזמנה + תוספות / סיכום פרויקט ----------
+function openDocSend(id, mode) {
+  const q = quotes.find(x=>x.id===id); if (!q || !isOrderLike(q.status)) return;
+  const sc = document.getElementById('screen-preview');
+  if (currentPreviewId!==id || !sc.classList.contains('active')) openPreview(id, 'order');
+  if (mode==='additions') {
+    if (!additionLinesOf(q).length) { toast('עדיין אין תוספות. קודם מוסיפים תוספות למטה'); return; }
+    const bad = additionLinesOf(q).some(l => l.type==='qty' ? !Number(l.delta) : (!(l.title||'').trim() || !Number(l.qty) || !Number(l.price)));
+    if (bad) { toast('יש שורת תוספת לא גמורה (חסר תיאור, כמות או מחיר, או שהכמות לא השתנתה). אפשר להשלים או למחוק אותה'); return; }
+  }
+  previewView = mode;
   buildPreviewDoc(q); updatePreviewActions(q);
   window.scrollTo({ top: 0 });
+  document.getElementById('add-send-title').textContent = mode==='summary' ? 'שליחת סיכום פרויקט ללקוח' : 'שליחת הזמנה + תוספות ללקוח לאישור';
+  document.getElementById('add-send-sub').textContent = mode==='summary' ? 'מסמך PDF אחד עם ההזמנה המקורית, כל התוספות והסכום הסופי. איך לשלוח?' : 'מסמך PDF אחד עם ההזמנה המקורית, כל התוספות עד עכשיו והסכום המעודכן. איך לשלוח?';
   openModal('modal-add-send');
 }
-function sendAdditions(how) {
+function sendCombined(how) {
   closeModal('modal-add-send');
   if (how==='wa') shareWhatsApp(); else if (how==='mail') shareEmail(); else exportPDF();
 }
+function summaryFromDoneModal() { const id = doneTargetId; closeModal('modal-done'); if (id) openDocSend(id, 'summary'); }
 // ---------- שלב הזמנה: פתוחה / בוצע / שולם במלואו ----------
 function openStageModal(id) {
   const q = quotes.find(x=>x.id===id); if (!q || !isOrderLike(q.status)) return;
@@ -2980,13 +3101,13 @@ function safeFileBase(name) {
   if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n)) n = n + '_';
   return n.slice(0, 100).trim();
 }
-// isOrder: true/false כמו קודם, או 'additions' למסמך התוספות
+// isOrder: true/false כמו קודם, או 'additions' (הזמנה + תוספות) / 'summary' (סיכום פרויקט)
 function pdfBaseName(q, isOrder) {
   const client = safeFileBase(isOrder && q.order && q.order.clientName ? q.order.clientName : q.clientName) || safeFileBase(q.number) || 'ללא שם';
-  return isOrder==='additions' ? client + ' תוספות' : (isOrder ? client + ' הזמנת עבודה' : client);
+  return isOrder==='additions' ? client + ' הזמנה + תוספות' : (isOrder==='summary' ? client + ' סיכום פרויקט' : (isOrder ? client + ' הזמנת עבודה' : client));
 }
 function pdfFileName(q, isOrder) {
-  const kind = isOrder==='additions' ? 'additions' : (isOrder ? 'order' : 'quote');
+  const kind = (isOrder==='additions' || isOrder==='summary') ? isOrder : (isOrder ? 'order' : 'quote');
   const saved = q.pdfNames && q.pdfNames[kind];
   const base = pdfBaseName(q, isOrder);
   if (saved && saved.replace(/( \d+)?\.pdf$/, '') === base) return saved; // אותו קובץ שכבר נשמר להצעה הזאת
@@ -2997,7 +3118,7 @@ function pdfFileName(q, isOrder) {
 function shareFileName(q, kind) {
   const num = String((q && q.number) || 'file').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'file';
   const k = kind===true ? 'order' : (kind===false || !kind ? 'quote' : kind);
-  return (k==='additions' ? 'TouchWood-Additions-' : (k==='order' ? 'TouchWood-Order-' : 'TouchWood-Quote-')) + num + '.pdf';
+  return ({ additions:'TouchWood-Additions-', summary:'TouchWood-Summary-', order:'TouchWood-Order-' }[k] || 'TouchWood-Quote-') + num + '.pdf';
 }
 async function renderPdfBlob(el) {
   const canvas = await html2canvas(el,{scale:2,useCORS:true,allowTaint:true,backgroundColor:'#ffffff'});
@@ -3033,24 +3154,26 @@ async function exportPDF() {
 // ================================================================
 function currentDocIsOrder() {
   const q = quotes.find(x=>x.id===currentPreviewId);
-  return !!(q && isOrderLike(q.status) && previewView!=='quote' && previewView!=='additions');
+  return !!(q && isOrderLike(q.status) && previewView!=='quote' && !isCombinedView());
 }
-// 'quote' | 'order' | 'additions' — מה המסמך שמוצג עכשיו (ולכן מה נשלח / נשמר)
+function isCombinedView() { return previewView==='additions' || previewView==='summary'; }
+// 'quote' | 'order' | 'additions' (הזמנה + תוספות) | 'summary' (סיכום פרויקט) — מה המסמך שמוצג עכשיו (ולכן מה נשלח / נשמר)
 function currentDocKind() {
   const q = quotes.find(x=>x.id===currentPreviewId);
-  if (q && isOrderLike(q.status) && previewView==='additions') return 'additions';
+  if (q && isOrderLike(q.status) && isCombinedView()) return previewView;
   return currentDocIsOrder() ? 'order' : 'quote';
 }
 // ניסוח הודעות לפי סוג המסמך
 function docPhrases(kind) {
-  if (kind==='additions') return { name:'תוספות להזמנת עבודה', sentence:"מצורפות תוספות להזמנת העבודה לאישורך, מטאץ' ווד עיצוב נוף.", linkTo:'לתוספות להזמנת העבודה', btn:'לצפייה בתוספות להזמנת העבודה' };
+  if (kind==='additions') return { name:'הזמנה + תוספות', sentence:"מצורפת הזמנת העבודה והתוספות לאישורך, מטאץ' ווד עיצוב נוף.", linkTo:'להזמנה + תוספות', btn:'לצפייה בהזמנה + תוספות' };
+  if (kind==='summary') return { name:'סיכום פרויקט', sentence:"מצורף סיכום הפרויקט, מטאץ' ווד עיצוב נוף.", linkTo:'לסיכום הפרויקט', btn:'לצפייה בסיכום הפרויקט' };
   if (kind==='order') return { name:'הזמנת עבודה', sentence:"מצורפת הזמנת עבודה מטאץ' ווד עיצוב נוף.", linkTo:'להזמנת העבודה', btn:'לצפייה בהזמנת העבודה' };
   return { name:'הצעת מחיר', sentence:"מצורפת הצעת מחיר מטאץ' ווד עיצוב נוף.", linkTo:'להצעת המחיר', btn:'לצפייה בהצעת המחיר' };
 }
 async function buildPdfBlob() {
   const q = quotes.find(x=>x.id===currentPreviewId) || {};
   const kind = currentDocKind();
-  const name = pdfFileName(q, kind==='additions' ? 'additions' : kind==='order');
+  const name = pdfFileName(q, (kind==='additions' || kind==='summary') ? kind : kind==='order');
   const blob = await renderPdfBlob(document.getElementById('quote-doc'));
   return { blob, name };
 }
@@ -3734,7 +3857,7 @@ function getFixTotal() {
 // הכנסה לניתוח: בפועל אם בוצע, אחרת לפי ההזמנה, אחרת לפי ההצעה (לפני מע"מ)
 function profitRevenue(q) {
   if (q.status==='done' && hasActualTotal(q)) { const vr = (q.order&&q.order.vatRate!==undefined?q.order.vatRate:(q.vatRate||0)); return (parseFloat(q.actualTotal)||0)/(1+vr/100); }
-  if (isOrderLike(q.status) && q.order) return (q.order.subtotal||0)-(q.order.discAmt||0)+additionsSum(q,'approved',false);
+  if (isOrderLike(q.status) && q.order) return (q.order.subtotal||0)-(q.order.discAmt||0)+additionsNet(q);
   return (q.subtotal||0)-(q.discAmt||0);
 }
 function profitRevenueLabel(q) {
@@ -3828,7 +3951,7 @@ async function showPublicShare(token) {
     const blob = new Blob([bytes], { type: data.mime||'application/pdf' });
     const url = URL.createObjectURL(blob);
     const name = data.name || 'document.pdf';
-    document.getElementById('share-title').textContent = (data.kind==='order'?'הזמנת עבודה':(data.kind==='additions'?'תוספות להזמנת עבודה':'הצעת מחיר')) + (data.clientName?(' – '+data.clientName):'');
+    document.getElementById('share-title').textContent = (data.kind==='order'?'הזמנת עבודה':(data.kind==='additions'?'הזמנה + תוספות':(data.kind==='summary'?'סיכום פרויקט':'הצעת מחיר'))) + (data.clientName?(' – '+data.clientName):'');
     document.getElementById('share-company').textContent = "טאץ' ווד עיצוב נוף";
     status.textContent = 'המסמך מוכן להורדה.';
     btn.href = url; btn.download = name; btn.style.display = '';
