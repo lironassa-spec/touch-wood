@@ -2848,11 +2848,11 @@ function buildCombinedDoc(q0, targetId, mode) {
   const roundsHtml = rounds.map((r, ri) => {
     const rows = r.lines.map((l, i) => {
       const isQty = l.type==='qty';
-      const from = isQty ? lineFromQty(q0, l) : 0;
-      const detail = isQty ? `שינוי כמות: ${fmtQty(from)} ← ${fmtQty(from + (Number(l.delta)||0))}` : 'פריט חדש';
+      const dec = isQty && (Number(l.delta)||0) < 0;
+      const detail = isQty ? (dec ? 'הפחתת כמות בפריט קיים' : 'תוספת כמות לפריט קיים') : 'פריט חדש';
       return `<tr>
         <td style="text-align:center;color:#64748b;font-size:12px">${i+1}</td>
-        <td><strong>${esc(l.title)}</strong></td>
+        <td><strong>${esc(l.title)}${isQty?(dec?' – הפחתה':' – תוספת'):''}</strong></td>
         <td style="color:#475569">${detail}</td>
         <td class="num">${isQty ? fmtDelta(l.delta) : fmtQty(l.qty)}</td>
         <td class="num">${l.price?fmt(l.price):''}</td>
@@ -2866,50 +2866,10 @@ function buildCombinedDoc(q0, targetId, mode) {
       <tbody>${rows}<tr><td colspan="5" style="text-align:left;color:#64748b">סה"כ סבב ${ri+1} (לפני מע"מ)</td><td class="num"><strong>${fmtSigned(rsum)}</strong></td></tr></tbody>
     </table>`;
   }).join('');
-  // סיכום פרויקט: טבלה אחת, כל פריט/תוספת פעם אחת (כמות סופית), וסיכום אחד בסוף
-  let sumTable = '', sumTotals = '';
-  if (isSummary) {
-    const items = q.items || [];
-    const lines = additionLinesOf(q0);
-    const roundOf = new Map(); additionsOf(q0).forEach((r, ri) => (r.lines||[]).forEach(l => roundOf.set(l, ri+1)));
-    const used = new Set();
-    let n = 0, rows = '', sumAll = 0;
-    items.forEach(it => {
-      if (it.isSection) { rows += `<tr><td colspan="6" style="background:#f0fdf4;font-weight:700;color:#1a3a2a">${esc(it.title)}</td></tr>`; return; }
-      n++;
-      const mine = lines.filter(l => l.type==='qty' && resolveOrderItem(q0, l)===it);
-      mine.forEach(l => used.add(l));
-      const delta = mine.reduce((t,l) => t + (Number(l.delta)||0), 0);
-      const amount = (it.area||0)*(it.price||0) + mine.reduce((t,l) => t + lineAmount(l), 0);
-      sumAll += amount;
-      const note = mine.length ? `<div style="color:#92400e;font-size:11px">כמות הוזמנה ${fmtQty(it.area)}, תוספת ${fmtDelta(delta)}</div>` : '';
-      rows += `<tr><td style="text-align:center;color:#64748b;font-size:12px">${n}</td><td><strong>${esc(it.title)}</strong></td><td style="color:#475569">${esc(it.detail)}${note}</td><td class="num">${fmtQty((it.area||0)+delta)}</td><td class="num">${it.price?fmt(it.price):''}</td><td class="num"><strong>${fmtSigned(amount)}</strong></td></tr>`;
-    });
-    // תוספות שלא נקשרו לפריט קיים: פריטים חדשים (ושינוי כמות בפריט שנמחק מההזמנה)
-    const extra = [];
-    additionsOf(q0).forEach((r, ri) => (r.lines||[]).forEach(l => { if (!used.has(l)) extra.push({ r, ri, l }); }));
-    if (extra.length) {
-      rows += `<tr><td colspan="6" style="background:#fffbeb;font-weight:700;color:#92400e">תוספות במהלך העבודה</td></tr>`;
-      extra.forEach(({ r, ri, l }) => {
-        n++;
-        const amt = lineAmount(l); sumAll += amt;
-        const isQty = l.type==='qty';
-        rows += `<tr><td style="text-align:center;color:#64748b;font-size:12px">${n}</td><td><strong>${esc(l.title)}</strong></td><td style="color:#475569">תוספת – סבב ${ri+1}${r.date?' ('+fmtDate(r.date)+')':''}</td><td class="num">${isQty?fmtDelta(l.delta):fmtQty(l.qty)}</td><td class="num">${l.price?fmt(l.price):''}</td><td class="num"><strong>${fmtSigned(amt)}</strong></td></tr>`;
-      });
-    }
-    const disc = q.discAmt||0, after = sumAll - disc, vatS = after * vr / 100;
-    sumTable = `<table class="doc-items-table">
-      <thead><tr><th style="width:32px">#</th><th style="width:150px">תיאור</th><th>פירוט</th><th style="width:80px;text-align:left">כמות</th><th style="width:100px;text-align:left">מחיר</th><th style="width:105px;text-align:left">סכום</th></tr></thead>
-      <tbody>${rows}</tbody></table>`;
-    sumTotals = `<tr><td style="color:#64748b">סכום העבודות</td><td class="num">${fmtSigned(sumAll)}</td></tr>
-          ${disc>0?`<tr><td style="color:#64748b">הנחה</td><td class="num">-${fmt(disc)}</td></tr>`:''}
-          ${vr>0?`<tr><td style="color:#64748b">מע"מ ${vr}%</td><td class="num">${fmtSigned(vatS)}</td></tr>`:''}
-          <tr class="grand"><td>סה"כ לתשלום</td><td class="num">${fmt(after+vatS)}</td></tr>`;
-  }
   const intro = isSummary
-    ? 'להלן סיכום העבודות שבוצעו בפרויקט, כולל התוספות שנוספו במהלך העבודה.'
+    ? 'להלן סיכום הפרויקט: ההזמנה המקורית והתוספות שנוספו במהלך העבודה.'
     : 'להלן הזמנת העבודה המקורית יחד עם התוספות שנוספו במהלך העבודה. נבקש את אישורך.';
-  const grandLabel = 'סה"כ הזמנה כולל תוספות';
+  const grandLabel = isSummary ? 'סה"כ לתשלום' : 'סה"כ הזמנה כולל תוספות';
   document.getElementById(targetId||'quote-doc').innerHTML = `<div class="doc-compact">
     <div class="doc-header">
       <div><img src="${logoSrc}" class="doc-logo" alt="לוגו" onerror="this.style.display='none'"></div>
@@ -2935,19 +2895,19 @@ function buildCombinedDoc(q0, targetId, mode) {
       ${q.clientPhone?`<span class="doc-client-label">טלפון</span><span class="doc-client-val">${esc(q.clientPhone)}</span>`:''}
     </div>
     <p style="font-size:13px;color:#475569;margin:0 0 12px">${intro}</p>
-    ${isSummary ? sumTable : `<h4 style="margin:0 0 6px;color:#1a3a2a;font-size:14px">ההזמנה המקורית</h4>
+    <h4 style="margin:0 0 6px;color:#1a3a2a;font-size:14px">ההזמנה המקורית</h4>
     <table class="doc-items-table">
       <thead><tr><th style="width:32px">#</th><th style="width:130px">תיאור</th><th>פירוט</th><th style="width:90px;text-align:left">שטח / יחידות</th><th style="width:105px;text-align:left">מחיר</th><th style="width:105px;text-align:left">סכום</th></tr></thead>
       <tbody>${docItemsRowsHtml(q.items)}</tbody>
     </table>
-    ${roundsHtml || '<p style="color:#94a3b8;font-size:13px">לא נוספו תוספות להזמנה.</p>'}`}
+    ${roundsHtml || '<p style="color:#94a3b8;font-size:13px">לא נוספו תוספות להזמנה.</p>'}
     <div class="doc-bottom">
       <div class="doc-totals-wrap">
         <table class="doc-totals-table">
-          ${isSummary ? sumTotals : `<tr><td style="color:#64748b">הזמנה מקורית (כולל מע"מ)</td><td class="num">${fmt(orig)}</td></tr>
+          <tr><td style="color:#64748b">הזמנה מקורית (כולל מע"מ)</td><td class="num">${fmt(orig)}</td></tr>
           ${rounds.length?`<tr><td style="color:#64748b">תוספות (לפני מע"מ)</td><td class="num">${fmtSigned(net)}</td></tr>
           ${vr>0?`<tr><td style="color:#64748b">מע"מ ${vr}% על התוספות</td><td class="num">${fmtSigned(vat)}</td></tr>`:''}`:''}
-          <tr class="grand"><td>${grandLabel}</td><td class="num">${fmt(orig+net+vat)}</td></tr>`}
+          <tr class="grand"><td>${grandLabel}</td><td class="num">${fmt(orig+net+vat)}</td></tr>
         </table>
       </div>
     </div>
