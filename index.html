@@ -347,6 +347,60 @@ textarea { resize: vertical; min-height: 80px; }
 .logo-upload-area { border: 2px dashed #d4af6a; border-radius: 10px; padding: 20px; text-align: center; cursor: pointer; background: #fffdf5; }
 .logo-upload-area img { max-height: 80px; max-width: 200px; object-fit: contain; display: block; margin: 0 auto 10px; }
 .logo-upload-area p { font-size: 13px; color: #64748b; }
+/* ===== הוצאות (v7.1) ===== */
+.exp-badge { display:inline-block; min-width:18px; padding:0 6px; border-radius:10px; background:#ef4444; color:white; font-size:11px; font-weight:700; line-height:18px; text-align:center; margin-right:4px; }
+.exp-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+.exp-head h2 { font-size:22px; font-weight:700; color:#1a3a2a; }
+.exp-head .acts { display:flex; gap:8px; flex-wrap:wrap; }
+.exp-sec { background:white; border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,.07); padding:16px 18px; margin-bottom:16px; }
+.exp-sec h3 { font-size:16px; font-weight:700; color:#1a3a2a; margin-bottom:12px; padding-bottom:8px; border-bottom:2px solid #d4af6a; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.exp-sec h3 small { font-size:13px; font-weight:500; color:#64748b; }
+.exp-sec.pending { border:2px solid #fcd34d; background:#fffdf5; }
+.exp-card { border:1px solid #e2e8f0; background:white; border-radius:10px; padding:12px 14px; margin-bottom:10px; }
+.exp-card .top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; }
+.exp-card .sup { font-weight:700; font-size:15px; color:#1a3a2a; }
+.exp-card .meta { font-size:12.5px; color:#64748b; margin-top:2px; }
+.exp-amt { font-weight:700; font-size:16px; color:#1a3a2a; white-space:nowrap; }
+.exp-amt.neg { color:#b91c1c; }
+.exp-amt-wrap { text-align:left; }
+.exp-amt-sub { display:block; font-size:11.5px; font-weight:500; color:#94a3b8; margin-top:1px; }
+a.btn { text-decoration:none; }
+.exp-sugg { margin:10px 0 8px; padding:8px 10px; border-radius:8px; background:#f0f9f4; font-size:13.5px; color:#14532d; }
+.exp-sugg.none { background:#fef3c7; color:#92400e; }
+.exp-sugg small { display:block; color:#64748b; font-size:12px; margin-top:2px; }
+.exp-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.exp-actions select { max-width:260px; padding:7px 8px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:13.5px; background:white; }
+.exp-filters { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+.exp-filters select { width:auto; min-width:190px; max-width:100%; padding:7px 8px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:13.5px; background:white; }
+.exp-row { display:grid; grid-template-columns:1.4fr 1.6fr 110px auto; gap:10px; align-items:center; padding:10px 4px; border-bottom:1px solid #f1f5f9; font-size:14px; }
+.exp-row:last-child { border-bottom:none; }
+.exp-row .sup { font-weight:600; color:#1a3a2a; }
+.exp-row .sup small { display:block; font-weight:400; color:#94a3b8; font-size:12px; }
+.exp-row .asg { font-size:13px; color:#334155; }
+.exp-row .asg small { display:block; color:#94a3b8; }
+.exp-tot { margin-top:10px; padding:10px 12px; border-radius:8px; background:#f8fafc; font-size:14px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; font-weight:600; color:#1a3a2a; }
+.exp-empty { text-align:center; color:#94a3b8; padding:22px 10px; font-size:14px; }
+.exp-chip { display:inline-block; padding:2px 9px; border-radius:12px; font-size:12px; font-weight:600; background:#e0f2fe; color:#075985; }
+.exp-chip.gen { background:#f1f5f9; color:#475569; }
+.exp-chip.credit { background:#fee2e2; color:#991b1b; }
+.exp-ord-panel .row { display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-bottom:1px solid #f1f5f9; font-size:14px; }
+.exp-ord-panel .row:last-child { border-bottom:none; }
+.exp-ord-panel .big { font-size:22px; font-weight:800; color:#1a3a2a; direction:ltr; unicode-bidi:isolate; }
+.exp-photo-prev { max-width:100%; max-height:160px; border-radius:8px; margin-top:6px; display:none; }
+.amt-lines .exp-line { color:#7c3aed; }
+@media (max-width: 700px) {
+  .exp-row { grid-template-columns:1fr auto; grid-template-areas:'sup amt' 'asg asg' 'acts acts'; row-gap:4px; }
+  .exp-row .sup { grid-area:sup; } .exp-row .asg { grid-area:asg; } .exp-row .amt { grid-area:amt; } .exp-row .acts { grid-area:acts; }
+  .exp-actions select { max-width:100%; flex:1 1 100%; }
+  .exp-actions .btn { flex:1 1 auto; justify-content:center; }
+  .exp-head .acts .btn { flex:1 1 auto; justify-content:center; }
+}
+@media (max-width: 700px) {
+  header { height:auto; flex-wrap:wrap; padding:8px 12px; gap:8px; justify-content:center; }
+  header .header-logo h1 { font-size:16px; }
+  header > div:last-child { flex:1 1 100%; max-width:100%; flex-wrap:wrap; justify-content:center; gap:6px !important; }
+  header .btn-sm { padding:5px 10px; }
+}
 </style>
 </head>
 <body>
@@ -359,6 +413,7 @@ textarea { resize: vertical; min-height: 80px; }
     <div style="display:flex;gap:10px">
       <button class="btn btn-outline btn-sm" onclick="showQuotesHome()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">📋 הצעות</button>
       <button class="btn btn-outline btn-sm" id="btn-nav-payments" onclick="showPayments()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">📊 לוח בקרה</button>
+      <button class="btn btn-outline btn-sm" id="btn-nav-expenses" onclick="showExpenses()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">🧾 הוצאות<span class="exp-badge" id="exp-nav-badge" style="display:none"></span></button>
       <button class="btn btn-gold btn-sm" onclick="showSettings()">⚙ הגדרות</button>
     </div>
   </header>
@@ -663,6 +718,34 @@ textarea { resize: vertical; min-height: 80px; }
     <div id="quote-doc-wrap"><div id="quote-doc"></div></div>
     <div class="card" id="additions-panel" style="display:none"></div>
     <div class="card" id="payments-panel" style="display:none;max-width:860px;margin:16px auto 0"></div>
+    <div class="card exp-ord-panel" id="expenses-panel" style="display:none;max-width:860px;margin:16px auto 0"></div>
+  </div>
+
+  <!-- ===== EXPENSES (v7.1) ===== -->
+  <div class="screen main" id="screen-expenses">
+    <div class="exp-head">
+      <h2>🧾 הוצאות</h2>
+      <div class="acts">
+        <button class="btn btn-gold btn-sm" onclick="expOpenEdit()">➕ הוצאה חדשה</button>
+        <button class="btn btn-outline btn-sm" onclick="expOpenEdit(null,true)">📷 צלם קבלה</button>
+        <button class="btn btn-outline btn-sm" onclick="expRefresh()">🔄 רענן</button>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('exp-import-file').click()">⬇ ייבוא חשבוניות מקובץ</button>
+        <input type="file" id="exp-import-file" accept=".json,application/json" style="display:none" onchange="expImportFile(this)">
+      </div>
+    </div>
+    <div class="exp-sec pending" id="exp-pending-sec">
+      <h3><span>⏳ ממתינות לשיוך <span id="exp-pending-count"></span></span><small id="exp-pending-sum"></small></h3>
+      <div id="exp-pending-list"></div>
+    </div>
+    <div class="exp-sec">
+      <h3><span>✅ הוצאות ששויכו</span></h3>
+      <div class="exp-filters">
+        <select id="exp-f-month" onchange="renderExpenses()"></select>
+        <select id="exp-f-proj" onchange="renderExpenses()"></select>
+      </div>
+      <div id="exp-assigned-list"></div>
+      <div class="exp-tot" id="exp-assigned-tot" style="display:none"></div>
+    </div>
   </div>
 
   <!-- ===== PAYMENTS DASHBOARD ===== -->
@@ -1168,6 +1251,53 @@ textarea { resize: vertical; min-height: 80px; }
   </div>
 </div>
 
+<!-- Expense add/edit Modal (v7.1) -->
+<div class="modal-overlay" id="modal-exp">
+  <div class="modal" style="max-width:520px;max-height:92vh;overflow:auto">
+    <h3 id="exp-modal-title">הוצאה חדשה</h3>
+    <div class="form-grid" style="margin-bottom:10px">
+      <div class="form-group full"><label>ספק</label><input type="text" id="exp-f-supplier" list="exp-suppliers" placeholder="למשל: פולג סחר עץ"><datalist id="exp-suppliers"></datalist></div>
+      <div class="form-group"><label>תאריך</label><input type="date" id="exp-f-date"></div>
+      <div class="form-group"><label>מספר חשבונית / קבלה</label><input type="text" id="exp-f-number" placeholder="אפשר להשאיר ריק"></div>
+      <div class="form-group"><label>סכום כולל מע"מ (₪)</label><input type="number" step="0.01" id="exp-f-total" oninput="expAutoVat()"></div>
+      <div class="form-group"><label>מזה מע"מ (₪)</label><input type="number" step="0.01" id="exp-f-vat"></div>
+      <div class="form-group full"><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input type="checkbox" id="exp-f-credit" style="width:auto"> חשבונית זיכוי (הסכום יירשם כשלילי)</label></div>
+      <div class="form-group full"><label>שיוך</label><select id="exp-f-assign" onchange="expAssignChanged()"></select></div>
+      <div class="form-group full" id="exp-pcat-wrap" style="display:none"><label>סוג ההוצאה בפרויקט</label><select id="exp-f-pcat"></select></div>
+      <div class="form-group full"><label>קבלה מצולמת (לא חובה)</label>
+        <input type="file" id="exp-f-photo" accept="image/*" capture="environment" onchange="expPhotoPicked(this)">
+        <img id="exp-photo-prev" class="exp-photo-prev" alt="">
+      </div>
+      <div class="form-group full"><label>הערה</label><input type="text" id="exp-f-note"></div>
+    </div>
+    <div class="modal-actions" style="justify-content:space-between">
+      <button class="btn btn-outline" id="exp-btn-del" style="color:#ef4444;border-color:#fca5a5" onclick="expDeleteCurrent()">🗑 מחק</button>
+      <span style="display:flex;gap:10px">
+        <button class="btn btn-outline" onclick="closeModal('modal-exp')">ביטול</button>
+        <button class="btn btn-gold" onclick="expSaveModal()">שמור</button>
+      </span>
+    </div>
+  </div>
+</div>
+<!-- Expense split Modal (v7.1) -->
+<div class="modal-overlay" id="modal-exp-split">
+  <div class="modal">
+    <h3>✂ פיצול בין שני פרויקטים</h3>
+    <p id="exp-split-sub"></p>
+    <div class="form-grid" style="margin-bottom:12px">
+      <div class="form-group full"><label>פרויקט ראשון</label><select id="exp-sp-a"></select></div>
+      <div class="form-group"><label>סכום (כולל מע"מ)</label><input type="number" step="0.01" id="exp-sp-amt" oninput="expSplitCalc()"></div>
+      <div class="form-group"><label>נשאר לפרויקט השני</label><input type="text" id="exp-sp-rest" disabled></div>
+      <div class="form-group full"><label>פרויקט שני</label><select id="exp-sp-b"></select></div>
+      <div class="form-group full"><label>סוג</label><select id="exp-sp-cat"></select></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-exp-split')">ביטול</button>
+      <button class="btn btn-gold" onclick="expSplitSave()">שמור פיצול</button>
+    </div>
+  </div>
+</div>
+
 <script>
 (function(){
   const FB_CONFIG = {
@@ -1178,14 +1308,14 @@ textarea { resize: vertical; min-height: 80px; }
     messagingSenderId: "325378459953",
     appId: "1:325378459953:web:6651c4b35ead5a59d10810"
   };
-  const CLOUD_KEYS = ['tw_quotes','tw_settings','tw_catalog','tw_materials','tw_fixed_costs'];
+  const CLOUD_KEYS = ['tw_quotes','tw_settings','tw_catalog','tw_materials','tw_fixed_costs','tw_expenses','tw_expenses_inbox'];
   const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
   const _setItem = Storage.prototype.setItem;
   const _getItem = Storage.prototype.getItem;
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.0';
+  window.TW_APP_VERSION = '7.1';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1271,15 +1401,28 @@ textarea { resize: vertical; min-height: 80px; }
     return typeof raw === 'string' ? JSON.parse(raw) : raw;
   };
 
+  window.twCloudPull = function() { return cloud.db ? cloudPull() : Promise.reject(new Error('no cloud')); };
+  // תמונת קבלה: Firebase Storage אם הוא מופעל בפרויקט; אחרת זורק שגיאה והאפליקציה ממשיכה בלי תמונה
+  window.twUploadReceipt = async function(blob, path) {
+    if (!cloud.app || !syncKey) throw new Error('no cloud');
+    const st = await import(FB + 'firebase-storage.js');
+    const r = st.ref(st.getStorage(cloud.app), 'touch-wood/' + syncKey + '/' + path);
+    await st.uploadBytes(r, blob, { contentType: 'image/jpeg' });
+    return await st.getDownloadURL(r);
+  };
+
   async function init() {
     try {
       const appMod = await import(FB + 'firebase-app.js');
       cloud.fs = await import(FB + 'firebase-firestore.js');
       const app = appMod.initializeApp(FB_CONFIG);
+      cloud.app = app;
       cloud.db = cloud.fs.getFirestore(app);
       if (shareId) { window.twFirebaseReady = true; return; }
       await cloudPull();
+      try { if (window.twOnCloudReady) window.twOnCloudReady(); } catch (e2) {}
     } catch (e) {
+      if (!shareId) { try { if (window.twOnCloudReady) window.twOnCloudReady(); } catch (e3) {} }
       if (!shareId) alert('שגיאה בחיבור לענן: ' + e.message);
       else window.twFirebaseError = e.message||String(e);
     }
@@ -4288,6 +4431,436 @@ async function showPublicShare(token) {
     console.error(e);
   }
 }
+</script>
+<script>
+// ================================================================
+// EXPENSES (v7.1) — הוצאות לפי פרויקט. כלי ניהולי, לא הנהלת חשבונות.
+// נתונים: localStorage 'tw_expenses' (מערך) + 'tw_expenses_inbox' (תיבת קלט שהסקריפט בקופסה כותב אליה; האפליקציה רק קוראת ממנה).
+// שניהם מסונכרנים ל-Firestore באותו מודל של הצעות המחיר (sync/<מפתח>/data/<שם>).
+// ================================================================
+const EXP_GENERAL_CATS = ['רכב ודלק','ציוד וכלים','ביטוח','משרד','פרסום','משפטי וייעוץ','כוח אדם חיצוני','מימון וריבית','אחר'];
+const EXP_PROJECT_CATS = ['חומרים','קבלן משנה','מנוף והובלה','אחר'];
+const EXP_SEED_RAW = {"פולג סחר עץ": {"kind": "project", "cat": "חומרים", "note": "ספק עץ"}, "אפאר": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "אפאר סחר בינלאומי": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "אייווד": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "עץ לי עץ לך": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "משתלות אייל": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "מחסני תאורה": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "טוף מרום גולן": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "שחם": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "ליבר": {"kind": "project", "cat": "קבלן משנה", "note": "באקסל: קבלן משנה (עבודות עפר / מנוף)"}, "גבהים": {"kind": "project", "cat": "מנוף והובלה", "note": "באקסל: מנוף/הובלה"}, "וויזן ניהול ואחזקות": {"kind": "general", "cat": "כוח אדם חיצוני", "note": "חשבונית חודשית של הצוות החיצוני"}, "כביש 6": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "פנגו": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "איתוראן": {"kind": "general", "cat": "רכב ודלק", "note": "מעקב רכב"}, "מוסך ורד": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "וולודניצקי עמיר": {"kind": "general", "cat": "רכב ודלק", "note": "מוסך"}, "א רוקי כלי עבודה": {"kind": "general", "cat": "ציוד וכלים", "note": "באקסל: הוצאה כללית"}, "אלי בן עטר": {"kind": "general", "cat": "אחר", "note": "באקסל: הוצאה כללית"}, "הגרעין": {"kind": "general", "cat": "אחר", "note": "באקסל: הוצאה כללית"}, "אשרוב עורכי דין": {"kind": "general", "cat": "משפטי וייעוץ", "note": "באקסל: הוצאה כללית"}, "הייפ": {"kind": "general", "cat": "משרד", "note": "באקסל: הוצאה כללית"}, "הייפ פתרונות תשלום": {"kind": "general", "cat": "משרד", "note": "באקסל: הוצאה כללית"}, "פי סי אונליין": {"kind": "general", "cat": "משרד", "note": "ציוד מחשוב"}, "אד אקטיב": {"kind": "general", "cat": "פרסום"}, "בן ליין": {"kind": "general", "cat": "ציוד וכלים", "note": "ביגוד עבודה"}, "dnb קפטן קרדיט": {"kind": "general", "cat": "משפטי וייעוץ", "note": "בדיקות אשראי"}, "btb": {"kind": "general", "cat": "מימון וריבית", "note": "עמלת הלוואה (באקסל: עמלת הלוואה)"}, "נ שרוני": {"kind": "general", "cat": "מימון וריבית", "note": "ריבית רבעונית"}, "ליבר א נ": {"kind": "project", "cat": "קבלן משנה", "note": "באקסל: קבלן משנה (עבודות עפר / מנוף)"}};
+function expNorm(s) {
+  return String(s||'').toLowerCase().replace(/["'׳״`]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/(^| )בעמ( |$)/g,' ').replace(/\s+/g,' ').trim();
+}
+const EXP_SEED = {}; Object.keys(EXP_SEED_RAW).forEach(k => { EXP_SEED[expNorm(k)] = EXP_SEED_RAW[k]; });
+function expNumNorm(n) { return String(n||'').toUpperCase().replace(/[^A-Z0-9\u0590-\u05FF]/g,'').replace(/^0+(?=\d)/,''); }
+function expKey(supplier, number, date, total) {
+  const n = expNumNorm(number);
+  return expNorm(supplier) + '|' + (n ? n : (date||'') + '|' + Math.round((+total||0)*100));
+}
+let expenses = [];
+let expInbox = [];
+try { expenses = JSON.parse(localStorage.getItem('tw_expenses') || '[]'); if (!Array.isArray(expenses)) expenses = []; } catch(e) { expenses = []; }
+try { expInbox = JSON.parse(localStorage.getItem('tw_expenses_inbox') || '[]'); if (!Array.isArray(expInbox)) expInbox = []; } catch(e) { expInbox = []; }
+let expDirty = false;
+let expEditId = null, expPhotoBlob = null, expSplitId = null;
+if (typeof BACKUP_KEYS !== 'undefined' && !BACKUP_KEYS.includes('tw_expenses')) BACKUP_KEYS.push('tw_expenses');
+
+function expSave() {
+  localStorage.setItem('tw_expenses', JSON.stringify(expenses));
+  expUpdateBadge();
+}
+// מיזוג תיבת הקלט (ייבוא אוטומטי): פריט שכבר קיים (גם אם נמחק) לא נכנס שוב
+function expMergeInbox(save) {
+  let added = 0;
+  try { expInbox = JSON.parse(localStorage.getItem('tw_expenses_inbox') || '[]'); } catch(e) { expInbox = []; }
+  const have = new Set(expenses.map(e => e.key));
+  expInbox.forEach(it => {
+    if (!it || !it.supplier) return;
+    const key = it.key || expKey(it.supplier, it.number, it.date, it.total);
+    if (have.has(key)) return;
+    have.add(key);
+    expenses.push(expFromImport(it, key, 'import'));
+    added++;
+  });
+  if (added) expDirty = true;
+  if (expDirty && save) { expDirty = false; expSave(); }
+  return added;
+}
+function expFromImport(it, key, source) {
+  return { id: genId() + Math.random().toString(36).slice(2,4), key, supplier: it.supplier, date: it.date || '', number: String(it.number||''),
+    total: +it.total || 0, vat: +it.vat || 0, isCredit: (+it.total||0) < 0 || !!it.isCredit, pdfUrl: it.pdfUrl || '', driveId: it.driveId || '',
+    hintProject: it.hintProject || '', hintWhy: it.hintWhy || '', status: 'pending', assign: null, source: source || 'import', createdAt: Date.now() };
+}
+window.twOnCloudReady = function() { try { expMergeInbox(true); expUpdateBadge(); if (document.getElementById('screen-expenses').classList.contains('active')) renderExpenses(); } catch(e) {} };
+expMergeInbox(false); // בהפעלה: רק בזיכרון. השמירה אחרי שהענן נטען, כדי לא לדרוס שינויים
+function expLive() { return expenses.filter(e => !e.deleted); }
+function expPendingList() { return expLive().filter(e => e.status !== 'assigned').sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1); }
+function expUpdateBadge() {
+  const n = expPendingList().length;
+  const b = document.getElementById('exp-nav-badge'); if (!b) return;
+  b.textContent = n ? n : ''; b.style.display = n ? 'inline-block' : 'none';
+}
+function expFmt(n) {
+  const v = +n || 0; const s = fmt(Math.abs(v));
+  return `<span dir="ltr">${v < 0 ? '−' : ''}${s}</span>`;
+}
+function expNet(e) { return (+e.total||0) - (+e.vat||0); }
+// ---------- פרויקטים ----------
+function expProjects() {
+  const orders = quotes.filter(q => isOrderLike(q.status)).slice().sort((a,b) => {
+    const ra = orderStage(a)==='open' ? 0 : 1, rb = orderStage(b)==='open' ? 0 : 1;
+    return ra - rb || (a.number < b.number ? 1 : -1);
+  });
+  const openQuotes = quotes.filter(q => isQuoteStatus(q.status)).slice().sort((a,b) => a.number < b.number ? 1 : -1);
+  return { orders, openQuotes };
+}
+function expProjLabel(num) {
+  const q = quotes.find(x => x.number === num);
+  if (!q) return num;
+  return num + ' · ' + (q.clientName || '') + (q.clientAddress ? ' · ' + q.clientAddress : '');
+}
+function expAssignOptions(selected, placeholder) {
+  const p = expProjects();
+  const opt = (v, t) => `<option value="${esc(v)}"${v===selected?' selected':''}>${esc(t)}</option>`;
+  let h = placeholder ? `<option value="">${esc(placeholder)}</option>` : '';
+  if (p.orders.length) h += '<optgroup label="פרויקטים (הזמנות עבודה)">' + p.orders.map(q => opt('p:'+q.number, expProjLabel(q.number) + (orderStage(q)!=='open' ? ' (בוצע)' : ''))).join('') + '</optgroup>';
+  if (p.openQuotes.length) h += '<optgroup label="הצעות שעוד לא הפכו להזמנה">' + p.openQuotes.map(q => opt('p:'+q.number, expProjLabel(q.number))).join('') + '</optgroup>';
+  h += '<optgroup label="הוצאה כללית (לא קשורה לפרויקט)">' + EXP_GENERAL_CATS.map(c => opt('g:'+c, 'כללית · ' + c)).join('') + '</optgroup>';
+  return h;
+}
+// ---------- הצעת שיוך: היסטוריית ספק → הזמנות פתוחות בתאריך → שם/כתובת לקוח בחשבונית ----------
+function expOpenOnDate(date) {
+  return quotes.filter(q => {
+    if (!isOrderLike(q.status)) return false;
+    const start = (q.order && q.order.date) || q.date || '';
+    if (start && date && start > date) return false;
+    if (q.status === 'done') return !!(q.executedAt && date && date <= q.executedAt);
+    return true;
+  });
+}
+function expSuggest(e) {
+  const sup = expNorm(e.supplier);
+  const out = { kind: null, cat: null, number: null, why: '', candidates: [] };
+  const hist = expLive().filter(x => x.status === 'assigned' && x.assign && expNorm(x.supplier) === sup && x.id !== e.id)
+    .sort((a,b) => (b.assignedAt||0) - (a.assignedAt||0));
+  let basis = '';
+  if (hist.length) {
+    const h = hist[0];
+    out.kind = h.assign.kind; out.cat = h.assign.cat;
+    basis = 'לפי היסטוריה: ' + hist.length + ' הוצאות קודמות מהספק הזה';
+    if (h.assign.kind === 'project' && h.assign.parts && h.assign.parts.length === 1) {
+      const q = quotes.find(x => x.number === h.assign.parts[0].number);
+      if (q && expOpenOnDate(e.date).includes(q)) { out.number = q.number; out.why = basis + ' (אותו פרויקט, עדיין פתוח)'; return out; }
+    }
+  } else if (EXP_SEED[sup]) {
+    out.kind = EXP_SEED[sup].kind; out.cat = EXP_SEED[sup].cat;
+    basis = 'לפי האקסל: ' + (EXP_SEED[sup].note || 'ספק מוכר');
+  }
+  if (out.kind === 'general') { out.why = basis; return out; }
+  // פרויקט (או ספק חדש): הזמנות פתוחות בתאריך החשבונית
+  const open = expOpenOnDate(e.date);
+  if (open.length === 1) {
+    out.kind = 'project'; out.cat = out.cat || 'חומרים'; out.number = open[0].number;
+    out.why = (basis ? basis + ' + ' : '') + 'זו ההזמנה הפתוחה היחידה בתאריך החשבונית';
+    return out;
+  }
+  // כמה הזמנות פתוחות / אף אחת: שם או כתובת הלקוח בחשבונית
+  if (e.hintProject && quotes.some(q => q.number === e.hintProject)) {
+    out.kind = 'project'; out.cat = out.cat || 'חומרים'; out.number = e.hintProject;
+    out.why = (basis ? basis + ' + ' : '') + (e.hintWhy || 'שם או כתובת הלקוח מופיעים בחשבונית');
+    return out;
+  }
+  if (out.kind === 'project') {
+    out.candidates = open.map(q => q.number);
+    out.why = basis + (open.length ? ' · ' + open.length + ' הזמנות פתוחות בתאריך, בחר פרויקט' : ' · אין הזמנה פתוחה בתאריך, בחר פרויקט');
+  } else out.why = 'ספק חדש, בחר שיוך';
+  return out;
+}
+function expSuggText(s) {
+  if (s.kind === 'general' && s.cat) return `כללית · ${s.cat}`;
+  if (s.kind === 'project' && s.number) return `פרויקט ${expProjLabel(s.number)} · ${s.cat||'חומרים'}`;
+  if (s.kind === 'project') return `פרויקט (${s.cat||'חומרים'}) · צריך לבחור איזה`;
+  return '';
+}
+// ---------- שיוך ----------
+function expSetAssign(id, assign) {
+  const e = expenses.find(x => x.id === id); if (!e) return;
+  e.assign = assign; e.status = 'assigned'; e.assignedAt = Date.now();
+  expSave(); renderExpenses(); refreshExpPanelIfPreview();
+}
+function expApprove(id) {
+  const e = expenses.find(x => x.id === id); if (!e) return;
+  const s = expSuggest(e);
+  if (s.kind === 'general' && s.cat) { expSetAssign(id, { kind:'general', cat:s.cat }); toast('שויך ✓'); return; }
+  if (s.kind === 'project' && s.number) { expSetAssign(id, { kind:'project', cat:s.cat||'חומרים', parts:[{ number:s.number, amount:e.total }] }); toast('שויך ✓'); return; }
+  toast('אין הצעה מלאה, בחר שיוך מהרשימה');
+}
+function expPick(id, val) {
+  if (!val) return;
+  const e = expenses.find(x => x.id === id); if (!e) return;
+  if (val === 'split') { expOpenSplit(id); return; }
+  if (val.startsWith('g:')) { expSetAssign(id, { kind:'general', cat: val.slice(2) }); toast('שויך ✓'); return; }
+  if (val.startsWith('p:')) {
+    const s = expSuggest(e);
+    const cat = (s.kind === 'project' && s.cat) ? s.cat : 'חומרים';
+    expSetAssign(id, { kind:'project', cat, parts:[{ number: val.slice(2), amount: e.total }] }); toast('שויך ✓');
+  }
+}
+function expUnassign(id) {
+  const e = expenses.find(x => x.id === id); if (!e) return;
+  e.status = 'pending'; e.assign = null; expSave(); renderExpenses(); refreshExpPanelIfPreview();
+}
+function expAssignLabel(e) {
+  const a = e.assign; if (!a) return '';
+  if (a.kind === 'general') return `<span class="exp-chip gen">כללית</span> ${esc(a.cat||'')}`;
+  const parts = (a.parts||[]);
+  return parts.map(p => `<span class="exp-chip">${esc(p.number)}</span> ${esc((quotes.find(q=>q.number===p.number)||{}).clientName||'')}${parts.length>1?` <small>(${expFmt(p.amount)})</small>`:''}`).join('<br>') + `<small>${esc(a.cat||'')}${parts.length>1?' · פוצל':''}</small>`;
+}
+// ---------- סכום הוצאות להזמנה ----------
+function expForProject(num) {
+  const rows = []; let net = 0, gross = 0;
+  expLive().forEach(e => {
+    if (e.status !== 'assigned' || !e.assign || e.assign.kind !== 'project') return;
+    (e.assign.parts||[]).forEach(p => {
+      if (p.number !== num) return;
+      const ratio = e.total ? (expNet(e) / e.total) : 1;
+      const g = +p.amount || 0; const n = g * ratio;
+      gross += g; net += n; rows.push({ e, gross:g, net:n, cat:e.assign.cat });
+    });
+  });
+  rows.sort((a,b) => (a.e.date||'') < (b.e.date||'') ? 1 : -1);
+  return { rows, net: Math.round(net*100)/100, gross: Math.round(gross*100)/100 };
+}
+function renderExpensesPanel(q) {
+  const el = document.getElementById('expenses-panel'); if (!el) return;
+  if (!q || !isOrderLike(q.status)) { el.style.display = 'none'; return; }
+  const t = expForProject(q.number);
+  el.style.display = 'block';
+  el.className = 'card exp-ord-panel';
+  el.innerHTML = `<div class="card-title">🧾 הוצאות שהוקצו להזמנה</div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+      <div><div class="big">${expFmt(t.net)}</div><small style="color:#64748b">לפני מע"מ · כולל מע"מ: ${expFmt(t.gross)}</small></div>
+      <button class="btn btn-outline btn-sm" onclick="expShowProject('${esc(q.number)}')">פתח במסך הוצאות</button>
+    </div>` + (t.rows.length ? t.rows.map(r => `<div class="row"><span>${fmtDate(r.e.date)} · ${esc(r.e.supplier)} <small style="color:#94a3b8">${esc(r.cat||'')}</small></span><span>${expFmt(r.gross)}</span></div>`).join('')
+      : '<div class="exp-empty" style="padding:8px">עוד לא שויכו הוצאות להזמנה הזו</div>');
+}
+function refreshExpPanelIfPreview() {
+  const a = document.querySelector('.screen.active');
+  if (a && a.id === 'screen-preview' && currentPreviewId) { const q = quotes.find(x => x.id === currentPreviewId); if (q) renderExpensesPanel(q); }
+}
+function expLineForList(q) {
+  if (!isOrderLike(q.status)) return '';
+  const t = expForProject(q.number); if (!t.rows.length) return '';
+  return `<small class="exp-line">הוצאות: ${expFmt(t.net)}</small>`;
+}
+// ---------- מסך הוצאות ----------
+function showExpenses() {
+  expMergeInbox(false);
+  renderExpenses(); screenLabels['screen-expenses'] = 'הוצאות'; showScreen('screen-expenses');
+}
+function expShowProject(num) {
+  showExpenses();
+  const sel = document.getElementById('exp-f-proj'); sel.value = 'p:' + num; document.getElementById('exp-f-month').value = ''; renderExpenses();
+}
+function expRefresh() {
+  if (window.twCloudPull) { window.twCloudPull().then(() => { expMergeInbox(true); renderExpenses(); toast('עודכן'); }).catch(() => { expMergeInbox(true); renderExpenses(); toast('אין חיבור לענן, מוצג מה שיש במכשיר'); }); }
+  else { expMergeInbox(true); renderExpenses(); toast('עודכן'); }
+}
+function expMonthLabel(ym) { const [y,m] = ym.split('-'); const names = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר']; return names[(+m||1)-1] + ' ' + y; }
+function renderExpenses() {
+  expUpdateBadge();
+  // ממתינות
+  const pend = expPendingList();
+  document.getElementById('exp-pending-count').textContent = pend.length ? '(' + pend.length + ')' : '';
+  document.getElementById('exp-pending-sum').innerHTML = pend.length ? 'סה"כ ' + expFmt(pend.reduce((s,e)=>s+(+e.total||0),0)) : '';
+  document.getElementById('exp-pending-sec').style.display = pend.length ? '' : 'none';
+  document.getElementById('exp-pending-list').innerHTML = pend.map(e => {
+    const s = expSuggest(e);
+    const txt = expSuggText(s);
+    const full = (s.kind === 'general' && s.cat) || (s.kind === 'project' && s.number);
+    return `<div class="exp-card" data-exp="${e.id}">
+      <div class="top">
+        <div><div class="sup">${esc(e.supplier)} ${e.isCredit||e.total<0?'<span class="exp-chip credit">זיכוי</span>':''}</div>
+          <div class="meta">${fmtDate(e.date)}${e.number?' · חשבונית '+esc(e.number):''}${e.source==='manual'?' · הוזן ידנית':''}</div></div>
+        <div class="exp-amt-wrap"><div class="exp-amt${e.total<0?' neg':''}">${expFmt(e.total)}</div><span class="exp-amt-sub">כולל מע"מ${e.vat?' · מע"מ '+expFmt(e.vat):''}</span></div>
+      </div>
+      <div class="exp-sugg${full?'':' none'}">${full ? '💡 מוצע: <b>'+esc(txt)+'</b>' : '💡 אין הצעה מלאה'+(txt?': '+esc(txt):'')}<small>${esc(s.why)}</small></div>
+      <div class="exp-actions">
+        ${full ? `<button class="btn btn-success btn-sm" onclick="expApprove('${e.id}')">✓ אשר</button>` : ''}
+        <select onchange="expPick('${e.id}',this.value);this.value=''">${expAssignOptions('', full ? 'או בחר שיוך אחר…' : 'בחר שיוך…')}<option value="split">✂ פיצול בין שני פרויקטים…</option></select>
+        ${e.pdfUrl ? `<a class="btn btn-outline btn-sm" href="${esc(e.pdfUrl)}" target="_blank" rel="noopener">📄 חשבונית</a>` : ''}
+        ${e.photoUrl ? `<a class="btn btn-outline btn-sm" href="${esc(e.photoUrl)}" target="_blank" rel="noopener">📷 קבלה</a>` : ''}
+        <button class="btn btn-outline btn-sm btn-icon" title="עריכה" onclick="expOpenEdit('${e.id}')">✏</button>
+      </div></div>`;
+  }).join('');
+  // משויכות: מסננים
+  const assigned = expLive().filter(e => e.status === 'assigned').sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1);
+  const mSel = document.getElementById('exp-f-month'), pSel = document.getElementById('exp-f-proj');
+  const curM = mSel.value, curP = pSel.value;
+  const months = [...new Set(assigned.map(e => (e.date||'').slice(0,7)).filter(Boolean))].sort().reverse();
+  mSel.innerHTML = '<option value="">כל החודשים</option>' + months.map(m => `<option value="${m}">${expMonthLabel(m)}</option>`).join('');
+  if (months.includes(curM)) mSel.value = curM;
+  const nums = new Set(); assigned.forEach(e => { if (e.assign.kind==='project') (e.assign.parts||[]).forEach(p => nums.add(p.number)); });
+  pSel.innerHTML = '<option value="">כל הפרויקטים</option><option value="g">הוצאות כלליות בלבד</option>' + [...nums].sort().reverse().map(n => `<option value="p:${esc(n)}">${esc(expProjLabel(n))}</option>`).join('');
+  if (curP === 'g' || [...nums].some(n => 'p:'+n === curP)) pSel.value = curP;
+  const fm = mSel.value, fp = pSel.value;
+  const list = assigned.filter(e => (!fm || (e.date||'').slice(0,7) === fm) && (!fp || (fp==='g' ? e.assign.kind==='general' : (e.assign.kind==='project' && (e.assign.parts||[]).some(p => 'p:'+p.number === fp)))));
+  const box = document.getElementById('exp-assigned-list'), tot = document.getElementById('exp-assigned-tot');
+  if (!list.length) { box.innerHTML = '<div class="exp-empty">' + (assigned.length ? 'אין הוצאות בסינון הזה' : 'עוד אין הוצאות ששויכו') + '</div>'; tot.style.display = 'none'; return; }
+  box.innerHTML = list.map(e => `<div class="exp-row">
+      <div class="sup">${esc(e.supplier)}<small>${fmtDate(e.date)}${e.number?' · '+esc(e.number):''}</small></div>
+      <div class="asg">${expAssignLabel(e)}</div>
+      <div class="amt exp-amt${e.total<0?' neg':''}">${expFmt(e.total)}</div>
+      <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap">
+        ${e.pdfUrl ? `<a class="btn btn-outline btn-sm btn-icon" title="פתח חשבונית (PDF)" href="${esc(e.pdfUrl)}" target="_blank" rel="noopener">📄</a>` : ''}
+        ${e.photoUrl ? `<a class="btn btn-outline btn-sm btn-icon" title="קבלה מצולמת" href="${esc(e.photoUrl)}" target="_blank" rel="noopener">📷</a>` : ''}
+        <button class="btn btn-outline btn-sm btn-icon" title="שנה שיוך / עריכה" onclick="expOpenEdit('${e.id}')">✏</button>
+      </div></div>`).join('');
+  const gross = list.reduce((s,e)=>s+(+e.total||0),0), net = list.reduce((s,e)=>s+expNet(e),0);
+  tot.style.display = ''; tot.innerHTML = `<span>${list.length} הוצאות</span><span>סה"כ ${expFmt(net)} לפני מע"מ</span><span>${expFmt(gross)} כולל מע"מ</span>`;
+}
+// ---------- הוספה / עריכה ----------
+function expAutoVat() {
+  const t = parseFloat(document.getElementById('exp-f-total').value);
+  const v = document.getElementById('exp-f-vat');
+  if (!isNaN(t) && (!v.dataset.touched)) v.value = (Math.round(t * 18 / 118 * 100) / 100).toFixed(2);
+}
+function expAssignChanged() {
+  const v = document.getElementById('exp-f-assign').value;
+  document.getElementById('exp-pcat-wrap').style.display = v.startsWith('p:') ? '' : 'none';
+}
+function expPhotoPicked(inp) {
+  const f = inp.files && inp.files[0]; expPhotoBlob = null;
+  const img = document.getElementById('exp-photo-prev');
+  if (!f) { img.style.display = 'none'; return; }
+  const url = URL.createObjectURL(f);
+  const im = new Image();
+  im.onload = () => {
+    const max = 1600, sc = Math.min(1, max / Math.max(im.width, im.height));
+    const c = document.createElement('canvas'); c.width = Math.round(im.width*sc); c.height = Math.round(im.height*sc);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    c.toBlob(b => { expPhotoBlob = b; }, 'image/jpeg', 0.8);
+    img.src = url; img.style.display = 'block';
+  };
+  im.onerror = () => { toast('לא הצלחתי לקרוא את התמונה'); };
+  im.src = url;
+}
+function expOpenEdit(id, photo) {
+  expEditId = id || null; expPhotoBlob = null;
+  const e = id ? expenses.find(x => x.id === id) : null;
+  document.getElementById('exp-modal-title').textContent = e ? 'עריכת הוצאה' : (photo ? 'קבלה חדשה' : 'הוצאה חדשה');
+  document.getElementById('exp-f-supplier').value = e ? e.supplier : '';
+  document.getElementById('exp-f-date').value = e ? e.date : today();
+  document.getElementById('exp-f-number').value = e ? e.number : '';
+  document.getElementById('exp-f-total').value = e ? Math.abs(e.total) : '';
+  const v = document.getElementById('exp-f-vat'); v.value = e ? Math.abs(e.vat||0) : ''; v.dataset.touched = e ? '1' : ''; v.oninput = () => { v.dataset.touched = '1'; };
+  document.getElementById('exp-f-credit').checked = e ? (e.total < 0 || !!e.isCredit) : false;
+  document.getElementById('exp-f-note').value = e ? (e.note||'') : '';
+  document.getElementById('exp-f-photo').value = ''; document.getElementById('exp-photo-prev').style.display = 'none';
+  const dl = document.getElementById('exp-suppliers');
+  dl.innerHTML = [...new Set(expLive().map(x => x.supplier))].map(s => `<option value="${esc(s)}">`).join('');
+  let sel = '';
+  if (e && e.status === 'assigned' && e.assign) sel = e.assign.kind === 'general' ? 'g:' + e.assign.cat : ((e.assign.parts||[]).length === 1 ? 'p:' + e.assign.parts[0].number : '');
+  document.getElementById('exp-f-assign').innerHTML = expAssignOptions(sel, '— לשייך אחר כך —');
+  document.getElementById('exp-f-pcat').innerHTML = EXP_PROJECT_CATS.map(c => `<option>${c}</option>`).join('');
+  document.getElementById('exp-f-pcat').value = (e && e.assign && e.assign.kind === 'project' && e.assign.cat) || 'חומרים';
+  expAssignChanged();
+  document.getElementById('exp-btn-del').style.display = e ? '' : 'none';
+  openModal('modal-exp');
+  if (photo) setTimeout(() => document.getElementById('exp-f-photo').click(), 150);
+}
+async function expSaveModal() {
+  const supplier = document.getElementById('exp-f-supplier').value.trim();
+  const date = document.getElementById('exp-f-date').value;
+  const number = document.getElementById('exp-f-number').value.trim();
+  let total = parseFloat(document.getElementById('exp-f-total').value);
+  let vat = parseFloat(document.getElementById('exp-f-vat').value);
+  if (isNaN(vat)) vat = Math.round(Math.abs(total || 0) * 18 / 118 * 100) / 100; // לא מולא: ברירת מחדל 18%
+  const credit = document.getElementById('exp-f-credit').checked;
+  if (!supplier) { toast('חסר שם ספק'); return; }
+  if (!date) { toast('חסר תאריך'); return; }
+  if (isNaN(total) || total === 0) { toast('חסר סכום'); return; }
+  if (credit) { total = -Math.abs(total); vat = -Math.abs(vat); } else { total = Math.abs(total); vat = Math.abs(vat); }
+  const key = expKey(supplier, number, date, total);
+  const dup = expenses.find(x => x.key === key && x.id !== expEditId);
+  if (dup) { if (!dup.deleted) { toast('הוצאה כזו כבר קיימת (' + dup.supplier + ' ' + (dup.number||fmtDate(dup.date)) + ')'); return; } }
+  const sel = document.getElementById('exp-f-assign').value;
+  let e = expEditId ? expenses.find(x => x.id === expEditId) : null;
+  const isNew = !e;
+  if (isNew) { e = { id: genId() + Math.random().toString(36).slice(2,4), source: expPhotoBlob ? 'photo' : 'manual', createdAt: Date.now(), status:'pending', assign:null, pdfUrl:'' }; expenses.push(e); }
+  if (dup && dup.deleted) { expenses.splice(expenses.indexOf(dup), 1); }
+  Object.assign(e, { key, supplier, date, number, total, vat, isCredit: credit, note: document.getElementById('exp-f-note').value.trim() });
+  if (sel.startsWith('g:')) { e.assign = { kind:'general', cat: sel.slice(2) }; e.status = 'assigned'; e.assignedAt = Date.now(); }
+  else if (sel.startsWith('p:')) { e.assign = { kind:'project', cat: document.getElementById('exp-f-pcat').value, parts:[{ number: sel.slice(2), amount: total }] }; e.status = 'assigned'; e.assignedAt = Date.now(); }
+  else if (!sel) { if (e.assign && e.assign.parts && e.assign.parts.length > 1 && e.status === 'assigned') { /* פיצול קיים נשמר */ } else { e.assign = null; e.status = 'pending'; } }
+  // תמונת קבלה: Firebase Storage אם זמין, אחרת ממשיכים בלי תמונה
+  let photoMsg = '';
+  if (expPhotoBlob) {
+    try {
+      if (!window.twUploadReceipt) throw new Error('no storage');
+      const url = await Promise.race([window.twUploadReceipt(expPhotoBlob, 'receipts/' + e.id + '.jpg'), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 12000))]);
+      e.photoUrl = url;
+    } catch (err) { e.photoNote = 'התמונה לא נשמרה'; photoMsg = ' התמונה לא נשמרה: אחסון תמונות בענן עוד לא מופעל.'; }
+  }
+  expSave(); closeModal('modal-exp'); renderExpenses(); refreshExpPanelIfPreview();
+  toast((isNew ? 'ההוצאה נוספה ✓' : 'נשמר ✓') + photoMsg);
+}
+function expDeleteCurrent() {
+  const e = expenses.find(x => x.id === expEditId); if (!e) return;
+  if (!confirm('למחוק את ההוצאה של ' + e.supplier + '?')) return;
+  if (e.source === 'manual' || e.source === 'photo') expenses.splice(expenses.indexOf(e), 1);
+  else { e.deleted = true; e.status = 'pending'; e.assign = null; } // חשבונית מיובאת נשארת כסימון מחיקה כדי שלא תיכנס שוב
+  expSave(); closeModal('modal-exp'); renderExpenses(); refreshExpPanelIfPreview(); toast('נמחק');
+}
+// ---------- פיצול ----------
+function expOpenSplit(id) {
+  const e = expenses.find(x => x.id === id); if (!e) return; expSplitId = id;
+  document.getElementById('exp-split-sub').innerHTML = esc(e.supplier) + ' · ' + expFmt(e.total) + ' כולל מע"מ';
+  const p = expProjects(); const all = [...p.orders, ...p.openQuotes];
+  const opts = all.map(q => `<option value="${esc(q.number)}">${esc(expProjLabel(q.number))}</option>`).join('');
+  document.getElementById('exp-sp-a').innerHTML = opts; document.getElementById('exp-sp-b').innerHTML = opts;
+  if (all.length > 1) document.getElementById('exp-sp-b').selectedIndex = 1;
+  document.getElementById('exp-sp-cat').innerHTML = EXP_PROJECT_CATS.map(c => `<option>${c}</option>`).join('');
+  document.getElementById('exp-sp-amt').value = (Math.round(e.total / 2 * 100) / 100).toFixed(2);
+  expSplitCalc(); openModal('modal-exp-split');
+}
+function expSplitCalc() {
+  const e = expenses.find(x => x.id === expSplitId); if (!e) return;
+  const a = parseFloat(document.getElementById('exp-sp-amt').value) || 0;
+  document.getElementById('exp-sp-rest').value = (Math.round((e.total - a) * 100) / 100).toFixed(2);
+}
+function expSplitSave() {
+  const e = expenses.find(x => x.id === expSplitId); if (!e) return;
+  const a = document.getElementById('exp-sp-a').value, b = document.getElementById('exp-sp-b').value;
+  const amt = Math.round((parseFloat(document.getElementById('exp-sp-amt').value) || 0) * 100) / 100;
+  if (!a || !b || a === b) { toast('צריך לבחור שני פרויקטים שונים'); return; }
+  if (!amt || (e.total > 0 && (amt <= 0 || amt >= e.total)) || (e.total < 0 && (amt >= 0 || amt <= e.total))) { toast('הסכום לפרויקט הראשון לא תקין'); return; }
+  closeModal('modal-exp-split');
+  expSetAssign(e.id, { kind:'project', cat: document.getElementById('exp-sp-cat').value, parts:[{ number:a, amount:amt }, { number:b, amount: Math.round((e.total - amt)*100)/100 }] });
+  toast('הוצאה פוצלה ושויכה ✓');
+}
+// ---------- ייבוא מקובץ (אותו פורמט כמו תיבת הקלט) ----------
+function expImportFile(inp) {
+  const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let d; try { d = JSON.parse(r.result); } catch (e) { toast('קובץ לא תקין'); return; }
+    const items = Array.isArray(d) ? d : (d.expenses || []);
+    const have = new Set(expenses.map(e => e.key)); let added = 0, dup = 0;
+    items.forEach(it => {
+      if (!it || !it.supplier) return;
+      const key = it.key || expKey(it.supplier, it.number, it.date, it.total);
+      if (have.has(key)) { dup++; return; }
+      have.add(key); expenses.push(expFromImport(it, key, 'import')); added++;
+    });
+    if (added) expSave();
+    renderExpenses(); toast(added + ' חשבוניות חדשות נוספו' + (dup ? ' · ' + dup + ' כבר היו' : ''));
+  };
+  r.readAsText(f);
+}
+// ---------- חיבור לשאר האפליקציה ----------
+const _expOrigUpdatePreviewActions = updatePreviewActions;
+updatePreviewActions = function(q) { _expOrigUpdatePreviewActions(q); renderExpensesPanel(q); };
+const _expOrigListAmountCell = listAmountCell;
+listAmountCell = function(q) {
+  const h = _expOrigListAmountCell(q); const l = expLineForList(q);
+  if (!l) return h; const i = h.lastIndexOf('</div>');
+  return i > 0 ? h.slice(0, i) + l + h.slice(i) : h + l;
+};
+expUpdateBadge();
 </script>
 </body>
 </html>
