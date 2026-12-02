@@ -969,6 +969,19 @@ textarea { resize: vertical; min-height: 80px; }
   </div>
 </div>
 
+<!-- PDF folder save failed -->
+<div class="modal-overlay" id="modal-folder-fail">
+  <div class="modal" style="max-width:460px">
+    <h3>ה-PDF לא נשמר בתיקייה</h3>
+    <p id="folder-fail-msg" style="font-size:14px;line-height:1.6"></p>
+    <div class="modal-actions" style="margin-top:14px;flex-wrap:wrap">
+      <button class="btn btn-outline" onclick="closeModal('modal-folder-fail')">סגור</button>
+      <button class="btn" style="background:#f1f5f9;color:#1a3a2a" onclick="retryPickPdfFolder()">📁 בחר תיקייה מחדש</button>
+      <button class="btn btn-gold" onclick="retrySavePdfFolder()">נסה שוב</button>
+    </div>
+  </div>
+</div>
+
 <!-- PDF folder Modal -->
 <div class="modal-overlay" id="modal-folder">
   <div class="modal" style="max-width:440px">
@@ -2737,25 +2750,58 @@ async function forgetPdfFolder() {
   try { await idbDirStore('readwrite', st => st.delete('pdfDir')); } catch (e) {}
   renderFolderStatus(); toast('התיקייה נותקה');
 }
-function renderFolderStatus() {
+async function renderFolderStatus() {
   const el = document.getElementById('folder-status'); if (!el) return;
   const fb = document.getElementById('btn-forget-folder');
   if (!FOLDER_SUPPORTED) { el.className = 'folder-status warn'; el.textContent = 'במכשיר/דפדפן הזה אין שמירה אוטומטית לתיקייה (זמין ב-Chrome או Edge במחשב). כאן אפשר להוריד PDF ידנית.'; if (fb) fb.style.display='none'; document.getElementById('btn-pick-folder').style.display='none'; return; }
-  if (_pdfDir) { el.className = 'folder-status ' + (_pdfDir.name==='הצעות מחיר' ? 'ok' : 'warn'); el.textContent = '✓ נשמר לתיקייה: ' + _pdfDir.name + (_pdfDir.name==='הצעות מחיר' ? '' : ' (זו לא תיקיית "הצעות מחיר")'); if (fb) fb.style.display=''; }
+  if (_pdfDir) {
+    let perm = 'granted';
+    try { if (_pdfDir.queryPermission) perm = await _pdfDir.queryPermission({ mode: 'readwrite' }); } catch (e) { perm = 'prompt'; }
+    if (perm === 'granted') {
+      el.className = 'folder-status ' + (_pdfDir.name==='הצעות מחיר' ? 'ok' : 'warn');
+      el.textContent = '✓ נשמר לתיקייה: ' + _pdfDir.name + (_pdfDir.name==='הצעות מחיר' ? '' : ' (זו לא תיקיית "הצעות מחיר")');
+    } else {
+      el.className = 'folder-status warn';
+      el.textContent = 'התיקייה נשמרה (' + _pdfDir.name + '), אבל צריך לאשר גישה מחדש בלחיצה על שמור';
+    }
+    if (fb) fb.style.display='';
+  }
   else { el.className = 'folder-status warn'; el.textContent = 'עדיין לא נבחרה תיקייה'; if (fb) fb.style.display='none'; }
 }
 let _pendingFolderSave = null;
+function showFolderSaveFail(msg, pending) {
+  _pendingFolderSave = pending || _pendingFolderSave;
+  const el = document.getElementById('folder-fail-msg');
+  if (el) el.textContent = msg;
+  openModal('modal-folder-fail');
+}
+function retrySavePdfFolder() {
+  closeModal('modal-folder-fail');
+  const p = _pendingFolderSave;
+  if (p) savePdfToFolder(p.id, p.kind);
+}
+function retryPickPdfFolder() {
+  closeModal('modal-folder-fail');
+  pickPdfFolder(true);
+}
 async function savePdfToFolder(id, kind) {
   if (!FOLDER_SUPPORTED) return;
+  const pending = { id, kind };
   if (!_pdfDir) {
-    if (!folderPromptDismissed) { _pendingFolderSave = { id, kind }; openModal('modal-folder'); }
+    _pendingFolderSave = pending;
+    if (!folderPromptDismissed) openModal('modal-folder');
+    else showFolderSaveFail('לא נבחרה תיקייה לשמירת ה-PDF. בחרו את תיקיית «הצעות מחיר» ב-OneDrive.', pending);
     return;
   }
   try {
-    // חייב לקרות מיד אחרי הלחיצה על "שמור" (לפני יצירת ה-PDF), אחרת הדפדפן לא יציג בקשת הרשאה
-    let perm = await _pdfDir.queryPermission({ mode: 'readwrite' });
-    if (perm !== 'granted') perm = await _pdfDir.requestPermission({ mode: 'readwrite' });
-    if (perm !== 'granted') { toast('אין הרשאה לתיקייה – ה-PDF לא נשמר בה'); return; }
+    // requestPermission חייב להיות ה-await הראשון אחרי הלחיצה.
+    // אם קודם עושים await ל-queryPermission, Chrome מאבד את מחוות הלחיצה
+    // ואחרי הפעלת ה-PWA מחדש ההרשאה נשארת prompt בלי סרגל "אפשר".
+    const perm = await _pdfDir.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') {
+      showFolderSaveFail('אין הרשאה לתיקייה. לחצו «נסה שוב» ואשרו את הגישה בדפדפן, או בחרו את התיקייה מחדש.', pending);
+      return;
+    }
     const q = quotes.find(x=>x.id===id); if (!q) return;
     const isOrder = kind==='order';
     const host = document.getElementById('pdf-render');
@@ -2768,9 +2814,10 @@ async function savePdfToFolder(id, kind) {
     const w = await fh.createWritable(); await w.write(blob); await w.close();
     q.pdfNames = { ...(q.pdfNames||{}), [kind]: name };
     localStorage.setItem('tw_quotes', JSON.stringify(quotes));
-    toast('ה-PDF נשמר בתיקייה: ' + name);
+    toast('נשמר ב-OneDrive: ' + name);
   } catch (e) {
-    console.error(e); toast('שמירת ה-PDF בתיקייה נכשלה: ' + (e && e.message || e));
+    console.error(e);
+    showFolderSaveFail('שמירת ה-PDF בתיקייה נכשלה' + (e && e.message ? ': ' + e.message : '') + '. אפשר לנסות שוב או לבחור את התיקייה מחדש.', pending);
   }
 }
 // לא דורסים קובץ שלא נוצר עבור ההצעה הזאת (למשל קובץ ידני ישן עם אותו שם לקוח, או הצעה אחרת לאותו לקוח)
@@ -3110,13 +3157,13 @@ function renderSendOptions(kind, q) {
     const ph = waPhone(docSource(q).clientPhone);
     const appUrl = waAppDeepLink(ph, t.wa);
     try { navigator.clipboard && navigator.clipboard.writeText(t.wa).catch(()=>{}); } catch (e) {}
-    if (share) {
+    if (canFiles) {
       html += `<button class="btn" style="background:#25D366;color:white" onclick="shareSendPdf('wa')" id="send-wa-share">📎 שלח PDF + הודעה בוואטסאפ</button>`;
     } else {
       html += `<a class="btn" style="background:#25D366;color:white" href="${esc2(appUrl)}" onclick="return openWhatsAppApp(event)" id="send-wa-app">💬 פתח בצ'אט באפליקציה</a>`;
     }
     html += `<button class="btn btn-outline" onclick="copySendText()">📋 העתק את ההודעה</button></div>`;
-    html += `<div class="send-hint">${!ph?'אין מספר טלפון ללקוח – וואטסאפ יבקש לבחור איש קשר.':(_sendShare && _sendShare.url)?'ההודעה כוללת קישור למסמך, והועתקה.':'ההודעה הועתקה. צרפו את ה-PDF ידנית אם הקישור חסר.'}</div>`;
+    html += `<div class="send-hint">${!ph?'אין מספר טלפון ללקוח – וואטסאפ יבקש לבחור איש קשר. ':''}${canFiles?'בחרו וואטסאפ בחלון השיתוף. ההודעה הועתקה, ואפשר להדביק אותה אם הכיתוב לא יופיע.':((_sendShare && _sendShare.url)?'ההודעה כוללת קישור למסמך, והועתקה.':'ההודעה הועתקה. צרפו את ה-PDF ידנית אם הקישור חסר.')}</div>`;
   } else {
     const to = (docSource(q).clientEmail||q.clientEmail||'').trim();
     const gmail = gmailComposeUrl(to, t.subject, t.gmailBody);
