@@ -44,6 +44,10 @@ header { background: #1a3a2a; color: white; padding: 0 24px; height: 64px; displ
 .folder-status { font-size: 13px; margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: #f8fafc; }
 .folder-status.ok { background: #f0fdf4; color: #166534; }
 .folder-status.warn { background: #fffbeb; color: #92400e; }
+.mc-row { font-size: 14px; margin: 0 0 8px; }
+.mc-row b { color: #1a3a2a; }
+#mc-preview { width: 100%; height: 240px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; margin-top: 4px; }
+#mc-error { color: #b91c1c; font-size: 13px; margin-top: 8px; }
 
 /* CARDS */
 .card { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.07); padding: 22px 24px; margin-bottom: 16px; }
@@ -708,6 +712,15 @@ textarea { resize: vertical; min-height: 80px; }
         <button class="btn" style="background:#f1f5f9;color:#1a3a2a" id="btn-forget-folder" onclick="forgetPdfFolder()">נתק תיקייה</button>
       </div>
     </div>
+    <div class="card" id="gmail-card" style="display:none">
+      <div class="card-title">✉ שליחת מייל ישירה מ-Gmail</div>
+      <p style="font-size:13px;color:#64748b;margin:0 0 10px">התחברות חד-פעמית לחשבון העסקי, ואז המייל נשלח מהאפליקציה עם ה-PDF מצורף.</p>
+      <div class="folder-status" id="gmail-status">לא מחובר</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="btn-gmail-connect" onclick="gmailConnect()">התחבר ל-Gmail</button>
+        <button class="btn" style="background:#f1f5f9;color:#1a3a2a" id="btn-gmail-disconnect" onclick="gmailDisconnect()">נתק</button>
+      </div>
+    </div>
     <div class="card">
       <div class="card-title">🏢 פרטי העסק</div>
       <div class="form-grid">
@@ -939,6 +952,23 @@ textarea { resize: vertical; min-height: 80px; }
   </div>
 </div>
 
+<!-- Gmail send confirm Modal -->
+<div class="modal-overlay" id="modal-mail-confirm">
+  <div class="modal" style="max-width:560px">
+    <h3>אישור שליחת מייל</h3>
+    <div class="form-group" style="margin-bottom:10px"><label>אל</label><input type="email" id="mc-to" dir="ltr" autocomplete="off"></div>
+    <div class="mc-row"><b>מאת:</b> <span id="mc-from" dir="ltr"></span></div>
+    <div class="mc-row"><b>נושא:</b> <span id="mc-subject"></span></div>
+    <div class="mc-row"><b>קובץ מצורף:</b> 📎 <span id="mc-file"></span></div>
+    <iframe id="mc-preview" sandbox="" title="תצוגה מקדימה"></iframe>
+    <div id="mc-error"></div>
+    <div class="modal-actions" style="margin-top:14px">
+      <button class="btn btn-outline" onclick="closeModal('modal-mail-confirm')">ביטול</button>
+      <button class="btn btn-gold" id="mc-send" onclick="confirmGmailSend()">✉ שלח עכשיו</button>
+    </div>
+  </div>
+</div>
+
 <!-- PDF folder Modal -->
 <div class="modal-overlay" id="modal-folder">
   <div class="modal" style="max-width:440px">
@@ -984,7 +1014,7 @@ textarea { resize: vertical; min-height: 80px; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '6.5';
+  window.TW_APP_VERSION = '6.6';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1326,6 +1356,7 @@ function loadSettingsForm() {
   const vl = document.getElementById('app-version-label');
   if (vl) vl.textContent = 'גרסה ' + (window.TW_APP_VERSION||'');
   renderFolderStatus();
+  renderGmailStatus();
   document.getElementById('s-company').value = settings.company||'';
   document.getElementById('s-regno').value = settings.regno||'';
   document.getElementById('s-phone').value = settings.phone||'';
@@ -2869,6 +2900,177 @@ function gmailComposeUrl(to, subject, body) {
     '&su=' + encodeURIComponent(subject||'') +
     '&body=' + encodeURIComponent(body||'');
 }
+// ================================================================
+// GMAIL API (T-7): שליחה ישירה מ-touchwood752 עם PDF מצורף
+// ================================================================
+// להדביק כאן את ה-OAuth Client ID (סוג Web) מ-Google Cloud. ריק = הזרימה הישנה (חלון כתיבה ב-Gmail)
+const GOOGLE_CLIENT_ID = '';
+const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+const GMAIL_SCOPES = GMAIL_SEND_SCOPE + ' openid email';
+const gmailAuth = { token: null, exp: 0, email: localStorage.getItem('tw_gmail_email') || '' }; // מקומי בלבד, לא מסונכרן לענן
+let _gisLoading = null, _gmailSending = false, _mailDraft = null;
+function gmailEnabled() { return !!GOOGLE_CLIENT_ID; }
+function gmailConnected() { return gmailEnabled() && !!gmailAuth.email; }
+function gisReady() { return !!(window.google && google.accounts && google.accounts.oauth2); }
+function loadGis() {
+  if (gisReady()) return Promise.resolve();
+  if (_gisLoading) return _gisLoading;
+  _gisLoading = new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
+    sc.onload = () => res();
+    sc.onerror = () => { _gisLoading = null; rej(new Error('טעינת Google נכשלה')); };
+    document.head.appendChild(sc);
+  });
+  return _gisLoading;
+}
+// חייב להיקרא ישירות מלחיצה (בלי await לפני), אחרת הדפדפן חוסם את חלון ההתחברות
+function gmailRequestToken(prompt) {
+  return new Promise((resolve, reject) => {
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID, scope: GMAIL_SCOPES, hint: businessEmail(), prompt: prompt || '',
+      callback: (r) => (r && r.error) ? reject(new Error(r.error_description || r.error)) : resolve(r),
+      error_callback: (e) => reject(new Error((e && e.type) === 'popup_closed' ? 'ההתחברות בוטלה' : 'חלון ההתחברות נחסם או נסגר')),
+    });
+    client.requestAccessToken();
+  });
+}
+async function gmailAcceptToken(r) {
+  if (!google.accounts.oauth2.hasGrantedAllScopes(r, GMAIL_SEND_SCOPE)) throw new Error('לא ניתנה הרשאה לשליחת מייל. סמן את התיבה "שליחת אימייל" במסך ההרשאות.');
+  const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + r.access_token } });
+  const info = res.ok ? await res.json() : {};
+  const email = String(info.email || '').toLowerCase();
+  if (email !== businessEmail()) {
+    try { google.accounts.oauth2.revoke(r.access_token, () => {}); } catch (e) {}
+    throw new Error('התחברת עם ' + (email || 'חשבון אחר') + '. יש להתחבר עם ' + businessEmail());
+  }
+  gmailAuth.token = r.access_token;
+  gmailAuth.exp = Date.now() + (Number(r.expires_in) || 3600) * 1000;
+  gmailAuth.email = email;
+  localStorage.setItem('tw_gmail_email', email);
+  renderGmailStatus();
+}
+function gmailTokenValid() { return !!gmailAuth.token && Date.now() < gmailAuth.exp - 60000; }
+function gmailEnsureToken() {
+  if (gmailTokenValid()) return Promise.resolve();
+  if (!gisReady()) { loadGis().catch(()=>{}); return Promise.reject(new Error('טוען את Google, נסה שוב בעוד רגע')); }
+  return gmailRequestToken(gmailAuth.email ? '' : 'consent').then(gmailAcceptToken);
+}
+function gmailConnect() {
+  gmailEnsureToken().then(() => toast('מחובר ל-Gmail: ' + gmailAuth.email)).catch(e => toast(e.message || String(e)));
+}
+function gmailDisconnect() {
+  const t = gmailAuth.token;
+  if (t && gisReady()) { try { google.accounts.oauth2.revoke(t, () => {}); } catch (e) {} }
+  gmailAuth.token = null; gmailAuth.exp = 0; gmailAuth.email = '';
+  localStorage.removeItem('tw_gmail_email');
+  renderGmailStatus(); toast('Gmail נותק');
+}
+function renderGmailStatus() {
+  const card = document.getElementById('gmail-card'); if (!card) return;
+  card.style.display = gmailEnabled() ? '' : 'none';
+  const st = document.getElementById('gmail-status'); if (!st) return;
+  st.className = 'folder-status ' + (gmailConnected() ? 'ok' : 'warn');
+  st.textContent = gmailConnected() ? ('מחובר: ' + gmailAuth.email) : ('לא מחובר. התחבר עם ' + businessEmail());
+  document.getElementById('btn-gmail-disconnect').style.display = gmailConnected() ? '' : 'none';
+  document.getElementById('btn-gmail-connect').textContent = gmailConnected() ? 'התחבר מחדש' : 'התחבר ל-Gmail';
+}
+function mailHtml(q, link) {
+  const isOrder = currentDocIsOrder();
+  const docKind = isOrder ? 'הזמנת עבודה' : 'הצעת מחיר';
+  const btn = isOrder ? 'לצפייה בהזמנת העבודה' : 'לצפייה בהצעת המחיר';
+  const name = esc((docSource(q).clientName || q.clientName || '').trim());
+  const button = link ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:18px 0"><tr><td style="background:#1a3a2a;border-radius:8px;border-bottom:3px solid #d4af6a"><a href="${esc(link)}" target="_blank" style="display:inline-block;padding:12px 26px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;font-family:Arial,Helvetica,sans-serif">${btn}</a></td></tr></table>` : '';
+  return `<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#ffffff">` +
+    `<div dir="rtl" style="direction:rtl;text-align:right;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.7;color:#1e293b;padding:8px 4px">` +
+    `<p style="margin:0 0 8px">שלום ${name},</p>` +
+    `<p style="margin:0">מצורפת ${docKind} מטאץ' ווד עיצוב נוף.</p>` + button +
+    `<p style="margin:16px 0 0">בברכה,<br>לירון אסא</p></div></body></html>`;
+}
+function mailPlain(q, link) {
+  const isOrder = currentDocIsOrder();
+  const docKind = isOrder ? 'הזמנת עבודה' : 'הצעת מחיר';
+  const name = (docSource(q).clientName || q.clientName || '').trim();
+  return `שלום ${name},\nמצורפת ${docKind} מטאץ' ווד עיצוב נוף.${link ? '\n\n' + (isOrder ? 'לצפייה בהזמנת העבודה' : 'לצפייה בהצעת המחיר') + ': ' + link : ''}\n\nבברכה,\nלירון אסא`;
+}
+function b64Utf8(str) {
+  const bytes = new TextEncoder().encode(str); let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function b64Bytes(buf) {
+  const bytes = new Uint8Array(buf); let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function wrap76(b64) { return b64.replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, ''); }
+function mimeWord(str) {
+  // RFC 2047, מחולק למילים קצרות בגבולות תווים
+  const chars = Array.from(String(str)); const out = [];
+  for (let i = 0; i < chars.length; i += 20) out.push('=?UTF-8?B?' + b64Utf8(chars.slice(i, i + 20).join('')) + '?=');
+  return out.join('\r\n ') || '""';
+}
+async function buildMimeMessage({ from, fromName, to, subject, text, html, pdfBlob, pdfName }) {
+  const mix = 'tw_mix_' + Math.random().toString(36).slice(2), alt = 'tw_alt_' + Math.random().toString(36).slice(2);
+  const pdf64 = wrap76(b64Bytes(await pdfBlob.arrayBuffer()));
+  const fn = mimeWord(pdfName);
+  const L = [
+    `From: ${mimeWord(fromName)} <${from}>`, `To: ${to}`, `Subject: ${mimeWord(subject)}`,
+    'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${mix}"`, '',
+    `--${mix}`, `Content-Type: multipart/alternative; boundary="${alt}"`, '',
+    `--${alt}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(b64Utf8(text)),
+    `--${alt}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(b64Utf8(html)),
+    `--${alt}--`, '',
+    `--${mix}`, `Content-Type: application/pdf; name="${fn}"`, `Content-Disposition: attachment; filename="${fn}"`,
+    'Content-Transfer-Encoding: base64', '', pdf64,
+    `--${mix}--`, ''
+  ];
+  return L.join('\r\n');
+}
+async function gmailSendRaw(mime) {
+  const res = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + gmailAuth.token, 'Content-Type': 'message/rfc822' }, body: mime,
+  });
+  if (res.status === 401) { gmailAuth.token = null; gmailAuth.exp = 0; throw new Error('החיבור ל-Gmail פג. לחץ שוב על "שלח מייל".'); }
+  if (!res.ok) { let m = ''; try { m = (await res.json()).error.message; } catch (e) {} throw new Error('השליחה נכשלה (' + res.status + ')' + (m ? ': ' + m : '')); }
+  return res.json();
+}
+function gmailStartSend() {
+  const q = quotes.find(x => x.id === currentPreviewId); if (!q || !_sendPdf) return;
+  gmailEnsureToken().then(() => openMailConfirm(q)).catch(e => toast(e.message || String(e)));
+}
+function openMailConfirm(q) {
+  const t = sendTexts(q);
+  const link = (_sendShare && _sendShare.url) || '';
+  _mailDraft = { qid: q.id, subject: t.subject, html: mailHtml(q, link), text: mailPlain(q, link), pdf: _sendPdf };
+  document.getElementById('mc-to').value = (docSource(q).clientEmail || q.clientEmail || '').trim();
+  document.getElementById('mc-from').textContent = gmailAuth.email || businessEmail();
+  document.getElementById('mc-subject').textContent = t.subject;
+  document.getElementById('mc-file').textContent = _sendPdf.name;
+  document.getElementById('mc-preview').srcdoc = _mailDraft.html;
+  document.getElementById('mc-error').textContent = '';
+  const b = document.getElementById('mc-send'); b.disabled = false; b.textContent = '✉ שלח עכשיו';
+  openModal('modal-mail-confirm');
+}
+async function confirmGmailSend() {
+  if (_gmailSending || !_mailDraft) return;
+  const err = document.getElementById('mc-error'), b = document.getElementById('mc-send');
+  const to = document.getElementById('mc-to').value.trim();
+  if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to)) { err.textContent = 'כתובת המייל של הלקוח לא תקינה'; return; }
+  if (!gmailTokenValid()) { err.textContent = 'החיבור ל-Gmail פג. סגור ולחץ שוב על "שלח מייל".'; return; }
+  _gmailSending = true; b.disabled = true; b.textContent = 'שולח...'; err.textContent = '';
+  try {
+    const d = _mailDraft;
+    const mime = await buildMimeMessage({ from: gmailAuth.email, fromName: "טאץ' ווד עיצוב נוף", to, subject: d.subject, text: d.text, html: d.html, pdfBlob: d.pdf.blob, pdfName: d.pdf.name });
+    await gmailSendRaw(mime);
+    _mailDraft = null;
+    closeModal('modal-mail-confirm'); closeModal('modal-send');
+    toast('✅ המייל נשלח אל ' + to);
+  } catch (e) {
+    err.textContent = e.message || String(e);
+    b.disabled = false; b.textContent = '✉ שלח עכשיו';
+  } finally { _gmailSending = false; }
+}
 function openGmailCompose(ev) {
   ev.preventDefault();
   const url = ev.currentTarget.getAttribute('href');
@@ -2902,15 +3104,21 @@ function renderSendOptions(kind, q) {
     if (share) {
       html += `<button class="btn" style="background:#2563eb;color:white" onclick="shareSendPdf('mail')" id="send-mail-share">📎 שלח PDF + הודעה במייל</button>`;
     } else {
-      html += `<a class="btn" style="background:#2563eb;color:white" href="${esc2(gmail)}" onclick="return openGmailCompose(event)" id="send-gmail-link">✉ פתח הודעה ב-Gmail של טאץ' ווד</a>`;
+      if (gmailEnabled()) {
+        html += `<button class="btn" style="background:#2563eb;color:white" onclick="gmailStartSend()" id="send-gmail-api">✉ שלח מייל</button>`;
+        if (!gmailConnected()) html += `<a class="btn btn-outline" href="${esc2(gmail)}" onclick="return openGmailCompose(event)" id="send-gmail-link">פתח ב-Gmail בלי להתחבר</a>`;
+      } else {
+        html += `<a class="btn" style="background:#2563eb;color:white" href="${esc2(gmail)}" onclick="return openGmailCompose(event)" id="send-gmail-link">✉ פתח הודעה ב-Gmail של טאץ' ווד</a>`;
+      }
     }
     html += `<button class="btn btn-outline" onclick="copySendText()">📋 העתק את ההודעה</button></div>`;
-    html += `<div class="send-hint">${!to?'אין כתובת מייל ללקוח – יש להוסיף אותה בהצעה.':(_sendShare && _sendShare.url)?'ההודעה כוללת קישור למסמך, והועתקה. נפתח מ-'+esc2(businessEmail())+'.':'ההודעה הועתקה. נפתח מ-'+esc2(businessEmail())+'.'}</div>`;
+    if (!share && gmailEnabled()) html += `<div class="send-hint">${gmailConnected()?'נשלח מ-'+esc2(gmailAuth.email)+' עם ה-PDF מצורף. תוצג תצוגה לאישור לפני השליחה.':'בפעם הראשונה תתבקש להתחבר עם '+esc2(businessEmail())+'.'}${!to?' אין כתובת מייל ללקוח – אפשר להקליד אותה בחלון האישור.':''}</div>`;
+    else html += `<div class="send-hint">${!to?'אין כתובת מייל ללקוח – יש להוסיף אותה בהצעה.':(_sendShare && _sendShare.url)?'ההודעה כוללת קישור למסמך, והועתקה. נפתח מ-'+esc2(businessEmail())+'.':'ההודעה הועתקה. נפתח מ-'+esc2(businessEmail())+'.'}</div>`;
   }
   box.innerHTML = html;
 }
 function shareWhatsApp() { openSendModal('wa'); }
-function shareEmail() { openSendModal('mail'); }
+function shareEmail() { if (gmailEnabled() && !isMobileDevice()) loadGis().catch(()=>{}); openSendModal('mail'); }
 
 // ================================================================
 // TOAST
