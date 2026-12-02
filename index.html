@@ -984,7 +984,7 @@ textarea { resize: vertical; min-height: 80px; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '6.3';
+  window.TW_APP_VERSION = '6.4';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2784,15 +2784,12 @@ function canShareFiles() {
 }
 function sendTexts(q) {
   const isOrder = currentDocIsOrder();
-  const docName = isOrder ? 'הזמנת העבודה' : 'הצעת המחיר';
-  const amount = isOrder ? orderTotal(q) : (q.total||0);
-  const company = settings.company || "טאץ' ווד עיצוב נוף";
-  const hello = `שלום ${q.clientName||''},`;
-  const qd = docSource(q);
+  const docKind = isOrder ? 'הזמנת עבודה' : 'הצעת מחיר';
+  const name = (docSource(q).clientName||q.clientName||'').trim();
   const link = (_sendShare && _sendShare.url) || '';
-  const wa = `שלום ${qd.clientName||''}, מצורפת ${isOrder?'הזמנת עבודה':'הצעת מחיר'} מטאץ' ווד עיצוב נוף.${link?'\n'+link:''}\nבברכה, לירון אסא`;
-  const subject = `${isOrder?'הזמנת עבודה':'הצעת מחיר'} ${q.number||''} – ${company}`;
-  const body = `${hello}\n\nמצורפת ${docName} שלנו מספר ${q.number||''} בסך ${fmt(amount)}.\nנשמח לעמוד לרשותך בכל שאלה.\n\nבברכה,\n${company}\n${settings.phone||''}`;
+  const wa = `שלום ${name}, מצורפת ${docKind} מטאץ' ווד עיצוב נוף.${link?'\n'+link:''}\nבברכה, לירון אסא`;
+  const subject = `${docKind} מטאץ' ווד עיצוב נוף – ${name}`.replace(/\s–\s$/,'').trim();
+  const body = `שלום ${name},\nמצורפת ${docKind} מטאץ' ווד עיצוב נוף.${link?'\n'+link:''}\n\nבברכה,\nלירון אסא`;
   return { wa, subject, body };
 }
 function downloadBlob(blob, name) {
@@ -2805,9 +2802,10 @@ function downloadSendPdf() { if (_sendPdf) downloadBlob(_sendPdf.blob, _sendPdf.
 function copySendText() {
   const q = quotes.find(x=>x.id===currentPreviewId) || {};
   const t = sendTexts(q);
+  const text = (_sendKind==='mail') ? t.body : t.wa;
   const go = () => toast('ההודעה הועתקה');
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.wa).then(go).catch(()=>prompt('העתק את ההודעה:', t.wa));
-  else prompt('העתק את ההודעה:', t.wa);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(go).catch(()=>prompt('העתק את ההודעה:', text));
+  else prompt('העתק את ההודעה:', text);
 }
 async function shareSendPdf(kind) {
   if (!_sendPdf) return;
@@ -2833,7 +2831,7 @@ function openSendModal(kind) {
     : buildPdfBlob().then(({blob, name}) => (_sendPdf = { id:q.id, view, ver: JSON.stringify(docSource(q)).length, blob, name, file: new File([blob], name, { type:'application/pdf' }) }));
   ready.then(async (pdf) => {
     _sendShare = (_sendShare && _sendShare.id===q.id && _sendShare.view===view && _sendShare.name===pdf.name) ? _sendShare : null;
-    if (kind==='wa' && !_sendShare && typeof window.twPublishPdf === 'function') {
+    if ((kind==='wa' || kind==='mail') && !_sendShare && typeof window.twPublishPdf === 'function') {
       box.innerHTML = '<p style="color:#64748b">מכין קישור למסמך...</p>';
       try { _sendShare = { ...await window.twPublishPdf(pdf.blob, pdf.name, { clientName:q.clientName, number:q.number, kind: currentDocIsOrder()?'order':'quote' }), id:q.id, view }; }
       catch (e) { console.error(e); _sendShare = null; _sendShareError = (e && e.message) || String(e); }
@@ -2844,6 +2842,7 @@ function openSendModal(kind) {
   });
 }
 let _sendShareError = null;
+let _sendKind = 'wa';
 function waAppDeepLink(ph, text) {
   return 'whatsapp://send?' + (ph ? 'phone=' + ph + '&' : '') + 'text=' + encodeURIComponent(text);
 }
@@ -2854,7 +2853,25 @@ function openWhatsAppApp(ev) {
   try { window.open(url, '_blank'); } catch (e) {}
   return false;
 }
+const BUSINESS_EMAIL = 'touchwood752@gmail.com';
+function businessEmail() {
+  return ((settings.email||'') || BUSINESS_EMAIL).trim().toLowerCase() || BUSINESS_EMAIL;
+}
+function gmailComposeUrl(to, subject, body) {
+  const from = businessEmail();
+  return 'https://mail.google.com/mail/?authuser=' + encodeURIComponent(from) +
+    '&view=cm&fs=1&to=' + encodeURIComponent(to||'') +
+    '&su=' + encodeURIComponent(subject||'') +
+    '&body=' + encodeURIComponent(body||'');
+}
+function openGmailCompose(ev) {
+  ev.preventDefault();
+  const url = ev.currentTarget.getAttribute('href');
+  try { window.open(url, '_blank'); } catch (e) {}
+  return false;
+}
 function renderSendOptions(kind, q) {
+  _sendKind = kind;
   const box = document.getElementById('send-modal-body');
   const t = sendTexts(q);
   const mobile = isMobileDevice();
@@ -2874,21 +2891,18 @@ function renderSendOptions(kind, q) {
     html += `<button class="btn btn-outline" onclick="copySendText()">📋 העתק את ההודעה</button></div>`;
     html += `<div class="send-hint">${!ph?'אין מספר טלפון ללקוח – וואטסאפ יבקש לבחור איש קשר.':(_sendShare && _sendShare.url)?'ההודעה כוללת קישור למסמך, והועתקה.':'ההודעה הועתקה. צרפו את ה-PDF ידנית אם הקישור חסר.'}</div>`;
   } else {
-    const to = q.clientEmail||'';
-    const from = ((settings.email||'') || 'touchwood752@gmail.com').trim();
-    const gmail = `https://mail.google.com/mail/?authuser=${encodeURIComponent(from)}&view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
-    const outlook = `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(to)}&subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
-    const mailto = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(t.body)}`;
-    html += `<a class="btn" style="background:#2563eb;color:white" href="${esc2(gmail)}" target="_blank" rel="noopener" id="send-gmail-link">✉ פתח הודעה ב-Gmail של טאץ' ווד</a>`;
-    if (share) html += `<button class="btn btn-outline" onclick="shareSendPdf('mail')">📎 שתף את ה-PDF (Gmail / מייל)</button>`;
-    html += `<a class="btn btn-outline" href="${esc2(outlook)}" target="_blank" rel="noopener">✉ פתח הודעה ב-Outlook</a>`;
-    html += `<a class="btn btn-outline" href="${esc2(mailto)}" id="send-mailto-link">✉ תוכנת דואר במכשיר</a>`;
-    html += `<button class="btn btn-outline" onclick="downloadSendPdf()">⬇ הורד את ה-PDF</button></div>`;
-    html += `<div class="send-hint">${!to?'<b>אין כתובת מייל ללקוח</b> – יש להקליד אותה בהודעה.<br>':''}נפתח חלון כתיבה בחשבון <b>${esc2(from)}</b>. אי אפשר לצרף קובץ דרך קישור: ${mobile?'אפשר גם "שתף את ה-PDF", או ':''}הורד את ה-PDF וצרף אותו להודעה (📎). Outlook ותוכנת הדואר הם אפשרויות נוספות.</div>`;
+    const to = (docSource(q).clientEmail||q.clientEmail||'').trim();
+    const gmail = gmailComposeUrl(to, t.subject, t.body);
+    try { navigator.clipboard && navigator.clipboard.writeText(t.body).catch(()=>{}); } catch (e) {}
+    if (share) {
+      html += `<button class="btn" style="background:#2563eb;color:white" onclick="shareSendPdf('mail')" id="send-mail-share">📎 שלח PDF + הודעה במייל</button>`;
+    } else {
+      html += `<a class="btn" style="background:#2563eb;color:white" href="${esc2(gmail)}" onclick="return openGmailCompose(event)" id="send-gmail-link">✉ פתח הודעה ב-Gmail של טאץ' ווד</a>`;
+    }
+    html += `<button class="btn btn-outline" onclick="copySendText()">📋 העתק את ההודעה</button></div>`;
+    html += `<div class="send-hint">${!to?'אין כתובת מייל ללקוח – יש להוסיף אותה בהצעה.':(_sendShare && _sendShare.url)?'ההודעה כוללת קישור למסמך, והועתקה. נפתח מ-'+esc2(businessEmail())+'.':'ההודעה הועתקה. נפתח מ-'+esc2(businessEmail())+'.'}</div>`;
   }
   box.innerHTML = html;
-  // במייל במחשב: מורידים את ה-PDF לצירוף. בוואטסאפ הקישור כבר בהודעה, אין צורך בהורדה אוטומטית
-  if (!mobile && kind!=='wa') downloadSendPdf();
 }
 function shareWhatsApp() { openSendModal('wa'); }
 function shareEmail() { openSendModal('mail'); }
