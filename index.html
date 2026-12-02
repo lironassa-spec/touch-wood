@@ -2904,7 +2904,7 @@ function gmailComposeUrl(to, subject, body) {
 // GMAIL API (T-7): שליחה ישירה מ-touchwood752 עם PDF מצורף
 // ================================================================
 // להדביק כאן את ה-OAuth Client ID (סוג Web) מ-Google Cloud. ריק = הזרימה הישנה (חלון כתיבה ב-Gmail)
-const GOOGLE_CLIENT_ID = '';
+const GOOGLE_CLIENT_ID = '325378459953-7u8bj55quago8tlumra1b0feapq66phs.apps.googleusercontent.com';
 const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 const GMAIL_SCOPES = GMAIL_SEND_SCOPE + ' openid email';
 const gmailAuth = { token: null, exp: 0, email: localStorage.getItem('tw_gmail_email') || '' }; // מקומי בלבד, לא מסונכרן לענן
