@@ -112,6 +112,26 @@ tr:hover td { background: #f8faf9; }
 .badge-cancelled { background: #fee2e2; color: #b91c1c; }
 .badge-order { background: #fef3c7; color: #92400e; border: 1px solid #d4af6a; }
 .badge-done { background: #ccfbf1; color: #0f766e; border: 1px solid #5eead4; }
+.badge-stage { cursor: pointer; user-select: none; }
+.badge-stage-open { background: #fef3c7; color: #92400e; border: 1px solid #d4af6a; }
+.badge-stage-done { background: #ccfbf1; color: #0f766e; border: 1px solid #5eead4; }
+.badge-stage-paid { background: #dcfce7; color: #166534; border: 1px solid #4ade80; }
+.stage-opts { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 18px; }
+.stage-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-radius: 10px; border: 2px solid #e2e8f0; background: white; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-align: right; }
+.stage-opt:hover { border-color: #d4af6a; }
+.stage-opt.current { border-color: #1a3a2a; background: #f0f9f4; cursor: default; }
+.stage-opt small { font-weight: 400; color: #64748b; font-size: 12px; }
+#additions-panel { max-width: 860px; margin: 16px auto 0; }
+.add-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.add-table th { text-align: right; padding: 6px 6px; color: #64748b; font-weight: 600; font-size: 12px; border-bottom: 1px solid #e2e8f0; }
+.add-table td { padding: 5px 4px; vertical-align: middle; }
+.add-table input, .add-table select { width: 100%; box-sizing: border-box; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 8px; font-family: inherit; font-size: 13px; background: white; }
+.add-table .add-gross { white-space: nowrap; direction: ltr; text-align: left; font-weight: 600; color: #1a3a2a; }
+.add-table select.st-pending { background: #fef3c7; border-color: #d4af6a; }
+.add-table select.st-approved { background: #dcfce7; border-color: #4ade80; }
+.add-sum { margin-top: 14px; max-width: 360px; margin-inline-start: auto; font-size: 14px; }
+.add-sum div { display: flex; justify-content: space-between; padding: 3px 0; }
+.add-sum .grand { font-weight: 700; color: #1a3a2a; border-top: 2px solid #1a3a2a; margin-top: 4px; padding-top: 6px; font-size: 15px; }
 
 /* TABS */
 .tabs { display: flex; gap: 4px; background: #e2e8f0; border-radius: 10px; padding: 4px; margin-bottom: 20px; width: fit-content; flex-wrap: wrap; }
@@ -362,8 +382,9 @@ textarea { resize: vertical; min-height: 80px; }
         <div class="form-group">
           <label>סטטוס</label>
           <select id="o-status">
-            <option value="order">הזמנת עבודה</option>
+            <option value="order">פתוחה</option>
             <option value="done">בוצע</option>
+            <option value="paid">שולם במלואו</option>
             <option value="cancelled">לא אושרה</option>
             <option value="sent">החזר להצעה (נשלחה)</option>
           </select>
@@ -558,6 +579,7 @@ textarea { resize: vertical; min-height: 80px; }
       <button class="btn btn-outline btn-sm" id="btn-preview-convert" onclick="openConvertModal(currentPreviewId)">📦 המרה להזמנת עבודה</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-done" onclick="openDoneModal(currentPreviewId)" style="display:none">✓ סמן כבוצע</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-order-edit" onclick="openOrderEdit(currentPreviewId)" style="display:none">📝 עריכת הזמנה</button>
+      <button class="btn btn-outline btn-sm" id="btn-preview-stage" onclick="openStageModal(currentPreviewId)" style="display:none">🏷 סטטוס</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-toggle" onclick="togglePreviewView()" style="display:none">הצג הצעה מקורית</button>
       <button class="btn btn-gold btn-sm" onclick="exportPDF()">⬇ הורד PDF</button>
       <button class="btn btn-sm" style="background:#25D366;color:white" onclick="shareWhatsApp()">📱 שלח בוואטסאפ</button>
@@ -565,6 +587,7 @@ textarea { resize: vertical; min-height: 80px; }
       <button class="btn btn-sm" style="background:#7c3aed;color:white" onclick="openProfit(currentPreviewId)">📊 ניתוח רווחיות</button>
     </div>
     <div id="quote-doc"></div>
+    <div class="card" id="additions-panel" style="display:none"></div>
   </div>
 
   <!-- ===== PROFIT ===== -->
@@ -1000,6 +1023,34 @@ textarea { resize: vertical; min-height: 80px; }
 </div>
 <div id="pdf-render" aria-hidden="true"></div>
 
+<!-- Order stage Modal (פתוחה / בוצע / שולם במלואו) -->
+<div class="modal-overlay" id="modal-stage">
+  <div class="modal">
+    <h3 id="stage-title">סטטוס הזמנה</h3>
+    <p id="stage-sub" style="font-size:13px;color:#64748b"></p>
+    <div class="stage-opts" id="stage-opts"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-stage')">סגור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Send additions Modal -->
+<div class="modal-overlay" id="modal-add-send">
+  <div class="modal">
+    <h3>שליחת תוספות ללקוח לאישור</h3>
+    <p style="font-size:13px;color:#64748b">יוצר מסמך PDF עם כל התוספות ואת הסכום המעודכן. איך לשלוח?</p>
+    <div class="send-opts">
+      <button class="btn" style="background:#25D366;color:white" onclick="sendAdditions('wa')">📱 שלח בוואטסאפ</button>
+      <button class="btn" style="background:#2563eb;color:white" onclick="sendAdditions('mail')">✉ שלח במייל</button>
+      <button class="btn btn-gold" onclick="sendAdditions('pdf')">⬇ הורד PDF</button>
+    </div>
+    <div class="modal-actions" style="margin-top:14px">
+      <button class="btn btn-outline" onclick="closeModal('modal-add-send')">ביטול</button>
+    </div>
+  </div>
+</div>
+
 <!-- Done / actual amount Modal -->
 <div class="modal-overlay" id="modal-done">
   <div class="modal">
@@ -1031,7 +1082,7 @@ textarea { resize: vertical; min-height: 80px; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '6.9';
+  window.TW_APP_VERSION = '7.0';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1261,6 +1312,27 @@ function statusBadge(s, id) {
   const openOrder = id && isOrderLike(s);
   return `<span class="badge badge-${c}${openOrder?' badge-click':''}"${openOrder?` onclick="openPreview('${id}','order')"`:''}>${statusLabel(s)}</span>`;
 }
+// ---------- תוספות לעבודה + שלב הזמנה (פתוחה / בוצע / שולם במלואו) ----------
+// מודל הנתונים (על אובייקט ההצעה/הזמנה, תואם לאחור: הזמנות ישנות בלי השדות האלה = פתוחה, בלי תוספות):
+//   q.additions = [{ id, desc, amount (לפני מע"מ), date, status:'pending'|'approved', approvedDate }]
+//   q.paid = true/false, q.paidAt = 'YYYY-MM-DD'   (שלב "שולם במלואו"; q.status נשאר order/done כמו קודם)
+//   לשלבים הבאים (תנאי תשלום, תשלומים, קבלות, לוח בקרה): q.payments = { terms, schedule:[{id,date,amount,label}], receipts:[{id,date,amount,note}] }
+//   אז "שולם במלואו" יחושב מסכום הקבלות מול grandTotal(q).
+const STAGE_LABEL = { open:'פתוחה', done:'בוצע', paid:'שולם במלואו' };
+function additionsOf(q) { return (q && Array.isArray(q.additions)) ? q.additions : []; }
+function additionVatRate(q) { const o = q && q.order; return (o && o.vatRate!==undefined && o.vatRate!==null) ? (Number(o.vatRate)||0) : (Number(q && q.vatRate)||0); }
+function additionGross(q, a) { return (Number(a && a.amount)||0) * (1 + additionVatRate(q)/100); }
+function additionsSum(q, status, gross) { return additionsOf(q).filter(a => a.status===status).reduce((s,a) => s + (gross ? additionGross(q,a) : (Number(a.amount)||0)), 0); }
+function additionsApprovedGross(q) { return additionsSum(q, 'approved', true); }
+function additionsPendingGross(q) { return additionsSum(q, 'pending', true); }
+function additionsPendingCount(q) { return additionsOf(q).filter(a => a.status!=='approved').length; }
+// סך ההזמנה כולל תוספות שאושרו (כולל מע"מ)
+function grandTotal(q) { return orderTotal(q) + additionsApprovedGross(q); }
+function orderStage(q) { if (!q || !isOrderLike(q.status)) return null; if (q.status==='done') return q.paid ? 'paid' : 'done'; return 'open'; }
+function orderStageBadge(q) {
+  const st = orderStage(q);
+  return `<span class="badge badge-stage badge-stage-${st}" title="לחץ לשינוי הסטטוס" onclick="openStageModal('${q.id}')">${STAGE_LABEL[st]} ▾</span>`;
+}
 function isQuoteStatus(s) { return s==='draft' || s==='sent'; }
 function isOrderLike(s) { return s==='approved' || s==='order' || s==='done'; }
 function orderTotal(q) { return (q && q.order && q.order.total!==undefined && q.order.total!==null) ? (Number(q.order.total)||0) : ((q&&q.total)||0); }
@@ -1290,7 +1362,7 @@ function restoreQuoteCore(q, json) {
 }
 function isOrderStatus(s) { return s==='approved' || s==='order'; }
 function actualAmount(q) {
-  return hasActualTotal(q) ? (parseFloat(q.actualTotal)||0) : orderTotal(q);
+  return hasActualTotal(q) ? (parseFloat(q.actualTotal)||0) : grandTotal(q);
 }
 function amountDiffHtml(actual, orig) {
   const diff = (actual||0) - (orig||0);
@@ -1654,9 +1726,9 @@ function renderStats() {
   const orderList = inP.filter(q=>isFunnelOrderStatus(q.status));
   const doneList = inP.filter(q=>q.status==='done');
   const quotesCard = summaryOf(quoteList);
-  const orders = summaryOf(orderList, orderTotal);
+  const orders = summaryOf(orderList, grandTotal);
   const done = summaryOf(doneList, actualAmount);
-  const origSum = doneList.reduce((s,q)=>s+orderTotal(q),0);
+  const origSum = doneList.reduce((s,q)=>s+grandTotal(q),0);
   const diff = done.value - origSum;
 
   const notApproved = inP.filter(q=>q.status==='cancelled').length;
@@ -1693,7 +1765,7 @@ function buildPeriodCsv(list) {
   rows.forEach(q => {
     const hasActual = q.status==='done' || (q.actualTotal!==undefined && q.actualTotal!==null && q.actualTotal!=='');
     const actual = hasActual ? actualAmount(q) : '';
-    const diff = hasActual ? (actualAmount(q)-orderTotal(q)) : '';
+    const diff = hasActual ? (actualAmount(q)-grandTotal(q)) : '';
     lines.push([
       csvCell(q.number||''),
       csvCell(q.clientName||''),
@@ -1785,7 +1857,7 @@ function buildExportRows() {
       xlStatus: excelStatus(q.status), month: execMonthLabel(q), executedAt: q.executedAt||'',
       total: (q.total!==undefined && q.total!==null) ? Number(q.total) : null,
       order: orderTotal(q),
-      revenue: done ? actualAmount(q) : orderTotal(q),
+      revenue: done ? actualAmount(q) : grandTotal(q),
       kind: done ? 'בפועל' : 'צפוי (לפי הזמנה)',
       days: days ? Number(days) : null,
       stamp
@@ -1838,13 +1910,18 @@ function listAmountCell(q) {
   const quoteT = q.total||0;
   if (!isOrderLike(q.status)) return `<strong style="color:#1a3a2a">${fmt(quoteT)}</strong>`;
   const ordT = orderTotal(q);
+  const grand = grandTotal(q);
+  const apr = additionsApprovedGross(q);
+  const pend = additionsPendingCount(q);
+  const addLines = (apr ? `<small>תוספות שאושרו: +${fmt(apr)}</small>` : '') + (pend ? `<small style="color:#b45309">${pend} תוספות ממתינות לאישור</small>` : '');
   if (q.status!=='done') {
-    return `<div class="amt-lines"><strong style="color:#92400e">${fmt(ordT)}</strong><small>הזמנה</small><small>הצעה: ${fmt(quoteT)}</small></div>`;
+    return `<div class="amt-lines"><strong style="color:#92400e">${fmt(grand)}</strong><small>${apr?'הזמנה כולל תוספות':'הזמנה'}</small>${apr?`<small>הזמנה מקורית: ${fmt(ordT)}</small>`:''}${addLines}<small>הצעה: ${fmt(quoteT)}</small></div>`;
   }
   const actual = actualAmount(q);
-  const diff = amountDiffHtml(actual, ordT);
+  const diff = amountDiffHtml(actual, grand);
   const date = q.executedAt ? `<small>בוצע: ${fmtDate(q.executedAt)}</small>` : '';
-  return `<div class="amt-lines"><strong style="color:#0f766e">${fmt(actual)}</strong><small>בפועל</small><small>הזמנה: ${fmt(ordT)}</small><small>הצעה: ${fmt(quoteT)}</small>${diff?`<small>${diff}</small>`:''}${date}</div>`;
+  const paid = q.paid ? `<small style="color:#166534">שולם${q.paidAt?' '+fmtDate(q.paidAt):''}</small>` : '';
+  return `<div class="amt-lines"><strong style="color:#0f766e">${fmt(actual)}</strong><small>בפועל</small><small>הזמנה: ${fmt(ordT)}</small>${addLines}<small>הצעה: ${fmt(quoteT)}</small>${diff?`<small>${diff}</small>`:''}${date}${paid}</div>`;
 }
 function renderList() {
   renderStats();
@@ -1863,7 +1940,7 @@ function renderList() {
       <td>${fmtDate(q.date)}</td>
       <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${q.projectDesc||'—'}</td>
       <td>${listAmountCell(q)}</td>
-      <td>${statusBadge(q.status, q.id)}</td>
+      <td>${isOrderLike(q.status) ? orderStageBadge(q) : statusBadge(q.status, q.id)}</td>
       <td>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
           <button class="btn btn-outline btn-sm btn-doc" title="הצעת המחיר המקורית" onclick="openPreview('${q.id}','quote')">הצעה</button>
@@ -1871,6 +1948,7 @@ function renderList() {
           <button class="btn btn-outline btn-sm btn-icon" title="עריכה" onclick="openEdit('${q.id}')">✏</button>
           <button class="btn btn-outline btn-sm btn-icon" title="שכפל" onclick="duplicateQuote('${q.id}')">📋</button>
           ${!isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="המר להזמנת עבודה" onclick="openConvertModal('${q.id}')">📦</button>`:''}
+          ${isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-doc" title="תוספות להזמנה" style="color:#92400e;border-color:#d6b48a" onclick="openAdditions('${q.id}')">תוספות${additionsOf(q).length?' ('+additionsOf(q).length+')':''}</button>`:''}
           ${isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="עריכת הזמנה" onclick="openOrderEdit('${q.id}')">📝</button>`:''}
           ${isOrderStatus(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="סמן כבוצע" onclick="openDoneModal('${q.id}')">✓</button>`:''}
           ${q.status==='done'?`<button class="btn btn-outline btn-sm btn-icon" title="עריכת סכום ביצוע" onclick="openDoneModal('${q.id}')">₪</button>`:''}
@@ -2313,7 +2391,7 @@ function openOrderEdit(id) {
   document.getElementById('o-number').value = o.orderNumber || q.orderNumber || '';
   document.getElementById('o-date').value = o.date || '';
   document.getElementById('o-hint').textContent = 'השינויים כאן משפיעים רק על הזמנת העבודה. הצעת המחיר המקורית נשארת קבועה (סכום ההצעה: ' + fmt(q.total) + '). אפשר לראות אותה בתצוגה המקדימה ← "הצג הצעה מקורית".';
-  document.getElementById('o-status').value = (q.status==='approved' ? 'order' : q.status);
+  document.getElementById('o-status').value = (q.status==='approved' ? 'order' : (q.status==='done' && q.paid ? 'paid' : q.status));
   fillOrderDocFields(q);
   document.getElementById('f-client-name').value = o.clientName||'';
   document.getElementById('f-client-phone').value = o.clientPhone||'';
@@ -2355,10 +2433,14 @@ function saveOrderEdit(andPreview) {
   quotes[idx].order = { ...prev, ...deepCopy(it), ...deepCopy(doc), orderNumber: on, date: document.getElementById('o-date').value || prev.date || today() };
   if (on) quotes[idx].orderNumber = on; else delete quotes[idx].orderNumber;
   const frozen = quoteCore(quotes[idx]);
-  const st = document.getElementById('o-status').value || 'order';
+  let st = document.getElementById('o-status').value || 'order';
+  const wantPaid = (st==='paid');
+  if (wantPaid) st = 'done';
   quotes[idx].status = st;
+  if (st==='done' && wantPaid) { quotes[idx].paid = true; if (!quotes[idx].paidAt) quotes[idx].paidAt = today(); }
+  else { quotes[idx].paid = false; delete quotes[idx].paidAt; }
   if (st==='done') {
-    if (!hasActualTotal(quotes[idx])) quotes[idx].actualTotal = orderTotal(quotes[idx]);
+    if (!hasActualTotal(quotes[idx])) quotes[idx].actualTotal = grandTotal(quotes[idx]);
     if (!quotes[idx].executedAt) quotes[idx].executedAt = today();
   }
   const afterCore = quoteCore(quotes[idx]);
@@ -2382,7 +2464,7 @@ function saveQuote(andPreview) {
       const merged = {...quotes[idx],...deepCopy(data)};
       if (isOrderLike(merged.status) && !merged.order) merged.order = snapshotOrder(merged);
       if (merged.status==='done') {
-        if (!hasActualTotal(merged)) merged.actualTotal = orderTotal(merged);
+        if (!hasActualTotal(merged)) merged.actualTotal = grandTotal(merged);
         if (!merged.executedAt) merged.executedAt = today();
       }
       quotes[idx] = merged;
@@ -2390,7 +2472,7 @@ function saveQuote(andPreview) {
   } else {
     if (isOrderLike(data.status)) data.order = snapshotOrder(data);
     if (data.status==='done') {
-      if (!hasActualTotal(data)) data.actualTotal = orderTotal(data);
+      if (!hasActualTotal(data)) data.actualTotal = grandTotal(data);
       if (!data.executedAt) data.executedAt = today();
     }
     const q = {id:genId(),...data}; quotes.push(q); currentEditId=q.id;
@@ -2413,6 +2495,9 @@ function duplicateQuote(id) {
   delete nq.orderNumber;
   delete nq.projectId;
   delete nq.actualTotal;
+  delete nq.additions;
+  delete nq.paid;
+  delete nq.paidAt;
   delete nq.executedAt;
   delete nq.pdfNames; // לשכפול יהיה קובץ PDF משלו (לא לדרוס את קובץ ההצעה המקורית)
   quotes.push(nq);
@@ -2449,12 +2534,14 @@ document.getElementById('btn-confirm-convert').onclick = function() {
 // MARK AS DONE / ACTUAL AMOUNT
 // ================================================================
 let doneTargetId=null;
-function openDoneModal(id) {
+let doneAlsoPaid=false;
+function openDoneModal(id, alsoPaid) {
   const q = quotes.find(x=>x.id===id); if(!q) return;
-  doneTargetId=id;
-  const pref = (q.status==='done' && hasActualTotal(q)) ? q.actualTotal : orderTotal(q);
+  doneTargetId=id; doneAlsoPaid=!!alsoPaid;
+  const pref = (q.status==='done' && hasActualTotal(q)) ? q.actualTotal : grandTotal(q);
   document.getElementById('done-amount-input').value = Math.round(pref*100)/100;
-  document.getElementById('done-original-hint').textContent = 'סכום ההזמנה: ' + fmt(orderTotal(q)) + '  |  סכום ההצעה: ' + fmt(q.total);
+  const apr = additionsApprovedGross(q);
+  document.getElementById('done-original-hint').textContent = 'סכום ההזמנה: ' + fmt(orderTotal(q)) + (apr ? '  |  תוספות שאושרו: ' + fmt(apr) + '  |  סה"כ: ' + fmt(grandTotal(q)) : '') + '  |  סכום ההצעה: ' + fmt(q.total);
   const editing = q.status==='done';
   document.getElementById('done-modal-title').textContent = editing ? 'עריכת סכום ביצוע' : 'סמן כבוצע';
   document.getElementById('btn-confirm-done').textContent = editing ? 'עדכן סכום' : 'שמור כבוצע';
@@ -2469,6 +2556,7 @@ document.getElementById('btn-confirm-done').onclick = function() {
   quotes[idx].status='done';
   quotes[idx].actualTotal=amt;
   if (!quotes[idx].executedAt) quotes[idx].executedAt=today();
+  if (doneAlsoPaid) { quotes[idx].paid = true; if (!quotes[idx].paidAt) quotes[idx].paidAt = today(); doneAlsoPaid = false; }
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   closeModal('modal-done'); toast('נשמר כבוצע ✓');
   if(currentPreviewId===doneTargetId) openPreview(doneTargetId, 'order'); else renderList();
@@ -2491,7 +2579,10 @@ function updatePreviewActions(q) {
   document.getElementById('btn-preview-order-edit').style.display = isOrderLike(q.status) ? '' : 'none';
   const tg = document.getElementById('btn-preview-toggle');
   tg.style.display = (isOrderLike(q.status) && q.order) ? '' : 'none';
-  tg.textContent = previewView==='quote' ? 'הצג הזמנת עבודה' : 'הצג הצעה מקורית';
+  tg.textContent = previewView==='quote' ? 'הצג הזמנת עבודה' : (previewView==='additions' ? 'חזרה להזמנת עבודה' : 'הצג הצעה מקורית');
+  const sb = document.getElementById('btn-preview-stage');
+  if (sb) { sb.style.display = isOrderLike(q.status) ? '' : 'none'; sb.textContent = '🏷 סטטוס: ' + (STAGE_LABEL[orderStage(q)]||''); }
+  renderAdditionsPanel(q);
   const bar = document.getElementById('preview-quote-bar');
   if (bar) {
     if (isOrderLike(q.status)) {
@@ -2501,7 +2592,10 @@ function updatePreviewActions(q) {
         bar.innerHTML = 'מציג את <b>הצעת המחיר המקורית</b> (סכום: '+fmt(q.total)+'). זה המסמך שנשלח ללקוח, והוא לא משתנה כשעורכים את ההזמנה.';
       } else {
         bar.className = 'folder-status' + (Math.abs(orderTotal(q)-(q.total||0))>0.005 ? ' warn' : ' ok');
-        bar.innerHTML = 'מציג את <b>הזמנת העבודה</b> (סכום: '+fmt(orderTotal(q))+'). הצעת המחיר המקורית נשארה '+fmt(q.total)+'.';
+        const apr = additionsApprovedGross(q);
+        bar.innerHTML = previewView==='additions'
+          ? 'מציג את <b>מסמך התוספות</b> שנשלח ללקוח לאישור. אפשר לשלוח אותו עם הכפתורים למעלה.'
+          : 'מציג את <b>הזמנת העבודה</b> (סכום: '+fmt(orderTotal(q))+(apr?' + תוספות '+fmt(apr)+' = '+fmt(grandTotal(q)):'')+'). הצעת המחיר המקורית נשארה '+fmt(q.total)+'.';
       }
     } else { bar.style.display='none'; }
   }
@@ -2519,6 +2613,7 @@ function openPreview(id, view) {
   const q=quotes.find(x=>x.id===id); if(!q) return;
   if (view==='quote') previewView = 'quote';
   else if (view==='order') previewView = 'auto';
+  else if (view==='additions' && isOrderLike(q.status)) previewView = 'additions';
   else {
     // ברירת מחדל לפי הרשימה: בהצעות נפתחת ההצעה המקורית, בהזמנות/בוצע נפתחת הזמנת העבודה
     const preferOrder = isOrderLike(q.status) && (currentFilter==='orders' || currentFilter==='done' || currentFilter==='order' || currentFilter==='approved');
@@ -2532,7 +2627,7 @@ function openPreview(id, view) {
   showScreen('screen-preview');
 }
 function togglePreviewView() {
-  previewView = previewView==='quote' ? 'auto' : 'quote';
+  previewView = previewView==='quote' ? 'auto' : (previewView==='additions' ? 'auto' : 'quote');
   const q = quotes.find(x=>x.id===currentPreviewId); if (!q) return;
   buildPreviewDoc(q); updatePreviewActions(q);
 }
@@ -2545,6 +2640,7 @@ function docSource(q, view) {
   return { ...q, _isOrder:isOrder };
 }
 function buildPreviewDoc(q0, targetId, view) {
+  if ((view||previewView)==='additions' && isOrderLike(q0.status)) return buildAdditionsDoc(q0, targetId);
   const s = settings;
   const q = docSource(q0, view);
   const isOrder = q._isOrder;
@@ -2571,6 +2667,20 @@ function buildPreviewDoc(q0, targetId, view) {
       </tr>`;
     }
   });
+  // הזמנת עבודה: תוספות שאושרו (תוספות שממתינות לאישור לא נכנסות להזמנה ולא לסכום)
+  const apprAdds = isOrder ? additionsOf(q0).filter(a => a.status==='approved') : [];
+  const apprGross = apprAdds.reduce((t,a) => t + additionGross(q0,a), 0);
+  const addsHtml = apprAdds.length ? `
+    <h4 style="margin:6px 0 8px;color:#1a3a2a;font-size:14px">תוספות</h4>
+    <table class="doc-items-table">
+      <thead><tr><th style="width:32px">#</th><th>תיאור</th><th style="width:90px">תאריך</th><th style="width:105px;text-align:left">לפני מע"מ</th><th style="width:105px;text-align:left">כולל מע"מ</th></tr></thead>
+      <tbody>${apprAdds.map((a,i)=>`<tr><td style="text-align:center;color:#64748b;font-size:12px">${i+1}</td><td><strong>${esc(a.desc)}</strong></td><td>${fmtDate(a.approvedDate||a.date)}</td><td class="num">${fmt(a.amount)}</td><td class="num"><strong>${fmt(additionGross(q0,a))}</strong></td></tr>`).join('')}</tbody>
+    </table>` : '';
+  const grandRows = apprAdds.length
+    ? `<tr><td style="color:#64748b">סה"כ הזמנה מקורית</td><td class="num">${fmt(q.total)}</td></tr>
+          <tr><td style="color:#64748b">תוספות מאושרות</td><td class="num">+${fmt(apprGross)}</td></tr>
+          <tr class="grand"><td>סה"כ לתשלום כולל תוספות</td><td class="num">${fmt((q.total||0)+apprGross)}</td></tr>`
+    : `<tr class="grand"><td>סה"כ לתשלום</td><td class="num">${fmt(q.total)}</td></tr>`;
   const discRow = q.discAmt>0?`<tr><td style="color:#64748b">הנחה</td><td class="num">-${fmt(q.discAmt)}</td></tr>`:'';
   const vatRow = q.vatRate>0?`<tr><td style="color:#64748b">מע"מ ${q.vatRate}%</td><td class="num">${fmt(q.vatAmt)}</td></tr>`:'';
   const tlItems = [
@@ -2630,13 +2740,14 @@ function buildPreviewDoc(q0, targetId, view) {
       </thead>
       <tbody>${itemsHtml}</tbody>
     </table>
+    ${addsHtml}
 
     <div class="doc-bottom">
       <div class="doc-totals-wrap">
         <table class="doc-totals-table">
           <tr><td style="color:#64748b">סכום לפני הנחה</td><td class="num">${fmt(q.subtotal)}</td></tr>
           ${discRow}${vatRow}
-          <tr class="grand"><td>סה"כ לתשלום</td><td class="num">${fmt(q.total)}</td></tr>
+          ${grandRows}
         </table>
       </div>
       <div class="doc-payment">
@@ -2670,6 +2781,197 @@ function buildPreviewDoc(q0, targetId, view) {
 }
 
 // ================================================================
+// ADDITIONS (תוספות) + ORDER STAGE
+// ================================================================
+function buildAdditionsDoc(q0, targetId) {
+  const s = settings;
+  const q = docSource(q0, 'auto');
+  const logoSrc = s.logo||'image2.png';
+  const companyLines = [s.phone?'טל: '+s.phone:'', s.email||'', s.address||'', s.regno?'ח.פ: '+s.regno:''].filter(Boolean).join('  |  ');
+  const list = additionsOf(q0).filter(a => (a.desc||'').trim() || Number(a.amount));
+  const vr = additionVatRate(q0);
+  const orig = orderTotal(q0);
+  const apr = additionsApprovedGross(q0);
+  const pend = additionsPendingGross(q0);
+  const rows = list.length ? list.map((a,i) => {
+    const ok = a.status==='approved';
+    return `<tr>
+      <td style="text-align:center;color:#64748b;font-size:12px">${i+1}</td>
+      <td><strong>${esc(a.desc)}</strong></td>
+      <td>${fmtDate(a.date)}</td>
+      <td class="num">${fmt(a.amount)}</td>
+      <td class="num"><strong>${fmt(additionGross(q0,a))}</strong></td>
+      <td style="font-weight:700;color:${ok?'#166534':'#b45309'}">${ok?'אושר':'ממתין לאישור'}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:18px">אין תוספות</td></tr>`;
+  document.getElementById(targetId||'quote-doc').innerHTML = `
+    <div class="doc-header">
+      <div><img src="${logoSrc}" class="doc-logo" alt="לוגו" onerror="this.style.display='none'"></div>
+      <div class="doc-company-info">
+        <strong style="font-size:14px;color:#1a3a2a">${s.company||''}</strong><br>
+        ${companyLines}
+      </div>
+    </div>
+    <div class="doc-title-section">
+      <div>
+        <h2>תוספות להזמנת עבודה${q.orderNumber?` <span class="doc-order-badge">מס' ${esc(q.orderNumber)}</span>`:''}</h2>
+        ${q.projectDesc?`<div style="color:#64748b;font-size:14px;margin-top:4px">${esc(q.projectDesc)}</div>`:''}
+      </div>
+      <div class="doc-meta-box">
+        <div class="doc-meta-row"><span class="doc-meta-label">מספר הצעה:</span> <strong>${q.number||'—'}</strong></div>
+        <div class="doc-meta-row"><span class="doc-meta-label">תאריך:</span> ${fmtDate(today())}</div>
+        ${q.orderDate?`<div class="doc-meta-row"><span class="doc-meta-label">תאריך הזמנה:</span> ${fmtDate(q.orderDate)}</div>`:''}
+      </div>
+    </div>
+    <div class="doc-client-section">
+      <span class="doc-client-label">לכב'</span><span class="doc-client-val"><strong>${esc(q.clientName)}</strong></span>
+      ${q.clientAddress?`<span class="doc-client-label">כתובת</span><span class="doc-client-val">${esc(q.clientAddress)}</span>`:''}
+      ${q.clientPhone?`<span class="doc-client-label">טלפון</span><span class="doc-client-val">${esc(q.clientPhone)}</span>`:''}
+    </div>
+    <p style="font-size:13px;color:#475569;margin:0 0 12px">במהלך העבודה נוספו עבודות מעבר למה שסוכם בהזמנת העבודה. נבקש את אישורך לתוספות הבאות:</p>
+    <table class="doc-items-table">
+      <thead><tr>
+        <th style="width:32px">#</th><th>תיאור התוספת</th><th style="width:90px">תאריך</th>
+        <th style="width:105px;text-align:left">לפני מע"מ</th><th style="width:105px;text-align:left">כולל מע"מ${vr?' ('+vr+'%)':''}</th><th style="width:110px">סטטוס</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="doc-bottom">
+      <div class="doc-totals-wrap">
+        <table class="doc-totals-table">
+          <tr><td style="color:#64748b">הזמנה מקורית (כולל מע"מ)</td><td class="num">${fmt(orig)}</td></tr>
+          ${apr?`<tr><td style="color:#64748b">תוספות שאושרו</td><td class="num">+${fmt(apr)}</td></tr>`:''}
+          ${pend?`<tr><td style="color:#b45309">תוספות לאישור</td><td class="num">+${fmt(pend)}</td></tr>`:''}
+          <tr class="grand"><td>${pend?'סה"כ אם כל התוספות יאושרו':'סה"כ לתשלום'}</td><td class="num">${fmt(orig+apr+pend)}</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="doc-sig-section">
+      <div class="doc-sig-box"><div class="doc-sig-line">אישור הלקוח לתוספות (חתימה ותאריך)</div></div>
+      <div class="doc-sig-box"><div class="doc-sig-line">חותמת וחתימת החברה</div></div>
+    </div>
+    <div class="doc-footer">${s.company||''} ${s.regno?'| ח.פ '+s.regno:''}</div>
+  `;
+}
+function currentPreviewQuote() { return quotes.find(x=>x.id===currentPreviewId); }
+function refreshPreviewIfOpen(id) {
+  const sc = document.getElementById('screen-preview');
+  if (currentPreviewId===id && sc && sc.classList.contains('active')) {
+    const q = quotes.find(x=>x.id===id); if (!q) return;
+    buildPreviewDoc(q); updatePreviewActions(q);
+  } else renderList();
+}
+function openAdditions(id) {
+  openPreview(id, 'order');
+  setTimeout(() => { const p = document.getElementById('additions-panel'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior:'smooth', block:'start' }); }, 50);
+}
+function renderAdditionsPanel(q) {
+  const p = document.getElementById('additions-panel'); if (!p) return;
+  const show = !!(q && isOrderLike(q.status) && previewView!=='quote');
+  p.style.display = show ? '' : 'none';
+  if (!show) { p.innerHTML = ''; return; }
+  const list = additionsOf(q);
+  const rows = list.map(a => `<tr>
+      <td><input type="text" value="${esc(a.desc)}" placeholder="לדוגמה: תוספת תאורה בפרגולה" onchange="updAddition('${a.id}','desc',this.value)"></td>
+      <td style="width:130px"><input type="date" value="${esc(a.date)}" onchange="updAddition('${a.id}','date',this.value)"></td>
+      <td style="width:105px"><input type="number" min="0" step="0.01" value="${a.amount===undefined||a.amount===null?'':esc(a.amount)}" placeholder="0" onchange="updAddition('${a.id}','amount',this.value)"></td>
+      <td class="add-gross" style="width:100px">${fmt(additionGross(q,a))}</td>
+      <td style="width:140px"><select class="st-${a.status==='approved'?'approved':'pending'}" onchange="updAddition('${a.id}','status',this.value)">
+        <option value="pending"${a.status==='approved'?'':' selected'}>ממתין לאישור</option>
+        <option value="approved"${a.status==='approved'?' selected':''}>אושר</option></select></td>
+      <td style="width:34px;text-align:center"><button title="מחק תוספת" onclick="delAddition('${a.id}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:18px">×</button></td>
+    </tr>`).join('');
+  const apr = additionsApprovedGross(q), pend = additionsPendingGross(q);
+  p.innerHTML = `
+    <div class="card-title">➕ תוספות</div>
+    <p style="font-size:13px;color:#64748b;margin:-6px 0 12px">עבודות שנוספו במהלך הפרויקט מעבר להזמנה המקורית. סכום התוספת מוזן לפני מע"מ (${additionVatRate(q)}%). רק תוספת שסומנה "אושר" נכנסת לסכום ההזמנה.</p>
+    ${list.length ? `<div style="overflow-x:auto"><table class="add-table">
+      <thead><tr><th>תיאור</th><th>תאריך</th><th>סכום לפני מע"מ</th><th style="text-align:left">כולל מע"מ</th><th>סטטוס</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>` : `<p style="text-align:center;color:#94a3b8;padding:14px 0">עדיין אין תוספות להזמנה הזאת</p>`}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn btn-outline btn-sm" id="btn-add-addition" onclick="addAddition()">+ הוסף תוספת</button>
+      <button class="btn btn-gold btn-sm" id="btn-send-additions" onclick="openAdditionsSend()">📤 שלח ללקוח לאישור</button>
+    </div>
+    <div class="add-sum">
+      <div><span>הזמנה מקורית</span><span>${fmt(orderTotal(q))}</span></div>
+      <div><span>תוספות מאושרות</span><span>+${fmt(apr)}</span></div>
+      ${pend?`<div style="color:#b45309"><span>תוספות שממתינות לאישור</span><span>${fmt(pend)}</span></div>`:''}
+      <div class="grand"><span>סה"כ הזמנה</span><span>${fmt(grandTotal(q))}</span></div>
+    </div>`;
+}
+// משנה את רשימת התוספות, שומר, ומעדכן את המסמך המוצג
+function additionsMutate(fn, focusLast) {
+  const q = currentPreviewQuote(); if (!q) return;
+  const beforeGrand = grandTotal(q), beforeApr = additionsApprovedGross(q);
+  if (!Array.isArray(q.additions)) q.additions = [];
+  fn(q.additions);
+  // הזמנה שכבר סומנה בוצע עם סכום בפועל = סך ההזמנה הקודם: הסכום בפועל מתעדכן יחד עם התוספות
+  if (q.status==='done' && hasActualTotal(q) && Math.abs((parseFloat(q.actualTotal)||0) - beforeGrand) < 0.005) q.actualTotal = grandTotal(q);
+  localStorage.setItem('tw_quotes', JSON.stringify(quotes));
+  buildPreviewDoc(q); updatePreviewActions(q);
+  if (focusLast) { const ins = document.querySelectorAll('#additions-panel .add-table tbody tr:last-child input'); if (ins[0]) ins[0].focus(); }
+  // קובץ ההזמנה ב-OneDrive מתעדכן רק כשהתיקייה כבר מחוברת (בלי לקפוץ חלונות)
+  if (Math.abs(additionsApprovedGross(q) - beforeApr) > 0.005 && _pdfDir) savePdfToFolder(q.id, 'order');
+}
+function addAddition() {
+  additionsMutate(arr => arr.push({ id: genId(), desc: '', amount: 0, date: today(), status: 'pending' }), true);
+}
+function updAddition(id, field, val) {
+  additionsMutate(arr => {
+    const a = arr.find(x => x.id===id); if (!a) return;
+    if (field==='amount') a.amount = Math.max(0, parseFloat(val)||0);
+    else if (field==='status') { a.status = val==='approved' ? 'approved' : 'pending'; if (a.status==='approved') a.approvedDate = today(); else delete a.approvedDate; }
+    else a[field] = val;
+  });
+}
+function delAddition(id) {
+  if (!confirm('למחוק את התוספת?')) return;
+  additionsMutate(arr => { const i = arr.findIndex(x => x.id===id); if (i>=0) arr.splice(i,1); });
+}
+function openAdditionsSend() {
+  const q = currentPreviewQuote(); if (!q) return;
+  const valid = additionsOf(q).filter(a => (a.desc||'').trim() || Number(a.amount));
+  if (!valid.length) { toast('קודם להוסיף תוספת ולמלא תיאור וסכום'); return; }
+  if (valid.some(a => !(a.desc||'').trim() || !Number(a.amount))) { toast('יש תוספת בלי תיאור או בלי סכום. אפשר להשלים או למחוק אותה'); return; }
+  previewView = 'additions';
+  buildPreviewDoc(q); updatePreviewActions(q);
+  window.scrollTo({ top: 0 });
+  openModal('modal-add-send');
+}
+function sendAdditions(how) {
+  closeModal('modal-add-send');
+  if (how==='wa') shareWhatsApp(); else if (how==='mail') shareEmail(); else exportPDF();
+}
+// ---------- שלב הזמנה: פתוחה / בוצע / שולם במלואו ----------
+function openStageModal(id) {
+  const q = quotes.find(x=>x.id===id); if (!q || !isOrderLike(q.status)) return;
+  const cur = orderStage(q);
+  document.getElementById('stage-title').textContent = 'סטטוס הזמנה' + (q.clientName ? ' – ' + q.clientName : '');
+  document.getElementById('stage-sub').textContent = 'מה המצב של העבודה והתשלום?';
+  const hints = { open:'העבודה עדיין בתהליך', done:'העבודה הסתיימה, התשלום עדיין לא התקבל במלואו', paid:'העבודה הסתיימה והתשלום התקבל במלואו' };
+  document.getElementById('stage-opts').innerHTML = ['open','done','paid'].map(k =>
+    `<button class="stage-opt${k===cur?' current':''}" id="stage-opt-${k}" onclick="setOrderStage('${id}','${k}')"><span>${STAGE_LABEL[k]}<br><small>${hints[k]}</small></span><span>${k===cur?'✓':''}</span></button>`).join('');
+  openModal('modal-stage');
+}
+function setOrderStage(id, stage) {
+  const q = quotes.find(x=>x.id===id); if (!q || !isOrderLike(q.status)) return;
+  if (orderStage(q)===stage) { closeModal('modal-stage'); return; }
+  closeModal('modal-stage');
+  if (!q.order) q.order = snapshotOrder(q);
+  if (stage==='open') { q.status = 'order'; q.paid = false; delete q.paidAt; }
+  else if (stage==='done') {
+    if (q.status!=='done') { openDoneModal(id, false); return; } // קודם סכום ביצוע בפועל
+    q.paid = false; delete q.paidAt;
+  } else if (stage==='paid') {
+    if (q.status!=='done') { openDoneModal(id, true); return; }
+    q.paid = true; q.paidAt = today();
+  }
+  localStorage.setItem('tw_quotes', JSON.stringify(quotes));
+  toast('הסטטוס עודכן: ' + STAGE_LABEL[orderStage(q)] + ' ✓');
+  refreshPreviewIfOpen(id);
+}
+
+// ================================================================
 // PDF
 // ================================================================
 // שם קובץ: שם הלקוח בלבד (בהזמנת עבודה: "<לקוח> הזמנת עבודה"), בלי תווים שאסורים בשם קובץ
@@ -2678,12 +2980,13 @@ function safeFileBase(name) {
   if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n)) n = n + '_';
   return n.slice(0, 100).trim();
 }
+// isOrder: true/false כמו קודם, או 'additions' למסמך התוספות
 function pdfBaseName(q, isOrder) {
   const client = safeFileBase(isOrder && q.order && q.order.clientName ? q.order.clientName : q.clientName) || safeFileBase(q.number) || 'ללא שם';
-  return isOrder ? client + ' הזמנת עבודה' : client;
+  return isOrder==='additions' ? client + ' תוספות' : (isOrder ? client + ' הזמנת עבודה' : client);
 }
 function pdfFileName(q, isOrder) {
-  const kind = isOrder ? 'order' : 'quote';
+  const kind = isOrder==='additions' ? 'additions' : (isOrder ? 'order' : 'quote');
   const saved = q.pdfNames && q.pdfNames[kind];
   const base = pdfBaseName(q, isOrder);
   if (saved && saved.replace(/( \d+)?\.pdf$/, '') === base) return saved; // אותו קובץ שכבר נשמר להצעה הזאת
@@ -2691,9 +2994,10 @@ function pdfFileName(q, isOrder) {
 }
 // Chrome ב-Windows מקודד שמות קבצים עבריים ב-UTF-8, ו-WhatsApp Desktop קורא אותם כ-Latin-1 (mojibake).
 // לשיתוף בלבד משתמשים בשם ASCII. OneDrive, הורדה וצירוף למייל נשארים בעברית.
-function shareFileName(q, isOrder) {
+function shareFileName(q, kind) {
   const num = String((q && q.number) || 'file').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'file';
-  return (isOrder ? 'TouchWood-Order-' : 'TouchWood-Quote-') + num + '.pdf';
+  const k = kind===true ? 'order' : (kind===false || !kind ? 'quote' : kind);
+  return (k==='additions' ? 'TouchWood-Additions-' : (k==='order' ? 'TouchWood-Order-' : 'TouchWood-Quote-')) + num + '.pdf';
 }
 async function renderPdfBlob(el) {
   const canvas = await html2canvas(el,{scale:2,useCORS:true,allowTaint:true,backgroundColor:'#ffffff'});
@@ -2729,11 +3033,24 @@ async function exportPDF() {
 // ================================================================
 function currentDocIsOrder() {
   const q = quotes.find(x=>x.id===currentPreviewId);
-  return !!(q && isOrderLike(q.status) && previewView!=='quote');
+  return !!(q && isOrderLike(q.status) && previewView!=='quote' && previewView!=='additions');
+}
+// 'quote' | 'order' | 'additions' — מה המסמך שמוצג עכשיו (ולכן מה נשלח / נשמר)
+function currentDocKind() {
+  const q = quotes.find(x=>x.id===currentPreviewId);
+  if (q && isOrderLike(q.status) && previewView==='additions') return 'additions';
+  return currentDocIsOrder() ? 'order' : 'quote';
+}
+// ניסוח הודעות לפי סוג המסמך
+function docPhrases(kind) {
+  if (kind==='additions') return { name:'תוספות להזמנת עבודה', sentence:"מצורפות תוספות להזמנת העבודה לאישורך, מטאץ' ווד עיצוב נוף.", linkTo:'לתוספות להזמנת העבודה', btn:'לצפייה בתוספות להזמנת העבודה' };
+  if (kind==='order') return { name:'הזמנת עבודה', sentence:"מצורפת הזמנת עבודה מטאץ' ווד עיצוב נוף.", linkTo:'להזמנת העבודה', btn:'לצפייה בהזמנת העבודה' };
+  return { name:'הצעת מחיר', sentence:"מצורפת הצעת מחיר מטאץ' ווד עיצוב נוף.", linkTo:'להצעת המחיר', btn:'לצפייה בהצעת המחיר' };
 }
 async function buildPdfBlob() {
   const q = quotes.find(x=>x.id===currentPreviewId) || {};
-  const name = pdfFileName(q, currentDocIsOrder());
+  const kind = currentDocKind();
+  const name = pdfFileName(q, kind==='additions' ? 'additions' : kind==='order');
   const blob = await renderPdfBlob(document.getElementById('quote-doc'));
   return { blob, name };
 }
@@ -2882,14 +3199,14 @@ function canShareFiles() {
   catch (e) { return false; }
 }
 function sendTexts(q) {
-  const isOrder = currentDocIsOrder();
-  const docKind = isOrder ? 'הזמנת עבודה' : 'הצעת מחיר';
+  const P = docPhrases(currentDocKind());
+  const docKind = P.name;
   const name = (docSource(q).clientName||q.clientName||'').trim();
   const link = (_sendShare && _sendShare.url) || '';
-  const wa = `שלום ${name}, מצורפת ${docKind} מטאץ' ווד עיצוב נוף.${link?'\n'+link:''}\nבברכה, לירון אסא`;
+  const wa = `שלום ${name}, ${P.sentence}${link?'\n'+link:''}\nבברכה, לירון אסא`;
   const subject = `${docKind} מטאץ' ווד עיצוב נוף – ${name}`.replace(/\s–\s$/,'').trim();
-  const body = `שלום ${name},\nמצורפת ${docKind} מטאץ' ווד עיצוב נוף.${link?'\n'+link:''}\n\nבברכה,\nלירון אסא`;
-  const linkKind = isOrder ? 'להזמנת העבודה' : 'להצעת המחיר';
+  const body = `שלום ${name},\n${P.sentence}${link?'\n'+link:''}\n\nבברכה,\nלירון אסא`;
+  const linkKind = P.linkTo;
   const gmailBody = `שלום ${name},\nלהלן קישור ${linkKind} מטאץ' ווד עיצוב נוף:${link?'\n'+link:''}\n\nבברכה,\nלירון אסא`;
   return { wa, subject, body, gmailBody };
 }
@@ -2932,12 +3249,12 @@ function openSendModal(kind) {
   openModal('modal-send');
   const view = previewView;
   const ready = (_sendPdf && _sendPdf.id===q.id && _sendPdf.view===view && _sendPdf.ver===JSON.stringify(docSource(q)).length) ? Promise.resolve(_sendPdf)
-    : buildPdfBlob().then(({blob, name}) => (_sendPdf = { id:q.id, view, ver: JSON.stringify(docSource(q)).length, blob, name, file: new File([blob], shareFileName(q, currentDocIsOrder()), { type:'application/pdf' }) }));
+    : buildPdfBlob().then(({blob, name}) => (_sendPdf = { id:q.id, view, ver: JSON.stringify(docSource(q)).length, blob, name, file: new File([blob], shareFileName(q, currentDocKind()), { type:'application/pdf' }) }));
   ready.then(async (pdf) => {
     _sendShare = (_sendShare && _sendShare.id===q.id && _sendShare.view===view && _sendShare.name===pdf.name) ? _sendShare : null;
     if ((kind==='wa' || kind==='mail') && !_sendShare && typeof window.twPublishPdf === 'function') {
       box.innerHTML = '<p style="color:#64748b">מכין קישור למסמך...</p>';
-      try { _sendShare = { ...await window.twPublishPdf(pdf.blob, pdf.name, { clientName:q.clientName, number:q.number, kind: currentDocIsOrder()?'order':'quote' }), id:q.id, view }; }
+      try { _sendShare = { ...await window.twPublishPdf(pdf.blob, pdf.name, { clientName:q.clientName, number:q.number, kind: currentDocKind() }), id:q.id, view }; }
       catch (e) { console.error(e); _sendShare = null; _sendShareError = (e && e.message) || String(e); }
     }
     renderSendOptions(kind, q);
@@ -3044,22 +3361,20 @@ function renderGmailStatus() {
   document.getElementById('btn-gmail-connect').textContent = gmailConnected() ? 'התחבר מחדש' : 'התחבר ל-Gmail';
 }
 function mailHtml(q, link) {
-  const isOrder = currentDocIsOrder();
-  const docKind = isOrder ? 'הזמנת עבודה' : 'הצעת מחיר';
-  const btn = isOrder ? 'לצפייה בהזמנת העבודה' : 'לצפייה בהצעת המחיר';
+  const P = docPhrases(currentDocKind());
+  const btn = P.btn;
   const name = esc((docSource(q).clientName || q.clientName || '').trim());
   const button = link ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:18px 0"><tr><td style="background:#1a3a2a;border-radius:8px;border-bottom:3px solid #d4af6a"><a href="${esc(link)}" target="_blank" style="display:inline-block;padding:12px 26px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;font-family:Arial,Helvetica,sans-serif">${btn}</a></td></tr></table>` : '';
   return `<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#ffffff">` +
     `<div dir="rtl" style="direction:rtl;text-align:right;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.7;color:#1e293b;padding:8px 4px">` +
     `<p style="margin:0 0 8px">שלום ${name},</p>` +
-    `<p style="margin:0">מצורפת ${docKind} מטאץ' ווד עיצוב נוף.</p>` + button +
+    `<p style="margin:0">${P.sentence}</p>` + button +
     `<p style="margin:16px 0 0">בברכה,<br>לירון אסא</p></div></body></html>`;
 }
 function mailPlain(q, link) {
-  const isOrder = currentDocIsOrder();
-  const docKind = isOrder ? 'הזמנת עבודה' : 'הצעת מחיר';
+  const P = docPhrases(currentDocKind());
   const name = (docSource(q).clientName || q.clientName || '').trim();
-  return `שלום ${name},\nמצורפת ${docKind} מטאץ' ווד עיצוב נוף.${link ? '\n\n' + (isOrder ? 'לצפייה בהזמנת העבודה' : 'לצפייה בהצעת המחיר') + ': ' + link : ''}\n\nבברכה,\nלירון אסא`;
+  return `שלום ${name},\n${P.sentence}${link ? '\n\n' + P.btn + ': ' + link : ''}\n\nבברכה,\nלירון אסא`;
 }
 function b64Utf8(str) {
   const bytes = new TextEncoder().encode(str); let bin = '';
@@ -3419,7 +3734,7 @@ function getFixTotal() {
 // הכנסה לניתוח: בפועל אם בוצע, אחרת לפי ההזמנה, אחרת לפי ההצעה (לפני מע"מ)
 function profitRevenue(q) {
   if (q.status==='done' && hasActualTotal(q)) { const vr = (q.order&&q.order.vatRate!==undefined?q.order.vatRate:(q.vatRate||0)); return (parseFloat(q.actualTotal)||0)/(1+vr/100); }
-  if (isOrderLike(q.status) && q.order) return (q.order.subtotal||0)-(q.order.discAmt||0);
+  if (isOrderLike(q.status) && q.order) return (q.order.subtotal||0)-(q.order.discAmt||0)+additionsSum(q,'approved',false);
   return (q.subtotal||0)-(q.discAmt||0);
 }
 function profitRevenueLabel(q) {
@@ -3513,7 +3828,7 @@ async function showPublicShare(token) {
     const blob = new Blob([bytes], { type: data.mime||'application/pdf' });
     const url = URL.createObjectURL(blob);
     const name = data.name || 'document.pdf';
-    document.getElementById('share-title').textContent = (data.kind==='order'?'הזמנת עבודה':'הצעת מחיר') + (data.clientName?(' – '+data.clientName):'');
+    document.getElementById('share-title').textContent = (data.kind==='order'?'הזמנת עבודה':(data.kind==='additions'?'תוספות להזמנת עבודה':'הצעת מחיר')) + (data.clientName?(' – '+data.clientName):'');
     document.getElementById('share-company').textContent = "טאץ' ווד עיצוב נוף";
     status.textContent = 'המסמך מוכן להורדה.';
     btn.href = url; btn.download = name; btn.style.display = '';
