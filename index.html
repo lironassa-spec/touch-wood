@@ -1031,7 +1031,7 @@ textarea { resize: vertical; min-height: 80px; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '6.8';
+  window.TW_APP_VERSION = '6.9';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -3177,14 +3177,19 @@ function renderSendOptions(kind, q) {
   if (kind==='wa') {
     const ph = waPhone(docSource(q).clientPhone);
     const appUrl = waAppDeepLink(ph, t.wa);
-    try { navigator.clipboard && navigator.clipboard.writeText(t.wa).catch(()=>{}); } catch (e) {}
-    if (canFiles) {
+    // במחשב (Windows) חלון השיתוף מעביר את ה-PDF אבל וואטסאפ דסקטופ זורק את הכיתוב.
+    // לכן במחשב פותחים את הצ'אט עם ההודעה וקישור למסמך. בטלפון משאירים שיתוף עם קובץ+הודעה.
+    if (share) {
       html += `<button class="btn" style="background:#25D366;color:white" onclick="shareSendPdf('wa')" id="send-wa-share">📎 שלח PDF + הודעה בוואטסאפ</button>`;
     } else {
-      html += `<a class="btn" style="background:#25D366;color:white" href="${esc2(appUrl)}" onclick="return openWhatsAppApp(event)" id="send-wa-app">💬 פתח בצ'אט באפליקציה</a>`;
+      html += `<a class="btn" style="background:#25D366;color:white" href="${esc2(appUrl)}" onclick="return openWhatsAppApp(event)" id="send-wa-app">💬 שלח בוואטסאפ</a>`;
     }
     html += `<button class="btn btn-outline" onclick="copySendText()">📋 העתק את ההודעה</button></div>`;
-    html += `<div class="send-hint">${!ph?'אין מספר טלפון ללקוח – וואטסאפ יבקש לבחור איש קשר. ':''}${canFiles?'בחרו וואטסאפ בחלון השיתוף. ההודעה הועתקה, ואפשר להדביק אותה אם הכיתוב לא יופיע.':((_sendShare && _sendShare.url)?'ההודעה כוללת קישור למסמך, והועתקה.':'ההודעה הועתקה. צרפו את ה-PDF ידנית אם הקישור חסר.')}</div>`;
+    const waHint = !ph ? 'אין מספר טלפון ללקוח – וואטסאפ יבקש לבחור איש קשר. '
+      : (share ? 'בחרו וואטסאפ — ההודעה וה-PDF יישלחו יחד.'
+        : ((_sendShare && _sendShare.url) ? "וואטסאפ ייפתח עם ההודעה וקישור למסמך."
+          : 'לא הצלחתי להכין קישור למסמך. נסו שוב, או צרפו את ה-PDF ידנית.'));
+    html += `<div class="send-hint">${waHint}</div>`;
   } else {
     const to = (docSource(q).clientEmail||q.clientEmail||'').trim();
     const gmail = gmailComposeUrl(to, t.subject, t.gmailBody);
