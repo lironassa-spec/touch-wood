@@ -118,6 +118,19 @@ header { background: #1a3a2a; color: white; padding: 0 24px; height: 64px; displ
 .dash-mrow { display: grid; grid-template-columns: 90px 1fr 110px 110px; gap: 8px; align-items: center; padding: 5px 0; font-size: 13.5px; border-top: 1px solid #f1f5f9; }
 .grp-row td { background: #f1f5f9 !important; font-weight: 700; color: #1a3a2a; font-size: 13px; padding: 7px 16px; }
 @media (max-width: 900px) { #quote-doc-wrap { overflow-x: auto; max-width: 100%; } #quote-doc { min-width: 0; } #payments-panel, #additions-panel { max-width: 100%; box-sizing: border-box; } }
+.dash-tw { overflow-x: auto; }
+.dash-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dash-table th { background: #f1f5f9; color: #475569; font-size: 12.5px; padding: 8px 8px; text-align: right; white-space: nowrap; }
+.dash-table td { padding: 10px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+.dash-table .n { text-align: left; white-space: nowrap; }
+.dash-table th.n { text-align: left; }
+.dash-table tbody tr { cursor: pointer; } .dash-table tbody tr:hover { background: #f8fafc; }
+.dash-table td.who b { display: block; } .dash-table td.who small { display: block; color: #64748b; font-size: 12px; }
+.dash-table tfoot td { font-weight: 800; color: #1a3a2a; background: #f8fafc; border-top: 2px solid #d4af6a; border-bottom: none; }
+.dash-empty { color: #94a3b8; font-size: 13px; padding: 6px 2px; }
+.dash-grand { background: #1a3a2a; color: white; border-radius: 12px; padding: 16px 18px; text-align: center; }
+.dash-grand small { display: block; color: #d4af6a; font-size: 14px; } .dash-grand b { display: block; font-size: 30px; margin: 2px 0 4px; } .dash-grand span { font-size: 12.5px; color: #cbd5e1; }
+@media (max-width: 560px) { .pay-cards { grid-template-columns: repeat(3, 1fr); gap: 6px; } .pay-cards .dash-card { padding: 8px 8px; } .pay-cards .dash-card small { font-size: 11px; } .pay-cards .dash-card b { font-size: 15px; } .dash-sec { padding: 12px 10px; } .dash-table { font-size: 12.5px; } .dash-table th, .dash-table td { padding: 8px 5px; } .dash-grand b { font-size: 26px; } }
 @media (max-width: 560px) { .pay-sched td { display: inline-block; vertical-align: middle; } .pay-sched tr { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 0; border-bottom: 1px solid #f1f5f9; } .pay-sched input { width: auto; min-width: 0; } .pay-sched input[type=number] { width: 100px; } .pay-sched input[type=text] { width: 110px; } .pay-sched input[type=date] { width: 150px; } }
 @media (max-width: 560px) { .dash-mrow { grid-template-columns: 70px 1fr 90px; } .dash-mrow .rcv { display: none; } }
 @media (max-width: 700px) {
@@ -345,7 +358,7 @@ textarea { resize: vertical; min-height: 80px; }
     </div>
     <div style="display:flex;gap:10px">
       <button class="btn btn-outline btn-sm" onclick="showQuotesHome()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">📋 הצעות</button>
-      <button class="btn btn-outline btn-sm" id="btn-nav-payments" onclick="showPayments()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">💰 תשלומים</button>
+      <button class="btn btn-outline btn-sm" id="btn-nav-payments" onclick="showPayments()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">📊 לוח בקרה</button>
       <button class="btn btn-gold btn-sm" onclick="showSettings()">⚙ הגדרות</button>
     </div>
   </header>
@@ -381,14 +394,13 @@ textarea { resize: vertical; min-height: 80px; }
     </div>
     <div class="list-stats" id="stats-row"></div>
     <div class="tabs">
-      <button class="tab active" id="tab-quotes" onclick="filterQuotes('quotes',this)">הצעות פתוחות</button>
+      <button class="tab active" id="tab-quotes" onclick="filterQuotes('quotes',this)">הצעות</button>
       <button class="tab" id="tab-orders" onclick="filterQuotes('orders',this)">הזמנות עבודה</button>
       <button class="tab" id="tab-done" onclick="filterQuotes('done',this)">בוצע</button>
       <button class="tab" id="tab-cancelled" onclick="filterQuotes('cancelled',this)">לא אושרו</button>
-      <button class="tab" id="tab-all" onclick="filterQuotes('all',this)">הכל</button>
     </div>
     <div class="list-header">
-      <h2 id="list-title">הצעות פתוחות (עוד לא הפכו להזמנה)</h2>
+      <h2 id="list-title">הצעות – פתוחות קודם</h2>
       <button class="btn btn-gold" onclick="newQuote()">+ הצעת מחיר חדשה</button>
     </div>
     <div class="search-bar">
@@ -656,7 +668,7 @@ textarea { resize: vertical; min-height: 80px; }
   <!-- ===== PAYMENTS DASHBOARD ===== -->
   <div class="screen main" id="screen-payments">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:8px;flex-wrap:wrap">
-      <h2 style="font-size:22px;font-weight:700;color:#1a3a2a">💰 מעקב תשלומים</h2>
+      <h2 style="font-size:22px;font-weight:700;color:#1a3a2a">📊 לוח בקרה</h2>
       <button class="btn btn-outline btn-sm" onclick="renderPayments()">🔄 רענן</button>
     </div>
     <div id="payments-body"></div>
@@ -1098,14 +1110,11 @@ textarea { resize: vertical; min-height: 80px; }
 <!-- Record payment Modal -->
 <div class="modal-overlay" id="modal-pay">
   <div class="modal">
-    <h3 id="pay-title">התקבל תשלום</h3>
+    <h3 id="pay-title">הוספת תשלום</h3>
     <p style="font-size:13px;color:#64748b;margin-bottom:10px" id="pay-hint"></p>
     <div style="display:flex;flex-direction:column;gap:10px">
-      <label style="font-size:13px;color:#475569">סכום שהתקבל (₪)<input type="number" id="pay-amount" min="0" step="0.01" style="width:100%;box-sizing:border-box;margin-top:4px"></label>
+      <label style="font-size:13px;color:#475569">סכום ששולם (₪)<input type="number" id="pay-amount" min="0" step="0.01" style="width:100%;box-sizing:border-box;margin-top:4px"></label>
       <label style="font-size:13px;color:#475569">תאריך<input type="date" id="pay-date" style="width:100%;box-sizing:border-box;margin-top:4px"></label>
-      <label style="font-size:13px;color:#475569">איך שולם (לא חובה)
-        <select id="pay-method" style="width:100%;box-sizing:border-box;margin-top:4px"><option value="">לא צוין</option><option>העברה בנקאית</option><option>מזומן</option><option>צ'ק</option><option>אשראי</option><option>ביט / פייבוקס</option><option>אחר</option></select></label>
-      <label style="font-size:13px;color:#475569">הערה (לא חובה)<input type="text" id="pay-note" style="width:100%;box-sizing:border-box;margin-top:4px"></label>
     </div>
     <div class="modal-actions" style="margin-top:16px">
       <button class="btn btn-outline" onclick="closeModal('modal-pay')">ביטול</button>
@@ -1397,6 +1406,7 @@ function genNum() {
   return y + '-' + String((Math.max(0,...nums)+1)).padStart(3,'0');
 }
 function fmt(n) { return '₪' + parseFloat(n||0).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtS(n) { const v = Math.round((parseFloat(n)||0)*100)/100; return Number.isInteger(v) ? '₪' + v.toLocaleString('he-IL') : fmt(v); } // קצר: בלי אגורות כשהסכום עגול
 function fmtDate(d) { if(!d) return ''; const [y,m,dd]=d.split('-'); return dd+'/'+m+'/'+y; }
 function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }); } // תאריך לפי שעון ישראל (לא UTC)
 function addDays(d,n) { const dt=new Date(d); dt.setDate(dt.getDate()+n); return dt.toISOString().split('T')[0]; }
@@ -2013,7 +2023,7 @@ function exportProfitabilityXlsx() {
 }
 function matchesFilter(q, f) {
   if (f==='all') return true;
-  if (f==='quotes') return isQuoteStatus(q.status);
+  if (f==='quotes') return true; // הכל ברשימה אחת: הצעות פתוחות קודם, אחר כך השאר
   if (f==='orders') return isOrderLike(q.status); // כל ההזמנות: פתוחות קודם (ממוין ברשימה), אחר כך השאר
   return q.status===f;
 }
@@ -2021,7 +2031,7 @@ function filterQuotes(f, el) {
   currentFilter = f;
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   if(el) el.classList.add('active');
-  const titles={all:'הכל',quotes:'הצעות פתוחות (עוד לא הפכו להזמנה)',orders:'הזמנות עבודה – פתוחות קודם',done:'בוצע',approved:'הזמנות עבודה',order:'הזמנות עבודה',cancelled:'הצעות שלא אושרו'};
+  const titles={all:'הכל',quotes:'הצעות – פתוחות קודם',orders:'הזמנות עבודה – פתוחות קודם',done:'בוצע',approved:'הזמנות עבודה',order:'הזמנות עבודה',cancelled:'הצעות שלא אושרו'};
   document.getElementById('list-title').textContent = titles[f]||'';
   renderList();
 }
@@ -2072,16 +2082,20 @@ function renderList() {
   if (search) list = list.filter(q=>(q.clientName||'').toLowerCase().includes(search)||(q.number||'').toLowerCase().includes(search)||(q.projectDesc||'').toLowerCase().includes(search));
   list = list.slice().reverse();
   const stageRank = { open:0, done:1, paid:2 };
+  const quoteRank = q => isQuoteStatus(q.status) ? 0 : (isOrderLike(q.status) ? 1 : 2);
   if (currentFilter==='orders') list.sort((a,b) => (stageRank[orderStage(a)]||0) - (stageRank[orderStage(b)]||0)); // יציב: בכל קבוצה החדש קודם
+  if (currentFilter==='quotes') list.sort((a,b) => quoteRank(a) - quoteRank(b));
   const tbody = document.getElementById('quotes-tbody');
   const empty = document.getElementById('empty-state');
   if (!list.length) { tbody.innerHTML=''; empty.style.display='block'; document.getElementById('quotes-table').style.display='none'; return; }
   empty.style.display='none'; document.getElementById('quotes-table').style.display='table';
   let lastGrp = null;
-  const grpLabel = q => { const st = orderStage(q); return st==='open' ? 'הזמנות פתוחות' : 'הזמנות שבוצעו / שולמו'; };
+  const grpLabel = q => {
+    if (currentFilter==='quotes') return isQuoteStatus(q.status) ? 'הצעות פתוחות' : (isOrderLike(q.status) ? 'הצעות שהומרו להזמנה' : 'הצעות שלא אושרו');
+    const st = orderStage(q); return st==='open' ? 'הזמנות פתוחות' : 'הזמנות שבוצעו / שולמו'; };
   tbody.innerHTML = list.map(q=>{
     let grp = '';
-    if (currentFilter==='orders') {
+    if (currentFilter==='orders' || currentFilter==='quotes') {
       const g = grpLabel(q);
       if (g!==lastGrp) { lastGrp = g; grp = `<tr class="grp-row"><td colspan="7">${g} (${list.filter(x=>grpLabel(x)===g).length})</td></tr>`; }
     }
@@ -3213,28 +3227,24 @@ function balanceOf(q) {
   if (!receiptsOf(q).length && q.paid) return 0; // סומן ידנית כשולם (הזמנה ישנה)
   return Math.max(0, round2(dueTotal(q) - receiptsTotal(q)));
 }
-function paySchedule(q) {
-  const p = q.payments; if (!p || !p.terms) return [];
-  let rows = p.terms==='full' ? [{ id:'full', label:'תשלום מלא', date:p.dueDate||'', amount:dueTotal(q) }]
-    : (p.schedule||[]).map(r => ({ ...r, amount: round2(r.amount) }));
-  rows = rows.map((r,i) => ({ ...r, _i:i })).sort((a,b) => (a.date||'9999').localeCompare(b.date||'9999') || a._i-b._i);
-  let pool = (!receiptsOf(q).length && q.paid) ? Infinity : receiptsTotal(q);
-  const t = today();
-  rows.forEach(r => {
-    const a = Math.min(pool, r.amount); pool = round2(pool - a);
-    r.paid = a; r.remaining = Math.max(0, round2(r.amount - a));
-    r.state = r.remaining<=0.005 ? 'paid' : ((r.date && r.date<t) ? 'overdue' : (a>0 ? 'partial' : 'pending'));
-  });
-  return rows;
+function payClientName(q) { return ((q.order && q.order.clientName) || q.clientName || '').trim() || '—'; }
+function payProjectName(q) { return ((q.order && q.order.projectDesc) || q.projectDesc || '').trim(); }
+// מועד ביצוע = שדה "תחילת עבודה" שקיים בהזמנה (ואם אין: "סיום עבודה")
+function execDateOf(q) {
+  const o = q.order || {};
+  return [o.tlStart, o.tlEnd, q.tlStart, q.tlEnd].find(x => x && /^\d{4}-\d{2}-\d{2}/.test(x)) || '';
 }
-function payInfo(q) {
-  const due = dueTotal(q), rec = receiptsTotal(q), bal = balanceOf(q), rows = paySchedule(q);
-  const sched = round2(rows.reduce((t,r) => t + r.remaining, 0));
-  return { due, rec, bal, rows, unscheduled: Math.max(0, round2(bal - sched)), schedSum: round2(rows.reduce((t,r) => t + r.amount, 0)) };
+// הזמנה ישנה שסומנה "שולם" בלי קבלות: הופכים לקבלה אחת כדי שאפשר יהיה לערוך
+function normalizePaid(q) {
+  if (!receiptsOf(q).length && q.paid) {
+    const due = dueTotal(q);
+    if (due > 0) payCreate(q).receipts.push({ id: genId(), date: q.paidAt || today(), amount: due, method: '', note: 'סומן כשולם' });
+  }
 }
-// שולם במלואו אוטומטית כשהקבלות מכסות את הסכום; חוזר לבוצע אם הסכום עלה (למשל תוספת חדשה)
-function syncPaid(q) {
-  if (!receiptsOf(q).length) return;
+function payInfo(q) { const due = dueTotal(q), rec = (!receiptsOf(q).length && q.paid) ? due : receiptsTotal(q); return { due, rec, bal: balanceOf(q) }; }
+// שולם במלואו אוטומטית כשהיתרה 0; חוזר לבוצע אם הסכום עלה (למשל תוספת חדשה)
+function syncPaid(q, force) {
+  if (!receiptsOf(q).length) { if (force && q.paid) { q.paid = false; delete q.paidAt; } return; }
   const covered = dueTotal(q) > 0 && balanceOf(q) <= 0.005;
   if (covered) { if (!q.paid) q.paid = true; const last = receiptsOf(q).map(r=>r.date||'').sort().pop(); q.paidAt = last || today(); }
   else if (q.paid) { q.paid = false; delete q.paidAt; }
@@ -3244,181 +3254,100 @@ function markPaidInFull(q) {
   if (bal > 0.005) payCreate(q).receipts.push({ id: genId(), date: today(), amount: bal, method: '', note: 'סומן כשולם במלואו' });
   q.paid = true; q.paidAt = today();
 }
-function payIncluded(q) { return isOrderLike(q.status) && (q.status==='done' || (q.payments && q.payments.terms)); }
-function payClientName(q) { return ((q.order && q.order.clientName) || q.clientName || '').trim() || '—'; }
-const PAY_STATE = { paid:'שולם ✓', partial:'שולם חלק', overdue:'באיחור', pending:'ממתין' };
-// שורה קטנה ברשימת ההזמנות
-function payLine(q) {
-  if (!isOrderLike(q.status)) return '';
-  const info = payInfo(q);
-  const t = today();
-  if (receiptsOf(q).length && info.bal<=0.005 && info.due>0) return `<small style="color:#166534">שולם במלואו ✓</small>`;
-  if (!payIncluded(q)) return '';
-  const next = info.rows.find(r => r.remaining>0.005);
-  const late = info.rows.some(r => r.state==='overdue');
-  return `<small style="color:${late?'#b91c1c':'#92400e'}">יתרה: ${fmt(info.bal)}${next&&next.date?' · עד '+fmtDate(next.date):''}${late?' · באיחור':''}</small>`;
+// קובעים כמה שולם בסך הכול (מעלה = קבלה חדשה, מוריד = מקצצים מהקבלות האחרונות)
+function setPaidTotal(q, total) {
+  normalizePaid(q);
+  total = Math.max(0, round2(total));
+  let diff = round2(total - receiptsTotal(q));
+  if (diff > 0) payCreate(q).receipts.push({ id: genId(), date: today(), amount: diff, method: '', note: '' });
+  else if (diff < 0) {
+    let cut = -diff; const list = receiptsOf(q).slice().sort((x,y) => (y.date||'').localeCompare(x.date||''));
+    list.forEach(r => { if (cut <= 0) return; const a = Number(r.amount)||0; if (a <= cut + 0.005) { cut = round2(cut - a); r.amount = 0; } else { r.amount = round2(a - cut); cut = 0; } });
+    q.payments.receipts = receiptsOf(q).filter(r => (Number(r.amount)||0) > 0);
+  }
+  syncPaid(q, true);
 }
-// ---------- לוח התשלומים בתוך ההזמנה ----------
+// שורה קטנה ברשימת ההזמנות (רק להזמנה שבוצעה)
+function payLine(q) {
+  if (q.status !== 'done') return '';
+  const i = payInfo(q);
+  if (i.due > 0 && i.bal <= 0.005) return `<small style="color:#166534">שולם במלואו ✓</small>`;
+  return `<small style="color:#92400e">${i.rec>0?'שולם '+fmt(i.rec)+' · ':''}יתרה: ${fmt(i.bal)}</small>`;
+}
+// ---------- תשלום בתוך ההזמנה (רק אחרי "בוצע") ----------
 function renderPaymentsPanel(q) {
   const el = document.getElementById('payments-panel'); if (!el) return;
-  const show = !!(q && isOrderLike(q.status) && previewView!=='quote');
+  const show = !!(q && q.status==='done' && previewView!=='quote');
   el.style.display = show ? '' : 'none';
   if (!show) { el.innerHTML = ''; return; }
-  const pay = q.payments || {};
-  const info = payInfo(q);
-  const paidFull = receiptsOf(q).length && info.bal<=0.005 && info.due>0;
-  const rowsHtml = (pay.terms==='installments' ? (pay.schedule||[]) : []).map(r => {
-    const calc = info.rows.find(x => x.id===r.id) || {};
-    return `<tr data-sid="${r.id}">
-      <td style="width:140px"><input type="date" value="${esc(r.date)}" onchange="updSched('${r.id}','date',this.value)"></td>
-      <td><input type="text" value="${esc(r.label)}" onchange="updSched('${r.id}','label',this.value)"></td>
-      <td style="width:110px"><input type="number" step="0.01" min="0" value="${r.amount===undefined?'':esc(r.amount)}" onchange="updSched('${r.id}','amount',this.value)"></td>
-      <td style="width:92px;text-align:center"><span class="pstate ${calc.state||'pending'}">${PAY_STATE[calc.state||'pending']}</span></td>
-      <td style="width:30px"><button title="מחק תשלום" onclick="delSched('${r.id}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:18px">×</button></td></tr>`;
-  }).join('');
-  const plan = pay.plan || {};
-  const recHtml = receiptsOf(q).slice().sort((a,b) => (b.date||'').localeCompare(a.date||'')).map(r =>
-    `<div class="pay-rec"><span>✓ ${fmtDate(r.date)} · <b>${fmt(r.amount)}</b>${r.method?' · '+esc(r.method):''}${r.note?' · <small style="color:#64748b">'+esc(r.note)+'</small>':''}</span>
-      <button title="מחק קבלה" onclick="delReceipt('${r.id}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:17px">×</button></div>`).join('');
+  const i = payInfo(q);
+  const paidFull = i.due > 0 && i.bal <= 0.005;
+  const list = receiptsOf(q).slice().sort((a,b) => (b.date||'').localeCompare(a.date||''));
   el.innerHTML = `
-    <div class="card-title">💰 תשלומים</div>
-    <div class="pay-boxes">
-      <div class="pay-box"><small>סכום לתשלום (כולל תוספות)</small><b id="pp-due">${fmt(info.due)}</b></div>
-      <div class="pay-box good"><small>התקבל</small><b id="pp-rec">${fmt(info.rec)}</b></div>
-      <div class="pay-box ${paidFull?'good':(info.rows.some(r=>r.state==='overdue')?'bad':'')}"><small>יתרה</small><b id="pp-bal">${paidFull?'שולם במלואו ✓':fmt(info.bal)}</b></div>
+    <h3 style="font-size:17px;color:#1a3a2a;margin-bottom:10px;border-bottom:2px solid #d4af6a;padding-bottom:6px">💰 תשלום</h3>
+    <div class="dash-cards pay-cards" style="margin-bottom:12px">
+      <div class="dash-card"><small>סה"כ לתשלום (כולל תוספות)</small><b id="pp-due">${fmtS(i.due)}</b></div>
+      <div class="dash-card gold"><small>שולם עד כה</small><b id="pp-rec" style="color:#166534">${fmtS(i.rec)}</b></div>
+      <div class="dash-card ${paidFull?'':'red'}"><small>יתרה</small><b id="pp-bal">${paidFull?'שולם במלואו ✓':fmtS(i.bal)}</b></div>
     </div>
-    <div style="font-size:13px;color:#475569;margin-bottom:4px">איך הלקוח משלם?</div>
-    <div class="pay-opts">
-      <button class="pay-opt${pay.terms==='full'?' on':''}" onclick="setPayTerms('full')">מלוא התשלום בסיום</button>
-      <button class="pay-opt${pay.terms==='installments'?' on':''}" onclick="setPayTerms('installments')">חלק עכשיו + יתרה בתשלומים</button>
+    <div class="pay-row">
+      <label for="pp-paid"><b>כמה שולם עד כה (₪)</b></label>
+      <input type="number" id="pp-paid" min="0" step="0.01" value="${i.rec?round2(i.rec):''}" placeholder="0" style="width:130px" onkeydown="if(event.key==='Enter'){this.blur()}" onchange="updPaidTotal(this.value)">
+      <button class="btn btn-outline btn-sm" onclick="openPayModal('${q.id}')">➕ הוסף תשלום</button>
+      ${paidFull?'':`<button class="btn btn-gold btn-sm" onclick="payAllNow('${q.id}')">✓ שולם הכול</button>`}
     </div>
-    ${!pay.terms ? `<p style="color:#94a3b8;font-size:13px;margin:0 0 10px">עוד לא נקבעו תנאי תשלום. אפשר לקבוע גם אחרי שהעבודה בוצעה.</p>` : ''}
-    ${pay.terms==='full' ? `<div class="pay-row"><label>תאריך לתשלום</label><input type="date" id="pp-due-date" value="${esc(pay.dueDate)}" onchange="updPayDue(this.value)">
-       ${info.rows[0]?`<span class="pstate ${info.rows[0].state}" id="pp-full-state">${PAY_STATE[info.rows[0].state]}</span>`:''}</div>` : ''}
-    ${pay.terms==='installments' ? `
-      <div class="pay-row"><label>תשלום ראשון (₪)</label><input type="number" id="pp-first" min="0" step="0.01" value="${esc(plan.first!==undefined?plan.first:'')}" style="width:110px">
-        <label>תאריך</label><input type="date" id="pp-first-date" value="${esc(plan.date||today())}">
-        <label>עוד</label><input type="number" id="pp-n" min="1" max="36" step="1" value="${esc(plan.n||3)}" style="width:64px"><label>תשלומים חודשיים</label>
-        <button class="btn btn-outline btn-sm" onclick="regenPlan()">חשב לוח תשלומים</button></div>
-      ${rowsHtml ? `<div style="overflow-x:auto"><table class="pay-sched"><tbody>${rowsHtml}</tbody></table></div>` : ''}
-      <div class="pay-row"><button class="btn btn-outline btn-sm" onclick="addSched()">+ הוסף תשלום</button></div>
-      <div id="pp-warn">${schedWarnHtml(q, info)}</div>` : ''}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 6px">
-      <button class="btn btn-gold btn-sm" onclick="openPayModal('${q.id}')">➕ התקבל תשלום</button>
-    </div>
-    ${recHtml ? `<div style="margin-top:6px"><div style="font-size:13px;color:#475569;margin-bottom:2px">תשלומים שהתקבלו</div>${recHtml}</div>` : ''}`;
+    ${list.length ? `<details style="margin-top:6px"><summary style="cursor:pointer;color:#64748b;font-size:13px">פירוט התשלומים (${list.length})</summary>
+      ${list.map(r => `<div class="pay-rec"><span>✓ ${fmtDate(r.date)} · <b>${fmtS(r.amount)}</b></span><button title="מחק" onclick="delReceipt('${r.id}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:17px">×</button></div>`).join('')}</details>` : ''}`;
 }
-function schedWarnHtml(q, info) {
-  if (!q.payments || q.payments.terms!=='installments') return '';
-  const diff = round2(info.due - info.schedSum);
-  if (Math.abs(diff) < 0.01 || !(q.payments.schedule||[]).length) return '';
-  return `<div class="pay-warn">סכום התשלומים בלוח (${fmt(info.schedSum)}) שונה מהסכום לתשלום (${fmt(info.due)}) · הפרש ${fmtSigned(diff)}.
-    <button class="btn btn-outline btn-sm" onclick="fitLastSched()">התאם את התשלום האחרון</button></div>`;
-}
-function refreshPayNumbers(q) {
-  const info = payInfo(q);
-  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-  set('pp-due', fmt(info.due)); set('pp-rec', fmt(info.rec));
-  set('pp-bal', (receiptsOf(q).length && info.bal<=0.005 && info.due>0) ? 'שולם במלואו ✓' : fmt(info.bal));
-  document.querySelectorAll('#payments-panel tr[data-sid]').forEach(tr => {
-    const r = info.rows.find(x => x.id===tr.dataset.sid); const c = tr.querySelector('.pstate');
-    if (r && c) { c.className = 'pstate ' + r.state; c.textContent = PAY_STATE[r.state]; }
-  });
-  const w = document.getElementById('pp-warn'); if (w) w.innerHTML = schedWarnHtml(q, info);
-  const fs = document.getElementById('pp-full-state'); if (fs && info.rows[0]) { fs.className = 'pstate ' + info.rows[0].state; fs.textContent = PAY_STATE[info.rows[0].state]; }
-}
-function payMutate(fn, soft) {
+function updPaidTotal(v) {
   const q = currentPreviewQuote(); if (!q) return;
-  fn(payCreate(q), q);
-  syncPaid(q);
+  const val = parseFloat(v); const num = isNaN(val) ? 0 : val;
+  if (num < 0) { toast('הסכום לא יכול להיות שלילי'); renderPaymentsPanel(q); return; }
+  if (num > dueTotal(q) + 0.005 && !confirm('הסכום (' + fmt(num) + ') גבוה מסה"כ ההזמנה (' + fmt(dueTotal(q)) + '). לשמור בכל זאת?')) { renderPaymentsPanel(q); return; }
+  setPaidTotal(q, num);
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
-  if (soft) { refreshPayNumbers(q); const sb = document.getElementById('btn-preview-stage'); if (sb) sb.textContent = '🏷 סטטוס: ' + (STAGE_LABEL[orderStage(q)]||''); }
-  else { updatePreviewActions(q); }
+  toast(q.paid ? 'נשמר. ההזמנה שולמה במלואה ✓' : 'נשמר ✓ יתרה: ' + fmt(balanceOf(q)));
+  afterPayChange(q.id);
 }
-function genInstallments(due, first, n, date) {
-  const rows = []; first = Math.max(0, Math.min(round2(first), due)); n = Math.max(1, Math.min(36, parseInt(n,10)||3));
-  let k = 0;
-  if (first > 0) rows.push({ id: genId(), label: 'חלק עכשיו', date, amount: first });
-  const rest = round2(due - first), base = Math.floor(rest / n * 100) / 100;
-  for (let i = 1; i <= n; i++) {
-    const amt = i===n ? round2(rest - base*(n-1)) : base;
-    rows.push({ id: genId(), label: 'תשלום ' + i, date: isoAddMonths(date, first>0 ? i : i-1), amount: amt });
-  }
-  return rows;
+function payAllNow(id) {
+  const q = quotes.find(x => x.id===id); if (!q) return;
+  markPaidInFull(q);
+  localStorage.setItem('tw_quotes', JSON.stringify(quotes));
+  toast('סומן: שולם במלואו ✓'); afterPayChange(id);
 }
-function setPayTerms(terms) {
-  const q = currentPreviewQuote(); if (!q) return;
-  const had = q.payments && q.payments.terms;
-  if (had===terms) return;
-  payMutate((p, q) => {
-    p.terms = terms;
-    if (terms==='full') p.dueDate = p.dueDate || (q.order && q.order.tlEnd) || q.executedAt || today();
-    else {
-      const due = dueTotal(q);
-      p.plan = p.plan || { first: round2(due/2), n: 3, date: today() };
-      if (!(p.schedule||[]).length) p.schedule = genInstallments(due, p.plan.first, p.plan.n, p.plan.date);
-    }
-  });
-}
-function updPayDue(v) { payMutate(p => { p.dueDate = v; }, true); }
-function regenPlan() {
-  const q = currentPreviewQuote(); if (!q) return;
-  const first = parseFloat(document.getElementById('pp-first').value) || 0;
-  const n = parseInt(document.getElementById('pp-n').value, 10) || 3;
-  const date = document.getElementById('pp-first-date').value || today();
-  if ((q.payments.schedule||[]).length && !confirm('להחליף את לוח התשלומים הקיים בלוח חדש?')) return;
-  payMutate((p, q) => { p.plan = { first, n, date }; p.schedule = genInstallments(dueTotal(q), first, n, date); });
-}
-function updSched(id, field, val) {
-  payMutate(p => { const r = (p.schedule||[]).find(x => x.id===id); if (!r) return; r[field] = field==='amount' ? Math.max(0, parseFloat(val)||0) : val; }, true);
-}
-function addSched() {
-  payMutate(p => { p.schedule = p.schedule || []; const last = p.schedule.map(r=>r.date).filter(Boolean).sort().pop(); p.schedule.push({ id: genId(), label: 'תשלום ' + (p.schedule.length+1), date: last ? isoAddMonths(last,1) : today(), amount: 0 }); });
-}
-function delSched(id) { payMutate(p => { p.schedule = (p.schedule||[]).filter(r => r.id!==id); }); }
-function fitLastSched() {
-  payMutate((p, q) => {
-    const rows = (p.schedule||[]).slice().sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
-    const last = rows[rows.length-1]; if (!last) return;
-    const others = rows.slice(0,-1).reduce((t,r)=>t+(Number(r.amount)||0),0);
-    last.amount = Math.max(0, round2(dueTotal(q) - others));
-  });
-}
-// ---------- קבלת תשלום ----------
+// ---------- הוספת תשלום ----------
 let payTargetId = null;
-function openPayModal(id, suggested) {
+function openPayModal(id) {
   const q = quotes.find(x => x.id===id); if (!q) return;
   payTargetId = id;
-  const info = payInfo(q);
-  const next = info.rows.find(r => r.remaining>0.005);
-  const sug = suggested!==undefined ? suggested : (next ? next.remaining : info.bal);
-  document.getElementById('pay-title').textContent = 'התקבל תשלום – ' + payClientName(q);
-  document.getElementById('pay-hint').textContent = 'סכום לתשלום ' + fmt(info.due) + ' · התקבל ' + fmt(info.rec) + ' · יתרה ' + fmt(info.bal);
-  document.getElementById('pay-amount').value = sug>0 ? round2(sug) : '';
+  const i = payInfo(q);
+  document.getElementById('pay-title').textContent = 'הוספת תשלום – ' + payClientName(q);
+  document.getElementById('pay-hint').textContent = 'סה"כ ' + fmt(i.due) + ' · שולם ' + fmt(i.rec) + ' · יתרה ' + fmt(i.bal);
+  document.getElementById('pay-amount').value = i.bal>0 ? round2(i.bal) : '';
   document.getElementById('pay-date').value = today();
-  document.getElementById('pay-method').value = '';
-  document.getElementById('pay-note').value = '';
   openModal('modal-pay');
 }
 function savePayment() {
   const q = quotes.find(x => x.id===payTargetId); if (!q) return;
   const amount = round2(parseFloat(document.getElementById('pay-amount').value));
   const date = document.getElementById('pay-date').value || today();
-  if (!(amount > 0)) { toast('יש להזין סכום שהתקבל'); return; }
+  if (!(amount > 0)) { toast('יש להזין סכום'); return; }
   const bal = balanceOf(q);
   if (amount > bal + 0.005 && !confirm('הסכום (' + fmt(amount) + ') גבוה מהיתרה (' + fmt(bal) + '). לשמור בכל זאת?')) return;
-  payCreate(q).receipts.push({ id: genId(), date, amount, method: document.getElementById('pay-method').value, note: document.getElementById('pay-note').value.trim() });
+  normalizePaid(q);
+  payCreate(q).receipts.push({ id: genId(), date, amount, method: '', note: '' });
   syncPaid(q);
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   closeModal('modal-pay');
-  toast(q.paid ? 'התשלום נרשם. ההזמנה שולמה במלואה ✓' : 'התשלום נרשם ✓ יתרה: ' + fmt(balanceOf(q)));
+  toast(q.paid ? 'נרשם. ההזמנה שולמה במלואה ✓' : 'נרשם ✓ יתרה: ' + fmt(balanceOf(q)));
   afterPayChange(q.id);
 }
 function delReceipt(rid) {
-  if (!confirm('למחוק את הקבלה?')) return;
+  if (!confirm('למחוק את התשלום?')) return;
   const q = currentPreviewQuote(); if (!q) return;
+  normalizePaid(q);
   q.payments.receipts = receiptsOf(q).filter(r => r.id!==rid);
-  syncPaid(q);
+  syncPaid(q, true);
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   afterPayChange(q.id);
 }
@@ -3428,85 +3357,31 @@ function afterPayChange(id) {
   else if (active && active.id==='screen-preview') { const q = quotes.find(x=>x.id===id); if (q) { buildPreviewDoc(q); updatePreviewActions(q); } }
   else renderList();
 }
-// ---------- מסך מעקב תשלומים ----------
-function showPayments() { renderPayments(); screenLabels['screen-payments'] = 'מעקב תשלומים'; showScreen('screen-payments'); }
+// ---------- לוח בקרה: שתי טבלאות + סה"כ ----------
+function showPayments() { renderPayments(); screenLabels['screen-payments'] = 'לוח בקרה'; showScreen('screen-payments'); }
 function openOrderPayments(id) {
   openPreview(id, 'order');
-  setTimeout(() => { const p = document.getElementById('payments-panel'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior:'smooth', block:'start' }); }, 50);
-}
-const HE_MONTH_NAMES = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
-function monthLabel(ym) { const [y,m] = ym.split('-'); return HE_MONTH_NAMES[parseInt(m,10)-1] + ' ' + y; }
-function payItems() {
-  const out = [];
-  quotes.forEach(q => {
-    if (!payIncluded(q)) return;
-    const info = payInfo(q);
-    info.rows.forEach(r => { if (r.remaining>0.005) out.push({ q, date: r.date||'', amount: r.remaining, label: r.label }); });
-    if (info.unscheduled>0.005) out.push({ q, date: '', amount: info.unscheduled, label: 'ללא תאריך' });
-  });
-  return out;
+  setTimeout(() => { const p = document.getElementById('payments-panel'); if (p && p.style.display!=='none' && p.scrollIntoView) p.scrollIntoView({ behavior:'smooth', block:'start' }); }, 50);
 }
 function renderPayments() {
   const body = document.getElementById('payments-body'); if (!body) return;
-  const t = today(), weekEnd = isoAdd(t, 7), monthEnd = isoMonthEnd(t);
-  const items = payItems();
-  const sum = list => round2(list.reduce((s,i) => s + i.amount, 0));
-  const overdue = items.filter(i => i.date && i.date < t).sort((a,b)=>a.date.localeCompare(b.date));
-  const week = items.filter(i => i.date && i.date >= t && i.date <= weekEnd).sort((a,b)=>a.date.localeCompare(b.date));
-  const month = items.filter(i => i.date && i.date > weekEnd && i.date <= monthEnd).sort((a,b)=>a.date.localeCompare(b.date));
-  const later = items.filter(i => i.date && i.date > monthEnd && i.date > weekEnd).sort((a,b)=>a.date.localeCompare(b.date));
-  const nodate = items.filter(i => !i.date);
-  const included = quotes.filter(payIncluded);
-  const totalBal = round2(included.reduce((s,q) => s + balanceOf(q), 0));
-  const openOrders = quotes.filter(q => orderStage(q)==='open');
-  const openTotal = round2(openOrders.reduce((s,q) => s + grandTotal(q), 0));
-  const weekMonthTotal = sum(items.filter(i => i.date && i.date >= t && i.date <= monthEnd));
-  const itemHtml = i => `<div class="dash-item">
-      <div class="who" onclick="openOrderPayments('${i.q.id}')"><b>${esc(payClientName(i.q))}</b><small>${i.q.number||''}${i.label?' · '+esc(i.label):''}${i.date?' · '+fmtDate(i.date):''}</small></div>
-      <span class="amt">${fmt(i.amount)}</span>
-      <button class="btn btn-gold btn-sm" onclick="openPayModal('${i.q.id}',${i.amount})">התקבל תשלום</button></div>`;
-  const sec = (title, list, cls) => list.length ? `<div class="dash-sec ${cls||''}"><h3><span>${title}</span><span>${fmt(sum(list))}</span></h3>${list.map(itemHtml).join('')}</div>` : '';
-  // תחזית לפי חודש
-  const exp = {}, rcv = {};
-  items.forEach(i => { if (i.date && i.date >= t) { const k = i.date.slice(0,7); exp[k] = round2((exp[k]||0) + i.amount); } });
-  quotes.forEach(q => receiptsOf(q).forEach(r => { if (r.date) { const k = r.date.slice(0,7); rcv[k] = round2((rcv[k]||0) + (Number(r.amount)||0)); } }));
-  const months = Array.from(new Set([...Object.keys(exp), ...Object.keys(rcv), t.slice(0,7)])).sort().filter(k => k >= isoAddMonths(t.slice(0,7)+'-01', -2).slice(0,7));
-  const maxExp = Math.max(1, ...months.map(k => exp[k]||0));
-  const overdueSum = sum(overdue);
-  const fc = `<div class="dash-sec"><h3><span>📈 תחזית הכנסות לפי חודש</span></h3>
-    <div class="dash-mrow" style="font-weight:700;color:#64748b;border-top:none"><span>חודש</span><span></span><span>צפוי</span><span class="rcv">התקבל</span></div>
-    ${overdueSum>0?`<div class="dash-mrow" style="color:#b91c1c"><span>באיחור</span><span><div class="dash-bar" style="background:#b91c1c;width:${Math.max(2,overdueSum/Math.max(maxExp,overdueSum)*100)}%"></div></span><b>${fmt(overdueSum)}</b><span class="rcv"></span></div>`:''}
-    ${months.map(k => `<div class="dash-mrow"><span>${monthLabel(k)}</span><span>${exp[k]?`<div class="dash-bar" style="width:${Math.max(2,exp[k]/Math.max(maxExp,overdueSum)*100)}%"></div>`:''}</span><b>${exp[k]?fmt(exp[k]):'—'}</b><span class="rcv" style="color:#166534">${rcv[k]?fmt(rcv[k]):'—'}</span></div>`).join('')}
-    ${nodate.length?`<div class="dash-mrow"><span>ללא תאריך</span><span></span><b>${fmt(sum(nodate))}</b><span class="rcv"></span></div>`:''}</div>`;
-  // לפי לקוח
-  const byClient = {};
-  included.forEach(q => { const b = balanceOf(q); if (b <= 0.005) return; const k = payClientName(q); (byClient[k] = byClient[k] || []).push({ q, b }); });
-  const clients = Object.keys(byClient).map(k => ({ k, list: byClient[k], bal: round2(byClient[k].reduce((s,x)=>s+x.b,0)) })).sort((a,b)=>b.bal-a.bal);
-  const clientsHtml = `<div class="dash-sec"><h3><span>👤 יתרה לפי לקוח</span><span>${clients.length} לקוחות</span></h3>
-    ${clients.length ? clients.map(c => `<div class="dash-item" style="align-items:flex-start"><div class="who"><b>${esc(c.k)}</b>
-        ${c.list.map(x => `<small style="display:block;cursor:pointer;padding:2px 0" onclick="openOrderPayments('${x.q.id}')">${x.q.number||''} · יתרה ${fmt(x.b)} ›</small>`).join('')}</div>
-        <span class="amt">${fmt(c.bal)}</span>
-        <button class="btn btn-gold btn-sm" onclick="openPayModal('${c.list[0].q.id}')">התקבל תשלום</button></div>`).join('') : '<p style="color:#94a3b8;font-size:13px">אין יתרות פתוחות 🎉</p>'}</div>`;
-  // הזמנות פתוחות (עוד לא בוצעו)
-  const openHtml = `<div class="dash-sec"><h3><span>📦 הזמנות פתוחות (עוד לא בוצעו)</span><span>${openOrders.length} · ${fmt(openTotal)}</span></h3>
-    ${openOrders.length ? openOrders.map(q => `<div class="dash-item"><div class="who" onclick="openOrderPayments('${q.id}')"><b>${esc(payClientName(q))}</b><small>${q.number||''}${additionLinesOf(q).length?' · כולל תוספות':''}${q.payments&&q.payments.terms?' · '+(q.payments.terms==='full'?'תשלום מלא בסיום':'בתשלומים'):' · עוד בלי תנאי תשלום'}${receiptsTotal(q)>0?' · התקבל '+fmt(receiptsTotal(q)):''}</small></div><span class="amt">${fmt(grandTotal(q))}</span></div>`).join('') : '<p style="color:#94a3b8;font-size:13px">אין הזמנות פתוחות</p>'}</div>`;
-  body.innerHTML = `
-    <div class="dash-cards">
-      <div class="dash-card"><small>יתרה פתוחה אצל לקוחות</small><b>${fmt(totalBal)}</b></div>
-      <div class="dash-card ${overdueSum>0?'red':''}"><small>באיחור</small><b>${fmt(overdueSum)}</b></div>
-      <div class="dash-card blue"><small>השבוע הקרוב (7 ימים)</small><b>${fmt(sum(week))}</b></div>
-      <div class="dash-card blue"><small>עד סוף החודש</small><b>${fmt(weekMonthTotal)}</b></div>
-      <div class="dash-card gold"><small>הזמנות פתוחות (${openOrders.length})</small><b>${fmt(openTotal)}</b></div>
-    </div>
-    ${sec('🔴 באיחור', overdue, 'red')}
-    ${sec('📅 השבוע הקרוב', week)}
-    ${sec('🗓 עד סוף החודש', month)}
-    ${sec('⏳ בהמשך', later)}
-    ${sec('❔ בלי תאריך תשלום', nodate)}
-    ${(!items.length)?'<div class="dash-sec"><p style="color:#94a3b8;text-align:center;padding:10px">אין תשלומים צפויים. אפשר לקבוע תנאי תשלום בתוך כל הזמנה.</p></div>':''}
-    ${fc}
-    ${openHtml}
-    ${clientsHtml}`;
+  const openOrders = quotes.filter(q => orderStage(q)==='open').sort((a,b) => (execDateOf(a)||'9999').localeCompare(execDateOf(b)||'9999') || (a.number||'').localeCompare(b.number||''));
+  const debts = quotes.filter(q => q.status==='done' && balanceOf(q) > 0.005).sort((a,b) => (a.executedAt||'').localeCompare(b.executedAt||''));
+  const sum = (list, f) => round2(list.reduce((t,q) => t + f(q), 0));
+  const openTotal = sum(openOrders, grandTotal);
+  const dueSum = sum(debts, dueTotal), paidSum = sum(debts, q => payInfo(q).rec), balSum = sum(debts, balanceOf);
+  const who = q => `<b>${esc(payClientName(q))}</b>${payProjectName(q)?`<small>${esc(payProjectName(q))}</small>`:''}`;
+  const t1 = `<div class="dash-sec"><h3><span>📦 הזמנות פתוחות</span><span style="font-size:13px;color:#64748b;font-weight:400">אושרו וטרם בוצעו · ${openOrders.length}</span></h3>
+    ${openOrders.length ? `<div class="dash-tw"><table class="dash-table"><thead><tr><th>לקוח / פרויקט</th><th>מועד ביצוע</th><th class="n">סכום</th></tr></thead><tbody>
+      ${openOrders.map(q => `<tr onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}</td><td>${execDateOf(q)?fmtDate(execDateOf(q)):'—'}</td><td class="n">${fmtS(grandTotal(q))}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="2">סה"כ</td><td class="n">${fmtS(openTotal)}</td></tr></tfoot></table></div>` : '<p class="dash-empty">אין הזמנות פתוחות</p>'}</div>`;
+  const t2 = `<div class="dash-sec"><h3><span>🧾 יתרות לתשלום</span><span style="font-size:13px;color:#64748b;font-weight:400">בוצעו וטרם שולמו במלואן · ${debts.length}</span></h3>
+    ${debts.length ? `<div class="dash-tw"><table class="dash-table"><thead><tr><th>לקוח / פרויקט</th><th class="n">סה"כ</th><th class="n">שולם</th><th class="n">יתרה</th></tr></thead><tbody>
+      ${debts.map(q => { const i = payInfo(q); return `<tr onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}</td><td class="n">${fmtS(i.due)}</td><td class="n" style="color:#166534">${i.rec>0?fmtS(i.rec):'—'}</td><td class="n" style="color:#b91c1c;font-weight:700">${fmtS(i.bal)}</td></tr>`; }).join('')}
+      </tbody><tfoot><tr><td>סה"כ</td><td class="n">${fmtS(dueSum)}</td><td class="n">${fmtS(paidSum)}</td><td class="n">${fmtS(balSum)}</td></tr></tfoot></table></div>` : '<p class="dash-empty">אין יתרות פתוחות 🎉</p>'}</div>`;
+  const grand = `<div class="dash-grand"><small>סה"כ צפוי להיכנס</small><b>${fmtS(round2(openTotal + balSum))}</b>
+    <span>הזמנות פתוחות ${fmtS(openTotal)} + יתרות לתשלום ${fmtS(balSum)}</span></div>`;
+  body.innerHTML = t1 + t2 + grand;
 }
 
 // ---------- שלב הזמנה: פתוחה / בוצע / שולם במלואו ----------
@@ -3568,7 +3443,7 @@ function shareFileName(q, kind) {
 }
 // fit: אם המסמך עולה על עמוד אחד בפחות מ-fit (למשל 1.3 = עד 30%) מקטינים אותו כך שייכנס לעמוד אחד
 async function renderPdfBlob(el, fit) {
-  const canvas = await html2canvas(el,{scale:2,useCORS:true,allowTaint:true,backgroundColor:'#ffffff'});
+  const canvas = await html2canvas(el,{scale:2,useCORS:true,allowTaint:true,backgroundColor:'#ffffff',windowWidth:Math.max(window.innerWidth,1100)}); // במסך צר (טלפון) המסמך נבנה ברוחב מחשב
   const {jsPDF} = window.jspdf;
   const pdf = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
   const pw = pdf.internal.pageSize.getWidth()-20;
