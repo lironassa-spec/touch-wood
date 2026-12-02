@@ -1031,7 +1031,7 @@ textarea { resize: vertical; min-height: 80px; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '6.7';
+  window.TW_APP_VERSION = '6.8';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2689,6 +2689,12 @@ function pdfFileName(q, isOrder) {
   if (saved && saved.replace(/( \d+)?\.pdf$/, '') === base) return saved; // אותו קובץ שכבר נשמר להצעה הזאת
   return base + '.pdf';
 }
+// Chrome ב-Windows מקודד שמות קבצים עבריים ב-UTF-8, ו-WhatsApp Desktop קורא אותם כ-Latin-1 (mojibake).
+// לשיתוף בלבד משתמשים בשם ASCII. OneDrive, הורדה וצירוף למייל נשארים בעברית.
+function shareFileName(q, isOrder) {
+  const num = String((q && q.number) || 'file').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'file';
+  return (isOrder ? 'TouchWood-Order-' : 'TouchWood-Quote-') + num + '.pdf';
+}
 async function renderPdfBlob(el) {
   const canvas = await html2canvas(el,{scale:2,useCORS:true,allowTaint:true,backgroundColor:'#ffffff'});
   const {jsPDF} = window.jspdf;
@@ -2926,7 +2932,7 @@ function openSendModal(kind) {
   openModal('modal-send');
   const view = previewView;
   const ready = (_sendPdf && _sendPdf.id===q.id && _sendPdf.view===view && _sendPdf.ver===JSON.stringify(docSource(q)).length) ? Promise.resolve(_sendPdf)
-    : buildPdfBlob().then(({blob, name}) => (_sendPdf = { id:q.id, view, ver: JSON.stringify(docSource(q)).length, blob, name, file: new File([blob], name, { type:'application/pdf' }) }));
+    : buildPdfBlob().then(({blob, name}) => (_sendPdf = { id:q.id, view, ver: JSON.stringify(docSource(q)).length, blob, name, file: new File([blob], shareFileName(q, currentDocIsOrder()), { type:'application/pdf' }) }));
   ready.then(async (pdf) => {
     _sendShare = (_sendShare && _sendShare.id===q.id && _sendShare.view===view && _sendShare.name===pdf.name) ? _sendShare : null;
     if ((kind==='wa' || kind==='mail') && !_sendShare && typeof window.twPublishPdf === 'function') {
