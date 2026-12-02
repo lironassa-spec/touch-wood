@@ -35,6 +35,10 @@ header { background: #1a3a2a; color: white; padding: 0 24px; height: 64px; displ
 .btn-success { background: #16a34a; color: white; }
 .btn-success:hover { background: #15803d; }
 .btn-sm { padding: 5px 12px; font-size: 13px; }
+.btn-doc { padding: 4px 10px; font-size: 12px; font-weight: 600; }
+.list-client { cursor: pointer; }
+.list-client:hover { text-decoration: underline; }
+.badge-click { cursor: pointer; }
 .btn-icon { padding: 6px 10px; }
 
 /* SCREENS */
@@ -1252,7 +1256,11 @@ function fmtDate(d) { if(!d) return ''; const [y,m,dd]=d.split('-'); return dd+'
 function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }); } // תאריך לפי שעון ישראל (לא UTC)
 function addDays(d,n) { const dt=new Date(d); dt.setDate(dt.getDate()+n); return dt.toISOString().split('T')[0]; }
 function statusLabel(s) { return {draft:'נשלחה',sent:'נשלחה',approved:'הזמנת עבודה',cancelled:'לא אושרה',order:'הזמנת עבודה',done:'בוצע'}[s]||s; }
-function statusBadge(s) { const c = s==='draft'?'sent':(s==='approved'?'order':s); return `<span class="badge badge-${c}">${statusLabel(s)}</span>`; }
+function statusBadge(s, id) {
+  const c = s==='draft'?'sent':(s==='approved'?'order':s);
+  const openOrder = id && isOrderLike(s);
+  return `<span class="badge badge-${c}${openOrder?' badge-click':''}"${openOrder?` onclick="openPreview('${id}','order')"`:''}>${statusLabel(s)}</span>`;
+}
 function isQuoteStatus(s) { return s==='draft' || s==='sent'; }
 function isOrderLike(s) { return s==='approved' || s==='order' || s==='done'; }
 function orderTotal(q) { return (q && q.order && q.order.total!==undefined && q.order.total!==null) ? (Number(q.order.total)||0) : ((q&&q.total)||0); }
@@ -1851,14 +1859,15 @@ function renderList() {
   tbody.innerHTML = list.map(q=>`
     <tr>
       <td><strong>${q.number||'—'}</strong>${(q.order&&q.order.orderNumber||q.orderNumber)?`<br><small style="color:#92400e">הזמנה: ${q.order&&q.order.orderNumber||q.orderNumber}</small>`:''}</td>
-      <td><strong>${q.clientName||'—'}</strong>${q.clientAddress?`<br><small style="color:#64748b">${q.clientAddress}</small>`:''}</td>
+      <td><strong class="list-client" onclick="openPreview('${q.id}')">${q.clientName||'—'}</strong>${q.clientAddress?`<br><small style="color:#64748b">${q.clientAddress}</small>`:''}</td>
       <td>${fmtDate(q.date)}</td>
       <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${q.projectDesc||'—'}</td>
       <td>${listAmountCell(q)}</td>
-      <td>${statusBadge(q.status)}</td>
+      <td>${statusBadge(q.status, q.id)}</td>
       <td>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
-          <button class="btn btn-outline btn-sm btn-icon" title="תצוגה מקדימה" onclick="openPreview('${q.id}')">👁</button>
+          <button class="btn btn-outline btn-sm btn-doc" title="הצעת המחיר המקורית" onclick="openPreview('${q.id}','quote')">הצעה</button>
+          ${isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-doc" title="הזמנת עבודה" style="color:#92400e;border-color:#d6b48a" onclick="openPreview('${q.id}','order')">הזמנה</button>`:''}
           <button class="btn btn-outline btn-sm btn-icon" title="עריכה" onclick="openEdit('${q.id}')">✏</button>
           <button class="btn btn-outline btn-sm btn-icon" title="שכפל" onclick="duplicateQuote('${q.id}')">📋</button>
           ${!isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="המר להזמנת עבודה" onclick="openConvertModal('${q.id}')">📦</button>`:''}
@@ -2362,7 +2371,7 @@ function saveOrderEdit(andPreview) {
   const id = currentEditId;
   if (isOrderLike(st)) savePdfToFolder(id, 'order');
   setEditMode('quote');
-  if (andPreview) openPreview(id); else showList();
+  if (andPreview) openPreview(id, 'order'); else showList();
 }
 function saveQuote(andPreview) {
   if (editMode==='order') return saveOrderEdit(andPreview);
@@ -2389,7 +2398,7 @@ function saveQuote(andPreview) {
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   toast('נשמר ✓');
   savePdfToFolder(currentEditId, 'quote');
-  if (andPreview) openPreview(currentEditId);
+  if (andPreview) openPreview(currentEditId, 'quote');
   else showList();
 }
 function saveAndPreview() { saveQuote(true); }
@@ -2433,7 +2442,7 @@ document.getElementById('btn-confirm-convert').onclick = function() {
   if (on) quotes[idx].order.orderNumber = on;
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   closeModal('modal-convert'); toast('הומרה להזמנת עבודה ✓ – אפשר לערוך את ההזמנה (📝)');
-  if(currentPreviewId===convertTargetId) openPreview(convertTargetId); else renderList();
+  if(currentPreviewId===convertTargetId) openPreview(convertTargetId, 'order'); else renderList();
 };
 
 // ================================================================
@@ -2462,7 +2471,7 @@ document.getElementById('btn-confirm-done').onclick = function() {
   if (!quotes[idx].executedAt) quotes[idx].executedAt=today();
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   closeModal('modal-done'); toast('נשמר כבוצע ✓');
-  if(currentPreviewId===doneTargetId) openPreview(doneTargetId); else renderList();
+  if(currentPreviewId===doneTargetId) openPreview(doneTargetId, 'order'); else renderList();
 };
 
 // ================================================================
@@ -2506,9 +2515,15 @@ function updatePreviewActions(q) {
     doneBtn.style.display = 'none';
   }
 }
-function openPreview(id) {
+function openPreview(id, view) {
   const q=quotes.find(x=>x.id===id); if(!q) return;
-  if (currentPreviewId!==id) previewView='auto';
+  if (view==='quote') previewView = 'quote';
+  else if (view==='order') previewView = 'auto';
+  else {
+    // ברירת מחדל לפי הרשימה: בהצעות נפתחת ההצעה המקורית, בהזמנות/בוצע נפתחת הזמנת העבודה
+    const preferOrder = isOrderLike(q.status) && (currentFilter==='orders' || currentFilter==='done' || currentFilter==='order' || currentFilter==='approved');
+    previewView = preferOrder ? 'auto' : (isOrderLike(q.status) ? 'quote' : 'auto');
+  }
   currentPreviewId=id; currentEditId=id;
   buildPreviewDoc(q);
   updatePreviewActions(q);
