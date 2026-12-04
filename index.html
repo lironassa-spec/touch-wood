@@ -1376,7 +1376,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.2.4';
+  window.TW_APP_VERSION = '7.2.5';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1662,7 +1662,7 @@ function ensureRemarksSets() {
     settings.remarks = settings.remarksPrivate;
     changed = true;
   }
-  if (changed) { try { localStorage.setItem('tw_settings', JSON.stringify(settings)); } catch (e) {} }
+  // חשוב: לא כותבים ל-localStorage באתחול. כתיבה לפני cloudPull גורמת ל-cloudPull לדרוס ולטעון מחדש בלולאה (7.2.4). הערכים נשמרים רק בשמירת הגדרות ע"י המשתמש.
   return changed;
 }
 
@@ -4632,7 +4632,7 @@ function repairMilestones() {
     if (!top && ord) { q.paymentMilestones = deepCopy(ord); n++; }
     else if (top && q.order && !ord) { q.order.paymentMilestones = deepCopy(top); n++; }
   });
-  if (n) { try { localStorage.setItem('tw_quotes', JSON.stringify(quotes)); } catch (e) {} }
+  // בזיכרון בלבד (אותה סיבה: אין כתיבה ל-localStorage באתחול). נשמר עם השמירה הבאה של הצעה.
   return n;
 }
 if (window.TW_SHARE_ID) {
