@@ -453,6 +453,9 @@ a.btn { text-decoration:none; }
 }
 .later-inc{color:#9a3412!important}.later-inc-tot{color:#475569}.later-split{border-top:1px dashed #fdba74;margin-top:6px;padding-top:6px}
 .dash-sec.later{border-right:4px solid #ea580c}.dash-sec.later h3{color:#9a3412}.dash-table td.act{white-space:nowrap;width:1%}.later-inc-eq .btn{margin-right:8px}
+.dash-table th.grp{text-align:center;background:#eef2f7;font-weight:700}
+.dash-note{font-size:12px;color:#64748b;margin:10px 2px 0;line-height:1.5}
+.dash-period-bar{background:transparent;box-shadow:none;padding:0}
 </style>
 </head>
 <body>
@@ -491,9 +494,9 @@ a.btn { text-decoration:none; }
         </div>
         <div class="period-custom" id="period-custom">
           <label for="period-from">מ-</label>
-          <input type="date" id="period-from" onchange="onPeriodDatesChange()">
+          <input type="date" id="period-from" data-period-bound="from" onchange="onPeriodDatesChange(event)">
           <label for="period-to">עד</label>
-          <input type="date" id="period-to" onchange="onPeriodDatesChange()">
+          <input type="date" id="period-to" data-period-bound="to" onchange="onPeriodDatesChange(event)">
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -832,6 +835,22 @@ a.btn { text-decoration:none; }
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:8px;flex-wrap:wrap">
       <h2 style="font-size:22px;font-weight:700;color:#1a3a2a">📊 לוח בקרה</h2>
       <button class="btn btn-outline btn-sm" onclick="renderPayments()">🔄 רענן</button>
+    </div>
+    <div class="period-bar dash-period-bar" style="margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div class="period-tabs">
+          <button type="button" class="period-btn" data-period="month" onclick="setPeriod('month')">החודש</button>
+          <button type="button" class="period-btn" data-period="year" onclick="setPeriod('year')">השנה</button>
+          <button type="button" class="period-btn" data-period="all" onclick="setPeriod('all')">הכל</button>
+          <button type="button" class="period-btn" data-period="custom" onclick="setPeriod('custom')">טווח מותאם</button>
+        </div>
+        <div class="period-custom" id="dash-period-custom">
+          <label for="dash-period-from">מ-</label>
+          <input type="date" id="dash-period-from" data-period-bound="from" onchange="onPeriodDatesChange(event)">
+          <label for="dash-period-to">עד</label>
+          <input type="date" id="dash-period-to" data-period-bound="to" onchange="onPeriodDatesChange(event)">
+        </div>
+      </div>
     </div>
     <div id="payments-body"></div>
   </div>
@@ -1412,7 +1431,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.2.8';
+  window.TW_APP_VERSION = '7.2.9';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1849,6 +1868,100 @@ function laterIncomeHtml(q, withTotal) {
 }
 // הכנסה מדווחת לפני מע"מ (בוצע: לפי סכום הביצוע; הזמנה: לפי ההזמנה כולל תוספות)
 function reportedNetOf(q) { return Math.round((profitRevenue(q) + laterReportedOf(q))*100)/100; }
+function vatRateOf(q) {
+  const o = q && q.order;
+  const r = (o && o.vatRate !== undefined && o.vatRate !== null) ? Number(o.vatRate) : Number(q && q.vatRate);
+  return (isFinite(r) && r > 0) ? r : 0;
+}
+function toExVat(amount, q) {
+  const a = Number(amount)||0, r = vatRateOf(q);
+  return r > 0 ? round2(a / (1 + r/100)) : round2(a);
+}
+// הכנסה שתדווח בהמשך נחשבת "שולמה" רק אם ההזמנה מסומנת שולמה או שיתרת החלק המדווח היא 0
+function laterAmountsArePaid(q) { return !!(q && (q.paid || balanceOf(q) <= 0.005)); }
+function laterIncomePayMonth(q) {
+  const d = laterIncomeDateOf(q) || (q && q.paidAt) || (q && q.date) || '';
+  return /^\d{4}-\d{2}/.test(d) ? d.slice(0,7) : '';
+}
+function addMonthAmt(map, ym, n) {
+  const v = round2(n);
+  if (!ym || !v) return;
+  map[ym] = round2((map[ym]||0) + v);
+}
+function monthsBetween(startYm, endYm) {
+  if (!startYm || !endYm || startYm > endYm) return [];
+  const out = [];
+  let y = +startYm.slice(0,4), m = +startYm.slice(5,7);
+  const y1 = +endYm.slice(0,4), m1 = +endYm.slice(5,7);
+  while (y < y1 || (y === y1 && m <= m1)) {
+    out.push(y + '-' + String(m).padStart(2,'0'));
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  return out;
+}
+function ytdOf(map, ym) {
+  if (!ym) return 0;
+  const y = ym.slice(0,4), last = +ym.slice(5,7);
+  let s = 0;
+  for (let m = 1; m <= last; m++) s += map[y + '-' + String(m).padStart(2,'0')] || 0;
+  return round2(s);
+}
+// שולם ודווח: קבלות לפי חודש התשלום, מומרות לפני מע"מ, ועוד הכנסה שסומנה "דווח" לפי חודש התשלום המקורי (לא תאריך הלחיצה).
+// שולם וטרם דווח: laterIncome של הזמנה ששולמה, לפי חודש התשלום (בהזמנות היסטוריות: סוף חודש הביצוע).
+function paidMonthBuckets() {
+  const reported = {}, unrep = {};
+  (quotes||[]).forEach(q => {
+    const recs = receiptsOf(q);
+    if (recs.length) {
+      recs.forEach(r => addMonthAmt(reported, (r.date||'').slice(0,7), toExVat(r.amount, q)));
+    } else if (q.paid && dueTotal(q) > 0.005) {
+      const d = q.paidAt || laterIncomeDateOf(q) || q.date || '';
+      addMonthAmt(reported, d.slice(0,7), toExVat(dueTotal(q), q));
+    }
+    if (!laterAmountsArePaid(q)) return;
+    const ym = laterIncomePayMonth(q);
+    addMonthAmt(unrep, ym, laterIncomeOf(q));
+    addMonthAmt(reported, ym, laterReportedOf(q));
+  });
+  return { reported, unrep };
+}
+function paidMonthVisibleMonths(reported, unrep) {
+  const keys = Object.keys(reported).concat(Object.keys(unrep)).filter(Boolean).sort();
+  const bounds = periodBounds();
+  if (!keys.length && !bounds) return [];
+  if (!bounds) {
+    const out = [];
+    const years = {};
+    keys.forEach(ym => {
+      const y = ym.slice(0,4);
+      if (!years[y]) years[y] = { min: ym, max: ym };
+      if (ym < years[y].min) years[y].min = ym;
+      if (ym > years[y].max) years[y].max = ym;
+    });
+    Object.keys(years).sort().forEach(y => out.push.apply(out, monthsBetween(years[y].min, years[y].max)));
+    return out;
+  }
+  const start = (bounds.from && /^\d{4}-\d{2}/.test(bounds.from)) ? bounds.from.slice(0,7) : (keys[0] || '');
+  const end = (bounds.to && /^\d{4}-\d{2}/.test(bounds.to)) ? bounds.to.slice(0,7) : (keys[keys.length-1] || start);
+  return start && end ? monthsBetween(start, end) : [];
+}
+function paidMonthSummary() {
+  const { reported, unrep } = paidMonthBuckets();
+  const months = paidMonthVisibleMonths(reported, unrep);
+  const rows = months.map(ym => {
+    const r = reported[ym] || 0, u = unrep[ym] || 0;
+    return { ym, label: expMonthLabel(ym), reported: r, unrep: u, total: round2(r+u),
+      cumReported: ytdOf(reported, ym), cumUnrep: ytdOf(unrep, ym), cumTotal: round2(ytdOf(reported, ym)+ytdOf(unrep, ym)) };
+  });
+  const tot = rows.reduce((a,row) => ({
+    reported: round2(a.reported+row.reported), unrep: round2(a.unrep+row.unrep), total: round2(a.total+row.total)
+  }), { reported:0, unrep:0, total:0 });
+  const last = rows[rows.length-1];
+  tot.cumReported = last ? last.cumReported : 0;
+  tot.cumUnrep = last ? last.cumUnrep : 0;
+  tot.cumTotal = last ? last.cumTotal : 0;
+  return { rows, tot };
+}
 function amountDiffHtml(actual, orig) {
   const diff = (actual||0) - (orig||0);
   if (!diff) return '';
@@ -2154,24 +2267,29 @@ function setPeriod(mode) {
   periodFilter.mode = mode;
   savePeriodFilter();
   syncPeriodUI();
-  renderStats();
+  refreshPeriodViews();
 }
-function onPeriodDatesChange() {
+function onPeriodDatesChange(ev) {
+  const root = ev && ev.target && ev.target.closest ? ev.target.closest('.period-custom') : null;
+  const fromEl = (root && root.querySelector('[data-period-bound="from"]')) || document.getElementById('period-from');
+  const toEl = (root && root.querySelector('[data-period-bound="to"]')) || document.getElementById('period-to');
   periodFilter.mode = 'custom';
-  periodFilter.from = (document.getElementById('period-from')||{}).value||'';
-  periodFilter.to = (document.getElementById('period-to')||{}).value||'';
+  periodFilter.from = (fromEl && fromEl.value) || '';
+  periodFilter.to = (toEl && toEl.value) || '';
   savePeriodFilter();
   syncPeriodUI();
-  renderStats();
+  refreshPeriodViews();
 }
 function syncPeriodUI() {
   document.querySelectorAll('.period-btn').forEach(b => b.classList.toggle('active', b.dataset.period===periodFilter.mode));
-  const custom = document.getElementById('period-custom');
-  if (custom) custom.classList.toggle('show', periodFilter.mode==='custom');
-  const from = document.getElementById('period-from');
-  const to = document.getElementById('period-to');
-  if (from && from.value!== (periodFilter.from||'')) from.value = periodFilter.from||'';
-  if (to && to.value!== (periodFilter.to||'')) to.value = periodFilter.to||'';
+  document.querySelectorAll('.period-custom').forEach(el => el.classList.toggle('show', periodFilter.mode==='custom'));
+  document.querySelectorAll('[data-period-bound="from"]').forEach(el => { if (el.value !== (periodFilter.from||'')) el.value = periodFilter.from||''; });
+  document.querySelectorAll('[data-period-bound="to"]').forEach(el => { if (el.value !== (periodFilter.to||'')) el.value = periodFilter.to||''; });
+}
+function refreshPeriodViews() {
+  renderStats();
+  const pay = document.getElementById('screen-payments');
+  if (pay && pay.classList.contains('active')) renderPayments();
 }
 
 function summaryOf(list, valueFn) {
@@ -3850,7 +3968,19 @@ function renderPayments() {
     ${laterRows.length ? `<div class="dash-tw"><table class="dash-table" id="dash-later-table"><thead><tr><th>מספר</th><th>לקוח / פרויקט</th><th>חודש</th><th class="n">סכום (לפני מע"מ)</th><th></th></tr></thead><tbody>
       ${laterRows.map(q => `<tr data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openOrderPayments('${q.id}')"><td><strong>${esc(q.number||'—')}</strong></td><td class="who">${who(q)}</td><td>${esc(execMonthLabel(q)||'—')}</td><td class="n later-inc">${fmtS(laterIncomeOf(q))}</td><td class="act"><button type="button" class="btn btn-outline btn-sm" title="העבר להכנסה המדווחת (המסמך ללקוח לא משתנה)" onclick="markLaterReported('${q.id}',event)">דווח</button></td></tr>`).join('')}
       </tbody><tfoot><tr><td colspan="3">סה"כ</td><td class="n later-inc">${fmtS(laterSum)}</td><td></td></tr></tfoot></table></div>` : '<p class="dash-empty">אין הכנסות שטרם דווחו</p>'}</div>`;
-  body.innerHTML = t1 + t2 + t3 + grand;
+  const ms = paidMonthSummary();
+  const cell = (n, cls) => `<td class="n${cls?' '+cls:''}">${n?fmtS(n):'—'}</td>`;
+  const t4 = `<div class="dash-sec" id="dash-paid-month"><h3><span>📅 שולם ודווח / טרם דווח</span><span style="font-size:13px;color:#64748b;font-weight:400">לפני מע"מ · פנימי, לא מופיע במסמכים ללקוח</span></h3>
+    ${ms.rows.length ? `<div class="dash-tw"><table class="dash-table" id="dash-paid-month-table"><thead>
+      <tr><th rowspan="2">חודש</th><th colspan="3" class="grp">באותו חודש</th><th colspan="3" class="grp">מצטבר מתחילת השנה</th></tr>
+      <tr><th class="n">שולם ודווח</th><th class="n">שולם וטרם דווח</th><th class="n">סה"כ שולם</th><th class="n">שולם ודווח</th><th class="n">שולם וטרם דווח</th><th class="n">סה"כ שולם</th></tr>
+      </thead><tbody>
+      ${ms.rows.map(r => `<tr><td>${esc(r.label)}</td>${cell(r.reported)}${cell(r.unrep,'later-inc')}${cell(r.total)}${cell(r.cumReported)}${cell(r.cumUnrep,'later-inc')}${cell(r.cumTotal)}</tr>`).join('')}
+      </tbody><tfoot><tr><td>סה"כ</td>${cell(ms.tot.reported)}${cell(ms.tot.unrep,'later-inc')}${cell(ms.tot.total)}${cell(ms.tot.cumReported)}${cell(ms.tot.cumUnrep,'later-inc')}${cell(ms.tot.cumTotal)}</tr></tfoot></table></div>
+      <p class="dash-note">כל הסכומים לפני מע"מ. תשלומים שנרשמו כולל מע"מ מומרים לפי שיעור המע"מ בהזמנה (בדרך כלל 18%). "שולם ודווח" הוא לפי חודש התשלום ביומן התקבולים. "שולם וטרם דווח" הוא הכנסה שתדווח בהמשך, רק אם ההזמנה שולמה, ומשויך לחודש התשלום (בהזמנות היסטוריות: סוף חודש הביצוע). לחיצה על «דווח» מעבירה את הסכום לעמודת «שולם ודווח» באותו חודש תשלום, לא בחודש הלחיצה.</p>`
+    : '<p class="dash-empty">אין תשלומים בתקופה שנבחרה</p>'}</div>`;
+  body.innerHTML = t1 + t2 + t3 + t4 + grand;
+  syncPeriodUI();
 }
 
 // ---------- שלב הזמנה: פתוחה / בוצע / שולם במלואו ----------
