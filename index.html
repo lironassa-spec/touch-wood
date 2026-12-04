@@ -241,6 +241,7 @@ textarea { resize: vertical; min-height: 80px; }
 .totals-row.divider { border-top: 1px solid #e2e8f0; margin-top: 4px; padding-top: 12px; }
 .totals-row.grand { font-size: 18px; font-weight: 700; color: #1a3a2a; }
 .totals-label { color: #64748b; }
+.disc-show { font-size: 13px; font-weight: 600; color: #1a3a2a; cursor: pointer; margin-left: 8px; white-space: nowrap; } .disc-show input { width: auto !important; margin-left: 4px; }
 .discount-inline { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; }
 .discount-inline input { width: 80px !important; }
 .discount-inline select { width: 65px !important; }
@@ -652,10 +653,10 @@ a.btn { text-decoration:none; }
           </div>
           <div class="totals-row">
             <span class="totals-label">
-              הנחה
+              <label class="disc-show" title="שורת ההנחה תופיע בהצעה ללקוח רק כשמסומן"><input type="checkbox" id="t-disc-show" onchange="discToggle()"> הצג הנחה</label>
               <span class="discount-inline">
-                <input type="number" id="t-disc-val" value="0" min="0" oninput="calcTotals()">
-                <select id="t-disc-type" onchange="calcTotals()">
+                <input type="number" id="t-disc-val" value="0" min="0" oninput="calcTotals()" disabled>
+                <select id="t-disc-type" onchange="calcTotals()" disabled>
                   <option value="percent">%</option>
                   <option value="fixed">₪</option>
                 </select>
@@ -1351,7 +1352,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.2.1';
+  window.TW_APP_VERSION = '7.2.2';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1646,8 +1647,17 @@ function orderTotal(q) { return (q && q.order && q.order.total!==undefined && q.
 function hasActualTotal(q) { return q.actualTotal!==undefined && q.actualTotal!==null && q.actualTotal!==''; }
 // שדות המסמך שהזמנת העבודה מחזיקה כעותק נפרד משלה (ההצעה המקורית לא משתנה כשעורכים את ההזמנה)
 function deepCopy(v) { return v===undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+// הנחה: מוצגת ומחושבת רק כשמסומן "הצג הנחה". הצעות ישנות בלי הסימון: מסומן רק אם ההנחה לא אפס
+function discOnFor(o) { return !!o && (o.showDiscount!==undefined ? !!o.showDiscount : (Number(o.discVal)||0)!==0); }
+function discountOn() { const c = document.getElementById('t-disc-show'); return !!(c && c.checked); }
+function setDiscountUI(on) {
+  const c = document.getElementById('t-disc-show'); if (c) c.checked = !!on;
+  ['t-disc-val','t-disc-type'].forEach(id => { const e = document.getElementById(id); if (e) e.disabled = !on; });
+  const w = document.querySelector('.discount-inline'); if (w) w.style.opacity = on ? '' : '.45';
+}
+function discToggle() { setDiscountUI(discountOn()); calcTotals(); }
 function snapshotOrder(q) {
-  const o = { items: deepCopy(q.items||[]), discVal: q.discVal||0, discType: q.discType||'percent', vatRate: (q.vatRate!==undefined?q.vatRate:18),
+  const o = { items: deepCopy(q.items||[]), showDiscount: discOnFor(q), discVal: q.discVal||0, discType: q.discType||'percent', vatRate: (q.vatRate!==undefined?q.vatRate:18),
     subtotal: q.subtotal||0, discAmt: q.discAmt||0, vatAmt: q.vatAmt||0, total: q.total||0, orderNumber: q.orderNumber||'', date: today() };
   ORDER_DOC_FIELDS.forEach(f => { if (q[f]!==undefined) o[f] = deepCopy(q[f]); });
   return o;
@@ -1658,13 +1668,13 @@ function fillOrderDocFields(q) {
   ORDER_DOC_FIELDS.forEach(f => { if (q.order[f]===undefined && q[f]!==undefined) q.order[f] = deepCopy(q[f]); });
 }
 function quoteCore(q) {
-  const o = { items:q.items, subtotal:q.subtotal, discAmt:q.discAmt, vatAmt:q.vatAmt, vatRate:q.vatRate, total:q.total, discVal:q.discVal, discType:q.discType };
+  const o = { items:q.items, subtotal:q.subtotal, discAmt:q.discAmt, vatAmt:q.vatAmt, vatRate:q.vatRate, total:q.total, discVal:q.discVal, discType:q.discType, showDiscount:q.showDiscount };
   ORDER_DOC_FIELDS.forEach(f => { o[f] = q[f]; });
   return JSON.stringify(o);
 }
 function restoreQuoteCore(q, json) {
   const o = JSON.parse(json);
-  ['items','subtotal','discAmt','vatAmt','vatRate','total','discVal','discType'].forEach(k => { q[k] = o[k]; });
+  ['items','subtotal','discAmt','vatAmt','vatRate','total','discVal','discType','showDiscount'].forEach(k => { if (o[k]!==undefined) q[k] = o[k]; else delete q[k]; });
   ORDER_DOC_FIELDS.forEach(f => { q[f] = o[f]; });
 }
 function isOrderStatus(s) { return s==='approved' || s==='order'; }
@@ -2325,6 +2335,7 @@ function newQuote() {
   document.getElementById('f-notes').value = '';
   document.getElementById('t-disc-val').value = 0;
   document.getElementById('t-disc-type').value = 'percent';
+  setDiscountUI(false); // הצעה חדשה: בלי הנחה, לא מסומן
   document.getElementById('t-vat').value = 18;
   ['tl-start','tl-end'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('tl-duration').value = '';
@@ -2354,6 +2365,7 @@ function openEdit(id) {
   document.getElementById('f-notes').value = q.notes||'';
   document.getElementById('t-disc-val').value = q.discVal||0;
   document.getElementById('t-disc-type').value = q.discType||'percent';
+  setDiscountUI(discOnFor(q));
   document.getElementById('t-vat').value = q.vatRate!==undefined?q.vatRate:18;
   document.getElementById('tl-start').value = q.tlStart||'';
   document.getElementById('tl-duration').value = q.tlDuration||'';
@@ -2591,7 +2603,7 @@ function calcTotals() {
   const dv = parseFloat(document.getElementById('t-disc-val').value)||0;
   const dt = document.getElementById('t-disc-type').value;
   let discAmt = dt==='percent' ? sub*dv/100 : dv;
-  if (sub<=0) discAmt=0; else if(discAmt>sub) discAmt=sub; // הנחה לא חלה על סכום ששלילי / אפס
+  if (!discountOn() || sub<=0) discAmt=0; else if(discAmt>sub) discAmt=sub; // בלי סימון "הצג הנחה" אין הנחה. גם לא על סכום ששלילי / אפס
   const afterDisc = sub-discAmt;
   const vr = parseFloat(document.getElementById('t-vat').value)||0;
   const vatAmt = afterDisc*vr/100;
@@ -2623,7 +2635,7 @@ function getQuoteTotal() {
   });
   const dv=parseFloat(document.getElementById('t-disc-val').value)||0;
   const dt=document.getElementById('t-disc-type').value;
-  let disc=dt==='percent'?sub*dv/100:dv; if(disc>sub) disc=sub;
+  let disc=dt==='percent'?sub*dv/100:dv; if(!discountOn()||sub<=0) disc=0; else if(disc>sub) disc=sub;
   const after=sub-disc;
   const vr=parseFloat(document.getElementById('t-vat').value)||0;
   return after+after*vr/100;
@@ -2708,11 +2720,11 @@ function readItemsAndTotals() {
   let sub=0; items.filter(i=>!i.isSection).forEach(i=>sub+=i.area*i.price);
   const dv=parseFloat(document.getElementById('t-disc-val').value)||0;
   const dt=document.getElementById('t-disc-type').value;
-  let discAmt=dt==='percent'?sub*dv/100:dv; if(sub<=0) discAmt=0; else if(discAmt>sub) discAmt=sub;
+  let discAmt=dt==='percent'?sub*dv/100:dv; if(!discountOn()||sub<=0) discAmt=0; else if(discAmt>sub) discAmt=sub;
   const afterDisc=sub-discAmt;
   const vr=parseFloat(document.getElementById('t-vat').value)||0;
   const vatAmt=afterDisc*vr/100;
-  return { items, discVal:dv, discType:dt, vatRate:vr, subtotal:sub, discAmt, vatAmt, total:afterDisc+vatAmt };
+  return { items, showDiscount:discountOn(), discVal:dv, discType:dt, vatRate:vr, subtotal:sub, discAmt, vatAmt, total:afterDisc+vatAmt };
 }
 function getFormData() {
   const t = readItemsAndTotals();
@@ -2729,7 +2741,7 @@ function getFormData() {
     projectDesc: document.getElementById('f-project-desc').value.trim(),
     paymentMilestones: getPaymentMilestones(),
     notes: document.getElementById('f-notes').value.trim(),
-    discVal:dv, discType:dt, vatRate:vr,
+    showDiscount:t.showDiscount, discVal:dv, discType:dt, vatRate:vr,
     subtotal:sub, discAmt, vatAmt, total:afterDisc+vatAmt,
     tlStart: document.getElementById('tl-start').value,
     tlDuration: document.getElementById('tl-duration').value,
@@ -2764,6 +2776,7 @@ function openOrderEdit(id) {
   document.getElementById('tl-end').value = o.tlEnd||'';
   document.getElementById('t-disc-val').value = o.discVal||0;
   document.getElementById('t-disc-type').value = o.discType||'percent';
+  setDiscountUI(discOnFor(o));
   document.getElementById('t-vat').value = o.vatRate!==undefined ? o.vatRate : 18;
   document.getElementById('items-tbody').innerHTML = '';
   (o.items||[]).forEach(it => it.isSection ? addSectionRow(it.title) : addItemRow(it));
@@ -2998,7 +3011,7 @@ function togglePreviewView() {
 // ---- מה שמותר להופיע במסמך ללקוח (רשימה לבנה). שום דבר אחר מההצעה/ההזמנה לא עובר לתבניות המסמכים ----
 // לא נכנסים לכאן: הוצאות ושיוכים, רווחיות (q.profit), עלויות, יומן תשלומים (q.payments / q.paid), כללי ספקים, שדות פנימיים שיתווספו בעתיד.
 const DOC_FIELDS = ['id','number','date','expiry','status','clientName','clientPhone','clientAddress','clientEmail','projectDesc',
-  'items','subtotal','discAmt','discVal','discType','vatRate','vatAmt','total','paymentMilestones','notes','tlOrder','tlStart','tlDuration','tlEnd','tlFinish','orderNumber'];
+  'items','subtotal','showDiscount','discAmt','discVal','discType','vatRate','vatAmt','total','paymentMilestones','notes','tlOrder','tlStart','tlDuration','tlEnd','tlFinish','orderNumber'];
 const DOC_ITEM_FIELDS = ['title','detail','area','price','isSection','credit'];
 function pickFields(src, fields) { const o = {}; fields.forEach(k => { if (src && src[k] !== undefined) o[k] = src[k]; }); return o; }
 function customerItems(items) { return (items||[]).map(it => pickFields(it, DOC_ITEM_FIELDS)); }
@@ -3008,7 +3021,7 @@ function docSource(q, view) {
   const isOrder = isOrderLike(q.status) && v!=='quote';
   const base = pickFields(q, DOC_FIELDS);
   if (isOrder && q.order) { const od = pickFields(q.order, ORDER_DOC_FIELDS);
-    return { ...base, ...od, items:customerItems(q.order.items), subtotal:q.order.subtotal, discAmt:q.order.discAmt, vatAmt:q.order.vatAmt, vatRate:q.order.vatRate, total:q.order.total, orderNumber:q.order.orderNumber||q.orderNumber, orderDate:q.order.date, _isOrder:true }; }
+    return { ...base, ...od, items:customerItems(q.order.items), subtotal:q.order.subtotal, showDiscount:discOnFor(q.order), discAmt:q.order.discAmt, vatAmt:q.order.vatAmt, vatRate:q.order.vatRate, total:q.order.total, orderNumber:q.order.orderNumber||q.orderNumber, orderDate:q.order.date, _isOrder:true }; }
   return { ...base, items:customerItems(q.items), _isOrder:isOrder };
 }
 // חתימה של מה שבמסמך (כדי לדעת אם ה-PDF שהוכן עדיין תקף). רק שדות לקוח
@@ -3043,7 +3056,8 @@ function buildPreviewDoc(q0, targetId, view) {
       </tr>`;
     }
   });
-  const discRow = q.discAmt>0?`<tr><td style="color:#64748b">הנחה</td><td class="num">-${fmt(q.discAmt)}</td></tr>`:'';
+  const showDisc = discOnFor(q) && q.discAmt>0;
+  const discRow = showDisc?`<tr><td style="color:#64748b">הנחה</td><td class="num">-${fmt(q.discAmt)}</td></tr>`:'';
   const vatRow = q.vatRate>0?`<tr><td style="color:#64748b">מע"מ ${q.vatRate}%</td><td class="num">${fmt(q.vatAmt)}</td></tr>`:'';
   const tlItems = [
     {label:'הזמנה', val:fmtDate(q.tlOrder)},
@@ -3106,7 +3120,7 @@ function buildPreviewDoc(q0, targetId, view) {
     <div class="doc-bottom">
       <div class="doc-totals-wrap">
         <table class="doc-totals-table">
-          <tr><td style="color:#64748b">סכום לפני הנחה</td><td class="num">${fmt(q.subtotal)}</td></tr>
+          <tr><td style="color:#64748b">${showDisc?'סכום לפני הנחה':'סכום'}</td><td class="num">${fmt(q.subtotal)}</td></tr>
           ${discRow}${vatRow}
           <tr class="grand"><td>סה"כ לתשלום</td><td class="num">${fmt(q.total)}</td></tr>
         </table>
@@ -3511,7 +3525,7 @@ function renderPaymentsPanel(q) {
       <input type="text" list="pay-notes" value="${esc(r.note||'')}" placeholder="הערה (מקדמה / תשלום / תשלום סופי)" onchange="updReceipt('${r.id}','note',this.value)" class="pl-note">
       <button title="מחק תשלום" onclick="delReceipt('${r.id}')" class="pl-del">×</button></div>`).join('') : '<p style="text-align:center;color:#94a3b8;padding:6px 0 10px;margin:0">עדיין לא נרשמו תשלומים</p>'}</div>
     <div class="pay-row" style="margin-top:8px">
-      <button class="btn btn-outline btn-sm" id="btn-add-payment" onclick="addPaymentRow('${q.id}')">➕ הוסף תשלום</button>
+      <button class="btn btn-outline btn-sm" id="btn-add-payment" onclick="addPaymentLogRow('${q.id}')">➕ הוסף תשלום</button>
       ${paidFull?'':`<button class="btn btn-gold btn-sm" onclick="payAllNow('${q.id}')">✓ שולם הכול</button>`}
     </div>`;
 }
@@ -3522,7 +3536,8 @@ function savePayChange(q, msgOnPaid) {
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   refreshPayTotals(q);
 }
-function addPaymentRow(id) {
+// שם נפרד בכוונה: addPaymentRow (בלי Log) היא שורת שלב בטבלת תנאי התשלום של ההצעה. אסור לשתף שם בין השניים
+function addPaymentLogRow(id) {
   const q = quotes.find(x => x.id===id); if (!q) return;
   normalizePaid(q);
   payCreate(q).receipts = receiptsOf(q).filter(r => (Number(r.amount)||0) > 0); // שורות ריקות ישנות נעלמות
@@ -4500,9 +4515,22 @@ function saveProfit() {
   const dl = document.getElementById('mat-list');
   dl.innerHTML = ['aluminum','wood','misc'].flatMap(g => MATERIALS[g]||[]).map(m => `<option value="${esc(m.title)}">`).join('');
 })();
+// תיקון חד-פעמי (7.2.2): בגרסאות 7.2 ו-7.2.1 באג שם הכפיל מחק את טבלת תנאי התשלום בשמירה של הצעה/הזמנה. משחזרים מהעותק השני (הצעה <-> הזמנה) אם הוא קיים
+function repairMilestones() {
+  let n = 0;
+  quotes.forEach(q => {
+    const top = Array.isArray(q.paymentMilestones) && q.paymentMilestones.length ? q.paymentMilestones : null;
+    const ord = q.order && Array.isArray(q.order.paymentMilestones) && q.order.paymentMilestones.length ? q.order.paymentMilestones : null;
+    if (!top && ord) { q.paymentMilestones = deepCopy(ord); n++; }
+    else if (top && q.order && !ord) { q.order.paymentMilestones = deepCopy(top); n++; }
+  });
+  if (n) { try { localStorage.setItem('tw_quotes', JSON.stringify(quotes)); } catch (e) {} }
+  return n;
+}
 if (window.TW_SHARE_ID) {
   showPublicShare(window.TW_SHARE_ID);
 } else {
+  repairMilestones();
   renderList();
   loadPdfFolder();
 }
