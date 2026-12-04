@@ -288,7 +288,11 @@ textarea { resize: vertical; min-height: 80px; }
 .doc-totals-table td { padding: 5px 8px; }
 .doc-totals-table .grand td { font-size: 15px; font-weight: 700; color: #1a3a2a; border-top: 2px solid #1a3a2a; padding-top: 8px; }
 .doc-payment { background: #f8fafc; border-radius: 8px; padding: 12px 16px; font-size: 12px; min-width: 200px; }
-.doc-payment h4 { font-size: 12px; font-weight: 700; color: #1a3a2a; margin-bottom: 8px; border-bottom: 1px solid #d4af6a; padding-bottom: 4px; }
+.doc-payment h4 { font-size: 12px; font-weight: 700; color: #1a3a2a; margin-bottom: 8px; border-bottom: 1px solid #d4af6a; padding-bottom: 4px; line-height: 1.35; }
+
+.remarks-kind { display: flex; gap: 8px; flex-wrap: wrap; }
+.remarks-kind label { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: pointer; font-size: 14px; background: #fff; margin: 0; }
+.remarks-kind label:has(input:checked) { background: #f0fdf4; border-color: #1a3a2a; color: #1a3a2a; font-weight: 600; }
 .doc-remarks { margin-bottom: 16px; }
 .doc-remarks h4 { font-size: 12px; font-weight: 700; color: #1a3a2a; margin-bottom: 6px; }
 .doc-remark-item { font-size: 11.5px; color: #475569; padding: 2px 0; display: flex; align-items: flex-start; gap: 6px; }
@@ -726,9 +730,18 @@ a.btn { text-decoration:none; }
       </div>
     </div>
 
-    <!-- Notes -->
+    <!-- Notes + remarks set -->
     <div class="card">
-      <div class="card-title">📝 הערות נוספות</div>
+      <div class="card-title">📝 הערות למסמך</div>
+      <div class="form-group" style="margin-bottom:14px">
+        <label>נוסח הערות</label>
+        <div class="remarks-kind" id="f-remarks-kind">
+          <label><input type="radio" name="f-remarks-kind" value="private" checked> פרטי</label>
+          <label><input type="radio" name="f-remarks-kind" value="contractor"> קבלן</label>
+        </div>
+        <p style="font-size:12px;color:#94a3b8;margin-top:6px">פרטי הוא ברירת המחדל. הנוסח עצמו ניתן לעריכה בהגדרות.</p>
+      </div>
+      <label>הערות נוספות (חופשיות)</label>
       <textarea id="f-notes" placeholder="הערות חופשיות נוספות..."></textarea>
     </div>
 
@@ -1021,9 +1034,20 @@ a.btn { text-decoration:none; }
       <textarea id="s-payment-default" rows="3"></textarea>
     </div>
     <div class="card">
-      <div class="card-title">⚠ הערות סטנדרטיות (מופיעות בכל הצעה)</div>
-      <textarea id="s-remarks" rows="10"></textarea>
-      <p style="font-size:12px;color:#94a3b8;margin-top:8px">שורה אחת לכל הערה</p>
+      <div class="card-title">⚠ הערות סטנדרטיות — לקוח פרטי (ברירת מחדל)</div>
+      <textarea id="s-remarks-private" rows="16"></textarea>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap">
+        <p style="font-size:12px;color:#94a3b8;margin:0">שורה אחת לכל הערה. מופיעות במסמך כשנבחר נוסח «פרטי».</p>
+        <button type="button" class="btn btn-outline btn-sm" onclick="restoreDefaultRemarks('private')">שחזר נוסח ברירת מחדל</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">⚠ הערות סטנדרטיות — קבלן (טאץ' ווד כקבלן משנה)</div>
+      <textarea id="s-remarks-contractor" rows="16"></textarea>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap">
+        <p style="font-size:12px;color:#94a3b8;margin:0">שורה אחת לכל הערה. מופיעות במסמך כשנבחר נוסח «קבלן».</p>
+        <button type="button" class="btn btn-outline btn-sm" onclick="restoreDefaultRemarks('contractor')">שחזר נוסח ברירת מחדל</button>
+      </div>
     </div>
     <div class="card">
       <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
@@ -1352,7 +1376,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.2.3';
+  window.TW_APP_VERSION = '7.2.4';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1473,7 +1497,7 @@ a.btn { text-decoration:none; }
 // STATE
 // ================================================================
 // שדות המסמך שהזמנת העבודה מחזיקה כעותק נפרד (מוגדר לפני טעינת הנתונים)
-const ORDER_DOC_FIELDS = ['clientName','clientPhone','clientAddress','clientEmail','projectDesc','paymentMilestones','notes','tlStart','tlDuration','tlEnd'];
+const ORDER_DOC_FIELDS = ['clientName','clientPhone','clientAddress','clientEmail','projectDesc','paymentMilestones','notes','remarksKind','tlStart','tlDuration','tlEnd'];
 let quotes = JSON.parse(localStorage.getItem('tw_quotes') || '[]');
 // אין יותר סטטוס טיוטה: כל הצעה שנרשמה נחשבת כנשלחה (נשמר כך בפעם הבאה שההצעה נשמרת)
 quotes.forEach(q => { if (!q.status || q.status==='draft') q.status = 'sent'; });
@@ -1559,22 +1583,89 @@ function defaultSettings() {
     bankBranch: '583',
     bankAccount: '123603',
     paymentDefault: 'מקדמה בעת ההזמנה, יתרה בגמר העבודה',
-    remarks: defaultRemarks()
+    remarksPrivate: defaultRemarksPrivate(),
+    remarksContractor: defaultRemarksContractor(),
+    remarks: defaultRemarksPrivate()
   };
 }
-function defaultRemarks() {
+function defaultRemarks() { return defaultRemarksPrivate(); }
+function defaultRemarksPrivate() {
   return [
-    'אם יחולו שינויים בגודל המשטחים במהלך הביצוע ההתחשבנות תעשה ע"פ ביצוע בפועל',
-    'אין ל-Touch Wood כל אחריות בעניין רישוי ורשויות הוועד המקומי ו/או הוועדה לתכנון ובניה',
-    'כתב אחריות למשך 5 שנים על כל עבודות העץ יינתן עם גמר ביצוע ותשלום סופי',
-    'ההצעה אינה כוללת עלויות הנפה במנוף',
-    'ההצעה אינה כוללת אלמנטים נוספים שלא הוזכרו במסמך זה',
-    'העברת מקדמה מהווה אישור סופי לביצוע העבודה',
-    'החברה מתחייבת לעמוד בלוחות הזמנים הנקוב למעט מקרים הקשורים ב"כח עליון" או עיכוב של בעלי מקצוע שלא קשורים אליה',
-    'החברה מכוסה בפוליסת ביטוח עבור צד ג',
-    'הצעת מחיר זו תקפה ל-14 יום'
+    "הצעת מחיר זו תקפה ל-14 יום ממועד ההצעה.",
+    "המחירים נקובים לפני מע\"מ, והמע\"מ יתווסף לפי השיעור שבתוקף במועד החיוב. תנאי התשלום הם כמפורט בלוח התשלומים בהצעה זו.",
+    "אם יחולו שינויים בגודל המשטחים או בכמויות במהלך הביצוע, ההתחשבנות תיעשה לפי מדידה סופית באתר ולפי ביצוע בפועל.",
+    "ההצעה אינה כוללת היתרים ורישוי, עבודות חשמל ואינסטלציה, הנפה במנוף, פינוי אלמנטים קיימים או פסולת שאינה מעבודתנו, ואלמנטים שלא פורטו במסמך זה — אלא אם צוין אחרת. אין לטאץ' ווד אחריות בעניין רישוי, הוועד המקומי או הוועדה לתכנון ובנייה; אלה באחריות הלקוח.",
+    "אם יתגלו באתר קרקע, תשתיות או מפגעים שלא היו ידועים בעת מתן ההצעה, יימסר על כך ללקוח ויתומחר בנפרד לפני המשך העבודה.",
+    "שינויים ותוספות יתומחרו בנפרד ויירשמו בכתב כתוספת להזמנה, לפני הביצוע.",
+    "העברת מקדמה מהווה אישור סופי לביצוע העבודה.",
+    "החומרים והעבודה נשארים בבעלות החברה עד לקבלת מלוא התשלום.",
+    "במקרה של ביטול, סך 750 ₪ מהמקדמה ששולמה יקוזז בגין תכנון ומדידות ולא יוחזר. במידה והעסקה מתבצעת, סכום זה כלול במחיר הכולל ואינו מהווה תוספת. ביטול לאחר אישור ההצעה ותשלום המקדמה, לפני רכישת החומרים: דמי ביטול בשיעור 10% מסכום העסקה או המקדמה ששולמה, הנמוך מביניהם. לאחר רכישת החומרים: עלות החומרים שנרכשו לפרויקט ועלות העבודה שבוצעה עד מועד הביטול, אלא אם הוסכם אחרת בכתב. האמור כפוף לזכות הביטול על פי דין.",
+    "החברה תעשה כל מאמץ לעמוד בלוחות הזמנים שנקבעו, למעט עיכוב בשל מזג אוויר, כוח עליון, אתר שאינו מוכן, או עיכוב של בעלי מקצוע שאינם מטעמה.",
+    "על הלקוח לדאוג לגישה נוחה לאתר, לחניה סבירה לפריקה, ולחיבור למים ולחשמל לצורכי העבודה.",
+    "עץ הוא חומר טבעי, וייתכנו הבדלים בגוון ובמראה בין לוחות, ובין דגימה או הדמיה לבין המוצר הסופי. תחזוקה שוטפת של העץ היא באחריות הלקוח, לפי הנחיות החברה.",
+    "כתב אחריות ל-5 שנים על ההתקנה של עבודות העץ והאלומיניום יינתן עם גמר הביצוע והתשלום הסופי. האחריות על החומרים עצמם ניתנת על ידי היצרן ולפי תנאיו. האחריות אינה חלה על נזק שנגרם מחוסר תחזוקה, משימוש חריג או מטיפול לא מתאים.",
+    "החברה מכוסה בביטוח צד ג'."
   ].join('\n');
 }
+function defaultRemarksContractor() {
+  return [
+    "הצעת מחיר זו תקפה ל-14 יום ממועד ההצעה.",
+    "העבודה תבוצע לפי התוכניות, המפרטים וההנחיות שימסור הקבלן הראשי בכתב, ובהתאם להיקף שפורט בהצעה זו בלבד.",
+    "אחריות טאץ' ווד מוגבלת לעבודתה ולהיקף שלה. אין אחריות לעבודות של אחרים באתר, לתשתיות קיימות או לתכנון שלא הוכן על ידה.",
+    "המחיר אינו כולל ניהול אתר, פיגומים, הנפה במנוף, היתרים, עבודות חשמל ואינסטלציה, ואלמנטים שלא פורטו בהצעה — אלא אם צוין אחרת.",
+    "הקבלן הראשי אחראי לתיאום באתר, למוכנות האתר במועד, ולגישה סבירה, מים וחשמל לצורכי העבודה. עיכוב או עלות נוספת בשל אתר שאינו מוכן, או בשל גורמים שאינם מטעם טאץ' ווד, אינם על טאץ' ווד.",
+    "מדידה וקבלת העבודה ייעשו לפי שלבים, בתיאום עם הקבלן הראשי. ההתחשבנות הסופית תיעשה לפי ביצוע בפועל.",
+    "תוספות, שינויים או הפחתות יבוצעו רק לפי הזמנת עבודה בכתב מהקבלן הראשי, ויתומחרו בנפרד לפני הביצוע.",
+    "התשלום יבוצע לפי לוח התשלומים שבהצעה, ולא יאוחר משבוע ממועד הוצאת החשבונית. המחירים נקובים לפני מע\"מ, והמע\"מ יתווסף לפי השיעור שבתוקף במועד החיוב.",
+    "עיכבון יחול רק אם הוסכם עליו מראש בכתב, ובהתאם לתנאים שהוסכמו.",
+    "לא יבוצע קיזוז או חיוב נגדי (Back Charge) מהתמורה, אלא לאחר הודעה בכתב ומתן הזדמנות סבירה לתיקון.",
+    "במקרה של ביטול, סך 750 ₪ מהמקדמה ששולמה יקוזז בגין תכנון ומדידות ולא יוחזר. במידה והעסקה מתבצעת, סכום זה כלול במחיר הכולל ואינו מהווה תוספת. ביטול לאחר אישור ההצעה ותשלום המקדמה, לפני רכישת החומרים: דמי ביטול בשיעור 10% מסכום העסקה או המקדמה ששולמה, הנמוך מביניהם. לאחר רכישת החומרים: עלות החומרים שנרכשו לפרויקט ועלות העבודה שבוצעה עד מועד הביטול, אלא אם הוסכם אחרת בכתב.",
+    "החברה תעשה כל מאמץ לעמוד בלוחות הזמנים שנקבעו, בכפוף למוכנות האתר ולתיאום מצד הקבלן הראשי, ולמעט עיכוב בשל מזג אוויר, כוח עליון, או גורמים שאינם מטעמה.",
+    "הביטוח יהיה לפי המוסכם בין הצדדים. החברה מכוסה בביטוח צד ג'.",
+    "כתב אחריות ל-5 שנים על ההתקנה של עבודות העץ והאלומיניום יינתן עם גמר הביצוע והתשלום הסופי. האחריות על החומרים עצמם ניתנת על ידי היצרן ולפי תנאיו. האחריות אינה חלה על נזק שנגרם מחוסר תחזוקה, משימוש חריג או מטיפול לא מתאים."
+  ].join('\n');
+}
+
+function remarksKindOf(q) {
+  if (q && q.remarksKind === 'contractor') return 'contractor';
+  return 'private';
+}
+function remarksTextFor(kind) {
+  if (kind === 'contractor') return (settings.remarksContractor || defaultRemarksContractor());
+  return (settings.remarksPrivate || settings.remarks || defaultRemarksPrivate());
+}
+function remarksKindFromForm() {
+  const el = document.querySelector('input[name="f-remarks-kind"]:checked');
+  return (el && el.value === 'contractor') ? 'contractor' : 'private';
+}
+function setRemarksKindUI(kind) {
+  const v = kind === 'contractor' ? 'contractor' : 'private';
+  document.querySelectorAll('input[name="f-remarks-kind"]').forEach(r => { r.checked = (r.value === v); });
+}
+function restoreDefaultRemarks(kind) {
+  const id = kind === 'contractor' ? 's-remarks-contractor' : 's-remarks-private';
+  const text = kind === 'contractor' ? defaultRemarksContractor() : defaultRemarksPrivate();
+  const el = document.getElementById(id);
+  if (el) el.value = text;
+}
+function ensureRemarksSets() {
+  let changed = false;
+  if (!settings.remarksPrivate || !String(settings.remarksPrivate).trim()) {
+    settings.remarksPrivate = defaultRemarksPrivate();
+    changed = true;
+  }
+  if (!settings.remarksContractor || !String(settings.remarksContractor).trim()) {
+    settings.remarksContractor = defaultRemarksContractor();
+    changed = true;
+  }
+  if (settings.remarks !== settings.remarksPrivate) {
+    settings.remarks = settings.remarksPrivate;
+    changed = true;
+  }
+  if (changed) { try { localStorage.setItem('tw_settings', JSON.stringify(settings)); } catch (e) {} }
+  return changed;
+}
+
 
 // ================================================================
 // UTILS
@@ -1755,7 +1846,8 @@ function loadSettingsForm() {
   document.getElementById('s-bank-branch').value = settings.bankBranch||'';
   document.getElementById('s-bank-account').value = settings.bankAccount||'';
   document.getElementById('s-payment-default').value = settings.paymentDefault||'';
-  document.getElementById('s-remarks').value = settings.remarks||'';
+  document.getElementById('s-remarks-private').value = settings.remarksPrivate||settings.remarks||'';
+  document.getElementById('s-remarks-contractor').value = settings.remarksContractor||'';
   if (settings.logo) { document.getElementById('s-logo-preview').src = settings.logo; }
   renderCatalogTable();
   renderMaterialsTable();
@@ -1797,7 +1889,9 @@ function saveSettings() {
   settings.bankBranch = document.getElementById('s-bank-branch').value.trim();
   settings.bankAccount = document.getElementById('s-bank-account').value.trim();
   settings.paymentDefault = document.getElementById('s-payment-default').value.trim();
-  settings.remarks = document.getElementById('s-remarks').value.trim();
+  settings.remarksPrivate = document.getElementById('s-remarks-private').value.trim();
+  settings.remarksContractor = document.getElementById('s-remarks-contractor').value.trim();
+  settings.remarks = settings.remarksPrivate;
   saveCatalogFromTable();
   saveMaterialsFromTable();
   saveFixedCostsSettings();
@@ -2333,6 +2427,7 @@ function newQuote() {
   document.getElementById('f-project-desc').value = '';
   setPaymentMilestones(settings.defaultMilestones || defaultMilestones());
   document.getElementById('f-notes').value = '';
+  setRemarksKindUI('private');
   document.getElementById('t-disc-val').value = 0;
   document.getElementById('t-disc-type').value = 'percent';
   setDiscountUI(false); // הצעה חדשה: בלי הנחה, לא מסומן
@@ -2363,6 +2458,7 @@ function openEdit(id) {
   document.getElementById('f-project-desc').value = q.projectDesc||'';
   setPaymentMilestones(q.paymentMilestones || settings.defaultMilestones || defaultMilestones());
   document.getElementById('f-notes').value = q.notes||'';
+  setRemarksKindUI(remarksKindOf(q));
   document.getElementById('t-disc-val').value = q.discVal||0;
   document.getElementById('t-disc-type').value = q.discType||'percent';
   setDiscountUI(discOnFor(q));
@@ -2741,6 +2837,7 @@ function getFormData() {
     projectDesc: document.getElementById('f-project-desc').value.trim(),
     paymentMilestones: getPaymentMilestones(),
     notes: document.getElementById('f-notes').value.trim(),
+    remarksKind: remarksKindFromForm(),
     showDiscount:t.showDiscount, discVal:dv, discType:dt, vatRate:vr,
     subtotal:sub, discAmt, vatAmt, total:afterDisc+vatAmt,
     tlStart: document.getElementById('tl-start').value,
@@ -2771,6 +2868,7 @@ function openOrderEdit(id) {
   document.getElementById('f-project-desc').value = o.projectDesc||'';
   setPaymentMilestones(deepCopy(o.paymentMilestones || settings.defaultMilestones || defaultMilestones()));
   document.getElementById('f-notes').value = o.notes||'';
+  setRemarksKindUI(remarksKindOf(o.remarksKind ? o : q));
   document.getElementById('tl-start').value = o.tlStart||'';
   document.getElementById('tl-duration').value = o.tlDuration||'';
   document.getElementById('tl-end').value = o.tlEnd||'';
@@ -2797,6 +2895,7 @@ function saveOrderEdit(andPreview) {
     projectDesc: document.getElementById('f-project-desc').value.trim(),
     paymentMilestones: getPaymentMilestones(),
     notes: document.getElementById('f-notes').value.trim(),
+    remarksKind: remarksKindFromForm(),
     tlStart: document.getElementById('tl-start').value,
     tlDuration: document.getElementById('tl-duration').value,
     tlEnd: document.getElementById('tl-end').value,
@@ -3011,7 +3110,7 @@ function togglePreviewView() {
 // ---- מה שמותר להופיע במסמך ללקוח (רשימה לבנה). שום דבר אחר מההצעה/ההזמנה לא עובר לתבניות המסמכים ----
 // לא נכנסים לכאן: הוצאות ושיוכים, רווחיות (q.profit), עלויות, יומן תשלומים (q.payments / q.paid), כללי ספקים, שדות פנימיים שיתווספו בעתיד.
 const DOC_FIELDS = ['id','number','date','expiry','status','clientName','clientPhone','clientAddress','clientEmail','projectDesc',
-  'items','subtotal','showDiscount','discAmt','discVal','discType','vatRate','vatAmt','total','paymentMilestones','notes','tlOrder','tlStart','tlDuration','tlEnd','tlFinish','orderNumber'];
+  'items','subtotal','showDiscount','discAmt','discVal','discType','vatRate','vatAmt','total','paymentMilestones','notes','remarksKind','remarks','tlOrder','tlStart','tlDuration','tlEnd','tlFinish','orderNumber'];
 const DOC_ITEM_FIELDS = ['title','detail','area','price','isSection','credit'];
 function pickFields(src, fields) { const o = {}; fields.forEach(k => { if (src && src[k] !== undefined) o[k] = src[k]; }); return o; }
 function customerItems(items) { return (items||[]).map(it => pickFields(it, DOC_ITEM_FIELDS)); }
@@ -3023,9 +3122,12 @@ function docSource(q, view) {
   // תנאי התשלום במסמך = מה שנשמר בטופס. אם העותק הרלוונטי ריק, משתמשים בעותק השני (לא מציגים "-" כשיש נתונים)
   const msOf = x => (x && Array.isArray(x.paymentMilestones) && x.paymentMilestones.length) ? x.paymentMilestones : null;
   const msFallback = (isOrder && q.order) ? (msOf(q.order) || msOf(q)) : (msOf(q) || msOf(q.order));
+  const kindOf = x => (x && x.remarksKind === 'contractor') ? 'contractor' : (x && x.remarksKind === 'private') ? 'private' : null;
+  const remarksKind = (isOrder && q.order) ? (kindOf(q.order) || kindOf(q) || 'private') : (kindOf(q) || kindOf(q.order) || 'private');
+  const remarks = remarksTextFor(remarksKind);
   if (isOrder && q.order) { const od = pickFields(q.order, ORDER_DOC_FIELDS);
-    return { ...base, ...od, items:customerItems(q.order.items), subtotal:q.order.subtotal, showDiscount:discOnFor(q.order), discAmt:q.order.discAmt, vatAmt:q.order.vatAmt, vatRate:q.order.vatRate, total:q.order.total, orderNumber:q.order.orderNumber||q.orderNumber, orderDate:q.order.date, _isOrder:true, ...(msFallback?{paymentMilestones:msFallback}:{}) }; }
-  return { ...base, items:customerItems(q.items), _isOrder:isOrder, ...(msFallback?{paymentMilestones:msFallback}:{}) };
+    return { ...base, ...od, items:customerItems(q.order.items), subtotal:q.order.subtotal, showDiscount:discOnFor(q.order), discAmt:q.order.discAmt, vatAmt:q.order.vatAmt, vatRate:q.order.vatRate, total:q.order.total, orderNumber:q.order.orderNumber||q.orderNumber, orderDate:q.order.date, _isOrder:true, remarksKind, remarks, ...(msFallback?{paymentMilestones:msFallback}:{}) }; }
+  return { ...base, items:customerItems(q.items), _isOrder:isOrder, remarksKind, remarks, ...(msFallback?{paymentMilestones:msFallback}:{}) };
 }
 // חתימה של מה שבמסמך (כדי לדעת אם ה-PDF שהוכן עדיין תקף). רק שדות לקוח
 function docVer(q) {
@@ -3038,7 +3140,7 @@ function buildPreviewDoc(q0, targetId, view) {
   const isOrder = q._isOrder;
   const logoSrc = s.logo||'image2.png';
   const companyLines = [s.phone?'טל: '+s.phone:'', s.email||'', s.address||'', s.regno?'ח.פ: '+s.regno:''].filter(Boolean).join('  |  ');
-  const remarks = (s.remarks||'').split('\n').filter(r=>r.trim());
+  const remarks = (q.remarks||'').split('\n').filter(r=>r.trim());
   const remarkRows = remarks.map(r=>`<div class="doc-remark-item">${r}</div>`).join('');
   // items
   let itemsHtml = '';
@@ -3132,10 +3234,10 @@ function buildPreviewDoc(q0, targetId, view) {
         <h4>תנאי תשלום</h4>
         ${buildPaymentPreviewHTML(q)}
         <div style="margin-top:10px">
-          <h4>פרטי בנק</h4>
+          <h4>תשלום בהעברה בנקאית לטאץ' ווד עיצוב נוף בע"מ</h4>
           <div class="doc-bank">
             <strong>${s.bankName||''}</strong><br>
-            סניף ${s.bankBranch||''} | חשבון ${s.bankAccount||''}
+            ${[s.bankBranch?('סניף '+s.bankBranch):'', s.bankAccount?('חשבון '+s.bankAccount):''].filter(Boolean).join(' | ')}
           </div>
         </div>
       </div>
@@ -3211,6 +3313,8 @@ function buildCombinedDoc(q0, targetId, mode) {
       <tbody>${rows}<tr><td colspan="5" style="text-align:left;color:#64748b">סה"כ סבב ${ri+1} (לפני מע"מ)</td><td class="num"><strong>${fmtSigned(rsum)}</strong></td></tr></tbody>
     </table>`;
   }).join('');
+  const remarks = (q.remarks||'').split('\n').filter(r=>r.trim());
+  const remarkRows = remarks.map(r=>`<div class="doc-remark-item">${r}</div>`).join('');
   const intro = isSummary
     ? 'להלן סיכום הפרויקט: ההזמנה המקורית והתוספות שנוספו במהלך העבודה.'
     : 'להלן הזמנת העבודה המקורית יחד עם התוספות שנוספו במהלך העבודה. נבקש את אישורך.';
@@ -3256,6 +3360,7 @@ function buildCombinedDoc(q0, targetId, mode) {
         </table>
       </div>
     </div>
+    ${remarkRows?`<div class="doc-remarks"><h4>הערות</h4>${remarkRows}</div>`:''}
     <div class="doc-sig-section">
       <div class="doc-sig-box"><div class="doc-sig-line">${isSummary?'אישור הלקוח לסיכום (חתימה ותאריך)':'אישור הלקוח (חתימה ותאריך)'}</div></div>
       <div class="doc-sig-box"><div class="doc-sig-line">חותמת וחתימת החברה</div></div>
@@ -4534,6 +4639,7 @@ if (window.TW_SHARE_ID) {
   showPublicShare(window.TW_SHARE_ID);
 } else {
   repairMilestones();
+  ensureRemarksSets();
   renderList();
   loadPdfFolder();
 }
@@ -5423,7 +5529,7 @@ expUpdateBadge();
     // שאר המפתחות: טוענים מחדש את העותק בזיכרון (כתיבה אחרונה מנצחת)
     try {
       const v = ev.newValue;
-      if (ev.key === 'tw_settings' && v) { settings = JSON.parse(v); }
+      if (ev.key === 'tw_settings' && v) { settings = JSON.parse(v); ensureRemarksSets(); }
       else if (ev.key === 'tw_catalog' && v) { CATALOG = JSON.parse(v); }
       else if (ev.key === 'tw_materials' && v) { MATERIALS = JSON.parse(v); }
       else if (ev.key === 'tw_fixed_costs' && v) { FIXED_COSTS = JSON.parse(v); }
