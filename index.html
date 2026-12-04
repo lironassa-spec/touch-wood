@@ -451,6 +451,7 @@ a.btn { text-decoration:none; }
   header > div:last-child { flex:1 1 100%; max-width:100%; flex-wrap:wrap; justify-content:center; gap:6px !important; }
   header .btn-sm { padding:5px 10px; }
 }
+.later-inc{color:#9a3412!important}.later-inc-tot{color:#475569}.later-split{border-top:1px dashed #fdba74;margin-top:6px;padding-top:6px}
 </style>
 </head>
 <body>
@@ -568,7 +569,12 @@ a.btn { text-decoration:none; }
             <option value="sent">החזר להצעה (נשלחה)</option>
           </select>
         </div>
+        <div class="form-group">
+          <label>הכנסה שתדווח בהמשך (לפני מע"מ)</label>
+          <input type="number" id="o-later-income" min="0" step="0.01" placeholder="0" title="פנימי בלבד: לא מופיע בהזמנה ללקוח ולא נכלל בסכום ההזמנה או ביתרה לתשלום">
+        </div>
       </div>
+      <p style="font-size:12px;color:#7c2d12;margin-top:6px">הכנסה שתדווח בהמשך: פנימי בלבד, לא מופיעה במסמכים ללקוח. נספרת ברווחיות ובסיכומים בנפרד מההכנסה המדווחת.</p>
       <p style="font-size:13px;color:#64748b;margin-top:8px" id="o-hint"></p>
     </div>
 
@@ -938,7 +944,9 @@ a.btn { text-decoration:none; }
       <div class="card-title">💹 סיכום רווחיות</div>
       <table style="width:100%;border-collapse:collapse;max-width:480px">
         <tbody id="profit-summary">
-          <tr><td style="padding:8px 10px;color:#475569">הכנסה (לפני מע"מ)</td><td style="padding:8px 10px;text-align:left;direction:ltr;font-weight:600" id="ps-revenue">₪0.00</td></tr>
+          <tr><td style="padding:8px 10px;color:#475569" id="ps-revenue-lbl">הכנסה (לפני מע"מ)</td><td style="padding:8px 10px;text-align:left;direction:ltr;font-weight:600" id="ps-revenue">₪0.00</td></tr>
+          <tr class="ps-later-row" style="display:none"><td style="padding:8px 10px;color:#9a3412">ידווח בהמשך (לפני מע"מ)</td><td style="padding:8px 10px;text-align:left;direction:ltr;font-weight:600;color:#9a3412" id="ps-later">₪0.00</td></tr>
+          <tr class="ps-later-row" style="display:none"><td style="padding:8px 10px;color:#1a3a2a;font-weight:700">סה"כ הכנסה (לפני מע"מ)</td><td style="padding:8px 10px;text-align:left;direction:ltr;font-weight:700" id="ps-revenue-total">₪0.00</td></tr>
           <tr style="background:#fafafa"><td style="padding:8px 10px;color:#475569">חומרי גלם</td><td style="padding:8px 10px;text-align:left;direction:ltr" id="ps-mat">₪0.00</td></tr>
           <tr><td style="padding:8px 10px;color:#475569">קבלני משנה</td><td style="padding:8px 10px;text-align:left;direction:ltr" id="ps-sub">₪0.00</td></tr>
           <tr style="background:#fafafa"><td style="padding:8px 10px;color:#475569">הוצאות משתנות</td><td style="padding:8px 10px;text-align:left;direction:ltr" id="ps-var">₪0.00</td></tr>
@@ -1402,7 +1410,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.2.6';
+  window.TW_APP_VERSION = '7.2.7';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1798,6 +1806,17 @@ function isOrderStatus(s) { return s==='approved' || s==='order'; }
 function actualAmount(q) {
   return hasActualTotal(q) ? (parseFloat(q.actualTotal)||0) : grandTotal(q);
 }
+// הכנסה שתדווח בהמשך (q.laterIncome, לפני מע"מ): פנימי בלבד. לא חלק מסכום ההזמנה, מהיתרה או מהתשלומים,
+// ולא מופיעה במסמכים ללקוח (לא ברשימה הלבנה DOC_FIELDS). ברווחיות ובסיכומים: מדווח + ידווח בהמשך = סה"כ.
+function laterIncomeOf(q) { const n = Number(q && q.laterIncome); return (isFinite(n) && n > 0) ? Math.round(n*100)/100 : 0; }
+function laterIncomeHtml(q, withTotal) {
+  const li = laterIncomeOf(q); if (!li) return '';
+  const rep = reportedNetOf(q);
+  return `<small class="later-inc" title="פנימי: לא מופיע במסמכים ללקוח">ידווח בהמשך: ${fmt(li)} <span class="muted">(לפני מע"מ)</span></small>`
+    + (withTotal ? `<small class="later-inc-tot">סה"כ לפני מע"מ: ${fmt(rep + li)} <span class="muted">(מדווח ${fmt(rep)})</span></small>` : '');
+}
+// הכנסה מדווחת לפני מע"מ (בוצע: לפי סכום הביצוע; הזמנה: לפי ההזמנה כולל תוספות)
+function reportedNetOf(q) { return profitRevenue(q); }
 function amountDiffHtml(actual, orig) {
   const diff = (actual||0) - (orig||0);
   if (!diff) return '';
@@ -2153,7 +2172,7 @@ function renderStats() {
 
   const closeCount = fmtPct(orders.count, quotesCard.count);
   const closeVal = fmtPct(orders.value, quotesCard.value);
-  const ordersExtra = `<div class="pct">סגירה: ${closeCount}${quotesCard.count?` <span class="muted">(${orders.count} מתוך ${quotesCard.count})</span>`:''}<br><span class="muted">${closeVal} לפי סכום</span></div>`;
+  let ordersExtra = `<div class="pct">סגירה: ${closeCount}${quotesCard.count?` <span class="muted">(${orders.count} מתוך ${quotesCard.count})</span>`:''}<br><span class="muted">${closeVal} לפי סכום</span></div>`;
 
   const doneCountPct = fmtPct(done.count, orders.count);
   const doneValPct = fmtPct(origSum, orders.value);
@@ -2164,19 +2183,28 @@ function renderStats() {
     doneExtra += `<div class="sub">סכום ההזמנות: ${fmt(origSum)}<br><span class="${diffCls}">${diffTxt}</span></div>`;
   }
 
+  ordersExtra += laterSplitHtml(orderList);
+  doneExtra += laterSplitHtml(doneList);
   document.getElementById('stats-row').innerHTML =
     statCard('stat-sent','הצעות מחיר',quotesCard, quotesExtra)
     + statCard('stat-orders','הזמנות עבודה',orders, ordersExtra)
     + statCard('stat-done','ביצוע בפועל',done, doneExtra);
 }
 
+// פיצול הכנסה בכרטיסי הסיכום: מדווח / ידווח בהמשך / סה"כ (לפני מע"מ). מוצג רק כשיש הכנסה שתדווח בהמשך
+function laterSplitHtml(list) {
+  const later = list.reduce((t,q)=>t+laterIncomeOf(q),0);
+  if (!later) return '';
+  const rep = list.reduce((t,q)=>t+reportedNetOf(q),0);
+  return `<div class="sub later-split">לפני מע"מ: מדווח ${fmt(rep)}<br><span class="later-inc">ידווח בהמשך ${fmt(later)}</span><br><b>סה"כ ${fmt(rep+later)}</b></div>`;
+}
 function csvCell(v) {
   const s = (v===undefined || v===null) ? '' : String(v);
   if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g,'""') + '"';
   return s;
 }
 function buildPeriodCsv(list) {
-  const headers = ['מספר הצעה','לקוח','תאריך הצעה','סטטוס','סכום','מספר הזמנה','תאריך ביצוע','סכום ביצוע','הפרש'];
+  const headers = ['מספר הצעה','לקוח','תאריך הצעה','סטטוס','סכום','מספר הזמנה','תאריך ביצוע','סכום ביצוע','הפרש','ידווח בהמשך (לפני מע"מ)'];
   const rows = list.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.number||'').localeCompare(b.number||'','he'));
   const lines = [headers.join(',')];
   rows.forEach(q => {
@@ -2192,7 +2220,8 @@ function buildPeriodCsv(list) {
       csvCell(q.orderNumber||''),
       csvCell(q.executedAt||''),
       csvCell(actual),
-      csvCell(diff)
+      csvCell(diff),
+      csvCell(laterIncomeOf(q) || '')
     ].join(','));
   });
   return '\uFEFF' + lines.join('\r\n');
@@ -2261,7 +2290,7 @@ function stampToSerial(st) {
   const ms = Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]) - Date.UTC(1899,11,30);
   return ms / 86400000;
 }
-const EXPORT_HEADERS = ['מזהה פרויקט','לקוח','תיאור פרויקט','סטטוס אקסל','חודש ביצוע','תאריך ביצוע','סכום הצעה כולל מע"מ','סכום הזמנה כולל מע"מ','הכנסה בפועל כולל מע"מ','סוג הכנסה','ימי צוות','עודכן ב'];
+const EXPORT_HEADERS = ['מזהה פרויקט','לקוח','תיאור פרויקט','סטטוס אקסל','חודש ביצוע','תאריך ביצוע','סכום הצעה כולל מע"מ','סכום הזמנה כולל מע"מ','הכנסה בפועל כולל מע"מ','סוג הכנסה','ימי צוות','עודכן ב','הכנסה שתדווח בהמשך (לפני מע"מ)'];
 function buildExportRows() {
   const stamp = nowIsraelStamp();
   // רק הזמנות עבודה ועבודות שבוצעו: זו ההכנסה מהפרויקטים
@@ -2277,7 +2306,8 @@ function buildExportRows() {
       revenue: done ? actualAmount(q) : grandTotal(q),
       kind: done ? 'בפועל' : 'צפוי (לפי הזמנה)',
       days: days ? Number(days) : null,
-      stamp
+      stamp,
+      later: laterIncomeOf(q) || null
     };
   });
 }
@@ -2291,10 +2321,10 @@ function exportProfitabilityXlsx() {
       cell(r.pid,'s'), cell(r.client,'s'), cell(r.desc,'s'), cell(r.xlStatus,'s'), cell(r.month,'s'),
       cell(isoToSerial(r.executedAt),'n','dd/mm/yyyy'),
       cell(r.total,'n','#,##0.00'), cell(r.order,'n','#,##0.00'), cell(r.revenue,'n','#,##0.00'), cell(r.kind,'s'),
-      cell(r.days,'n','0.0'), cell(stampToSerial(r.stamp),'n','dd/mm/yyyy hh:mm')
+      cell(r.days,'n','0.0'), cell(stampToSerial(r.stamp),'n','dd/mm/yyyy hh:mm'), cell(r.later,'n','#,##0.00')
     ]));
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [12,26,34,12,15,13,18,18,20,16,10,18].map(w => ({wch:w}));
+    ws['!cols'] = [12,26,34,12,15,13,18,18,20,16,10,18,20].map(w => ({wch:w}));
     ws['!autofilter'] = { ref: XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:aoa.length-1, c:EXPORT_HEADERS.length-1}}) };
     const wb = XLSX.utils.book_new();
     wb.Workbook = { Views: [{ RTL: true }] };
@@ -2303,7 +2333,7 @@ function exportProfitabilityXlsx() {
     toast('הקובץ touch-wood-import.xlsx ירד ✓');
   }).catch(() => {
     const lines = [EXPORT_HEADERS.map(csvCell).join(',')];
-    rows.forEach(r => lines.push([r.pid,r.client,r.desc,r.xlStatus,r.month,r.executedAt,r.total,r.order,r.revenue,r.kind,r.days,r.stamp].map(csvCell).join(',')));
+    rows.forEach(r => lines.push([r.pid,r.client,r.desc,r.xlStatus,r.month,r.executedAt,r.total,r.order,r.revenue,r.kind,r.days,r.stamp,r.later].map(csvCell).join(',')));
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' });
     downloadBlob(blob, 'touch-wood-import.csv');
     toast('לא הצלחתי לטעון את ספריית האקסל, ירד קובץ CSV במקום');
@@ -2366,13 +2396,13 @@ function listAmountCell(q) {
   const payLn = payLine(q);
   const addLines = additionLinesOf(q).length ? `<small>תוספות: ${apr<0?'−':'+'}${fmt(Math.abs(apr))}</small>` : '';
   if (q.status!=='done') {
-    return `<div class="amt-lines"><strong style="color:#92400e">${fmt(grand)}</strong><small>${addLines?'הזמנה כולל תוספות':'הזמנה'}</small>${addLines?`<small>הזמנה מקורית: ${fmt(ordT)}</small>`:''}${addLines}<small>הצעה: ${fmt(quoteT)}</small>${payLn}</div>`;
+    return `<div class="amt-lines"><strong style="color:#92400e">${fmt(grand)}</strong><small>${addLines?'הזמנה כולל תוספות':'הזמנה'}</small>${laterIncomeHtml(q, true)}${addLines?`<small>הזמנה מקורית: ${fmt(ordT)}</small>`:''}${addLines}<small>הצעה: ${fmt(quoteT)}</small>${payLn}</div>`;
   }
   const actual = actualAmount(q);
   const diff = amountDiffHtml(actual, grand);
   const date = q.executedAt ? `<small>בוצע: ${fmtDate(q.executedAt)}</small>` : '';
   const paid = q.paid ? `<small style="color:#166534">שולם${q.paidAt?' '+fmtDate(q.paidAt):''}</small>` : '';
-  return `<div class="amt-lines"><strong style="color:#0f766e">${fmt(actual)}</strong><small>בפועל</small><small>הזמנה: ${fmt(ordT)}</small>${addLines}<small>הצעה: ${fmt(quoteT)}</small>${diff?`<small>${diff}</small>`:''}${date}${payLn||paid}</div>`;
+  return `<div class="amt-lines"><strong style="color:#0f766e">${fmt(actual)}</strong><small>בפועל${laterIncomeOf(q)?' (מדווח)':''}</small>${laterIncomeHtml(q, true)}<small>הזמנה: ${fmt(ordT)}</small>${addLines}<small>הצעה: ${fmt(quoteT)}</small>${diff?`<small>${diff}</small>`:''}${date}${payLn||paid}</div>`;
 }
 function renderList() {
   renderStats();
@@ -2887,6 +2917,7 @@ function openOrderEdit(id) {
   document.getElementById('o-date').value = o.date || '';
   document.getElementById('o-hint').textContent = 'השינויים כאן משפיעים רק על הזמנת העבודה. הצעת המחיר המקורית נשארת קבועה (סכום ההצעה: ' + fmt(q.total) + '). אפשר לראות אותה בתצוגה המקדימה ← "הצג הצעה מקורית".';
   document.getElementById('o-status').value = (q.status==='approved' ? 'order' : (q.status==='done' && q.paid ? 'paid' : q.status));
+  document.getElementById('o-later-income').value = laterIncomeOf(q) || '';
   fillOrderDocFields(q);
   document.getElementById('f-client-name').value = o.clientName||'';
   document.getElementById('f-client-phone').value = o.clientPhone||'';
@@ -2930,6 +2961,8 @@ function saveOrderEdit(andPreview) {
   // רק אובייקט ההזמנה מתעדכן. שדות ההצעה (items, total, לקוח, הערות...) לא נוגעים בהם
   quotes[idx].order = { ...prev, ...deepCopy(it), ...deepCopy(doc), orderNumber: on, date: document.getElementById('o-date').value || prev.date || today() };
   if (on) quotes[idx].orderNumber = on; else delete quotes[idx].orderNumber;
+  { const li = Math.round((parseFloat(document.getElementById('o-later-income').value)||0)*100)/100;
+    if (li > 0) quotes[idx].laterIncome = li; else delete quotes[idx].laterIncome; }
   const frozen = quoteCore(quotes[idx]);
   let st = document.getElementById('o-status').value || 'order';
   const wantPaid = (st==='paid');
@@ -2998,6 +3031,7 @@ function duplicateQuote(id) {
   delete nq.paid;
   delete nq.paidAt;
   delete nq.executedAt;
+  delete nq.laterIncome;
   delete nq.pdfNames; // לשכפול יהיה קובץ PDF משלו (לא לדרוס את קובץ ההצעה המקורית)
   quotes.push(nq);
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
@@ -3636,6 +3670,7 @@ function payTotalsHtml(q) {
   const actualDiff = Math.abs(i.due - grandTotal(q)) > 0.005;
   return `<div class="pay-eq"><span>הזמנה <b>${fmtS(orderTotal(q))}</b></span><span>+ תוספות <b>${fmtSigned(additionsGross(q))}</b></span><span>= סה"כ <b id="pp-due">${fmtS(grandTotal(q))}</b></span></div>
     ${actualDiff ? `<div class="pay-eq" style="margin-top:-4px"><span>סכום ביצוע בפועל <b>${fmtS(i.due)}</b> (לפיו מחושבת היתרה)</span></div>` : ''}
+    ${laterIncomeOf(q) ? `<div class="pay-eq later-inc-eq" style="margin-top:-4px"><span>ידווח בהמשך (לפני מע"מ, פנימי) <b>${fmtS(laterIncomeOf(q))}</b></span><span>מדווח לפני מע"מ <b>${fmtS(reportedNetOf(q))}</b></span><span>סה"כ לפני מע"מ <b>${fmtS(reportedNetOf(q)+laterIncomeOf(q))}</b></span></div>` : ''}
     <div class="dash-cards pay-cards" style="margin-bottom:12px">
       <div class="dash-card gold"><small>שולם</small><b id="pp-rec" style="color:#166534">${fmtS(i.rec)}</b></div>
       <div class="dash-card ${paidFull?'':'red'}"><small>יתרה</small><b id="pp-bal">${paidFull?'שולם במלואו ✓':fmtS(i.bal)}</b></div>
@@ -4446,7 +4481,8 @@ function openProfit(id) {
   const q = quotes.find(x => x.id === id); if (!q) return;
   currentProfitId = id;
   document.getElementById('profit-subtitle').textContent =
-    'הצעה ' + (q.number||'') + (q.clientName ? ' — ' + q.clientName : '') + ' | ' + profitRevenueLabel(q) + ' (לפני מע"מ): ' + fmt(profitRevenue(q));
+    'הצעה ' + (q.number||'') + (q.clientName ? ' — ' + q.clientName : '') + ' | ' + profitRevenueLabel(q) + ' (לפני מע"מ): ' + fmt(profitRevenue(q))
+    + (laterIncomeOf(q) ? ' | ידווח בהמשך: ' + fmt(laterIncomeOf(q)) + ' | סה"כ: ' + fmt(profitRevenue(q) + laterIncomeOf(q)) : '');
 
   const p = q.profit || { materials:[], subcontractors:[], variable:[], fixedExtra:[], projectDays: null };
 
@@ -4594,7 +4630,9 @@ function profitRevenueLabel(q) {
 function calcProfitSummary(q) {
   if (!q) q = quotes.find(x => x.id === currentProfitId);
   if (!q) return;
-  const revenue = profitRevenue(q);
+  const reported = profitRevenue(q);
+  const later = laterIncomeOf(q);
+  const revenue = reported + later;
   const mat = getSectionSum('mat-tbody');
   const sub = getSectionSum('sub-tbody');
   const varr = getSectionSum('var-tbody');
@@ -4607,7 +4645,11 @@ function calcProfitSummary(q) {
   updateSectionTotal('sub-tbody','sub-total');
   updateSectionTotal('var-tbody','var-total');
 
-  document.getElementById('ps-revenue').textContent = fmt(revenue);
+  document.getElementById('ps-revenue').textContent = fmt(reported);
+  document.getElementById('ps-revenue-lbl').textContent = later ? 'הכנסה מדווחת (לפני מע"מ)' : 'הכנסה (לפני מע"מ)';
+  document.querySelectorAll('.ps-later-row').forEach(tr => tr.style.display = later ? '' : 'none');
+  document.getElementById('ps-later').textContent = fmt(later);
+  document.getElementById('ps-revenue-total').textContent = fmt(revenue);
   document.getElementById('ps-mat').textContent = fmt(mat);
   document.getElementById('ps-sub').textContent = fmt(sub);
   document.getElementById('ps-var').textContent = fmt(varr);
