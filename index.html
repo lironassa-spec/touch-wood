@@ -6,6 +6,10 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <title>טאץ' ווד – הצעות מחיר</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1a3a2a">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -90,6 +94,13 @@ header { background: #1a3a2a; color: white; padding: 0 24px; height: 64px; displ
 .pay-opts { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 12px; }
 .pay-opt { flex: 1 1 200px; padding: 12px 14px; border-radius: 10px; border: 2px solid #e2e8f0; background: white; font-family: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; text-align: center; }
 .pay-opt.on { border-color: #1a3a2a; background: #f0f9f4; }
+.pay-eq { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; color: #475569; margin-bottom: 10px; } .pay-eq b { color: #1a3a2a; }
+.pay-line { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.pay-line input { border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 9px; font-family: inherit; font-size: 14px; background: white; }
+.pay-line .pl-amt { width: 120px; } .pay-line .pl-note { flex: 1 1 160px; min-width: 120px; }
+.pay-line input { width: auto; box-sizing: border-box; min-width: 0; } .pay-line input[type=date] { width: 150px; }
+@media (max-width: 600px) { .pay-line { display: grid; grid-template-columns: 1.6fr 1fr 30px; gap: 6px; } .pay-line input { padding: 8px 6px; font-size: 13.5px; } .pay-line input[type=date], .pay-line .pl-amt { width: 100%; } .pay-line .pl-del { grid-column: 3; grid-row: 1; } .pay-line .pl-note { grid-column: 1 / -1; grid-row: 2; width: 100%; } }
+.pay-line .pl-del { background: none; border: none; color: #ef4444; cursor: pointer; font-size: 22px; padding: 0 6px; }
 .pay-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .pay-row label { font-size: 13px; color: #475569; }
 .pay-row input, .pay-row select, .pay-sched input, .pay-sched select, #modal-pay input, #modal-pay select { border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 9px; font-family: inherit; font-size: 14px; background: white; }
@@ -379,6 +390,21 @@ a.btn { text-decoration:none; }
 .exp-row .asg { font-size:13px; color:#334155; }
 .exp-row .asg small { display:block; color:#94a3b8; }
 .exp-tot { margin-top:10px; padding:10px 12px; border-radius:8px; background:#f8fafc; font-size:14px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; font-weight:600; color:#1a3a2a; }
+.exp-topfilter { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; font-size:14px; color:#475569; font-weight:600; }
+.exp-topfilter select { width:auto; min-width:200px; max-width:100%; padding:8px 10px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:14px; background:white; }
+.exp-mhead { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#f1f5f9; border-radius:8px; padding:7px 12px; margin:14px 0 8px; font-size:13.5px; color:#1a3a2a; }
+.exp-mhead:first-child { margin-top:0; }
+.exp-mhead .mn { font-weight:800; font-size:14.5px; } .exp-mhead .mc { color:#64748b; font-weight:500; } .exp-mhead .mt { font-weight:700; margin-inline-start:auto; }
+.exp-ignored { padding:0 !important; background:#f8fafc; }
+.exp-ignored > summary { cursor:pointer; padding:14px 18px; font-weight:700; color:#475569; font-size:15px; list-style-position:inside; }
+.exp-ignored > summary small { display:block; font-weight:400; color:#94a3b8; font-size:12px; margin-top:2px; }
+.exp-ignored > div { padding:0 18px 14px; }
+.exp-chip.auto { background:#e0f2fe; color:#075985; }
+.exp-rule { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:9px 2px; border-bottom:1px solid #f1f5f9; font-size:14px; }
+.exp-rule:last-child { border-bottom:none; }
+.exp-rule .rs { flex:1 1 150px; font-weight:600; color:#1a3a2a; } .exp-rule .rs small { display:block; font-weight:400; color:#94a3b8; font-size:12px; }
+.exp-rule select { width:auto; min-width:150px; max-width:100%; padding:6px 8px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:13.5px; background:white; }
+.exp-row.ign .sup { color:#64748b; } .exp-row.ign .amt { color:#64748b; }
 .exp-empty { text-align:center; color:#94a3b8; padding:22px 10px; font-size:14px; }
 .exp-chip { display:inline-block; padding:2px 9px; border-radius:12px; font-size:12px; font-weight:600; background:#e0f2fe; color:#075985; }
 .exp-chip.gen { background:#f1f5f9; color:#475569; }
@@ -395,6 +421,16 @@ a.btn { text-decoration:none; }
   .exp-actions .btn { flex:1 1 auto; justify-content:center; }
   .exp-head .acts .btn { flex:1 1 auto; justify-content:center; }
 }
+.hdr-start { display:flex; align-items:center; gap:16px; }
+.hdr-back { display:inline-flex; align-items:center; gap:6px; padding:9px 18px; border-radius:10px; border:2px solid #d4af6a; background:rgba(212,175,106,.16); color:#f3dcae; font-family:inherit; font-size:15px; font-weight:800; cursor:pointer; white-space:nowrap; }
+.hdr-back:hover:not(:disabled) { background:#d4af6a; color:#1a3a2a; }
+.hdr-back:disabled { opacity:.35; cursor:default; border-color:rgba(255,255,255,.3); color:white; background:transparent; }
+#win-banner { position:fixed; top:70px; left:50%; transform:translateX(-50%); z-index:9998; background:#fffbeb; border:2px solid #f59e0b; color:#92400e; padding:10px 16px; border-radius:10px; box-shadow:0 4px 14px rgba(0,0,0,.2); font-size:14px; font-weight:600; display:none; align-items:center; gap:10px; max-width:94vw; flex-wrap:wrap; justify-content:center; }
+@media (max-width: 700px) {
+  .hdr-start { width:100%; justify-content:space-between; }
+  #hdr-newwin { display:none; }
+  #win-banner { top:auto; bottom:70px; }
+}
 @media (max-width: 700px) {
   header { height:auto; flex-wrap:wrap; padding:8px 12px; gap:8px; justify-content:center; }
   header .header-logo h1 { font-size:16px; }
@@ -406,22 +442,24 @@ a.btn { text-decoration:none; }
 <body>
 <div class="app">
   <header>
-    <div class="header-logo">
-      <img src="image2.png" alt="לוגו" onerror="this.style.display='none'">
-      <h1>טאץ' ווד עיצוב נוף</h1>
+    <div class="hdr-start">
+      <button class="hdr-back" id="hdr-back" onclick="twNavBackBtn()" title="חזרה למסך הקודם (Alt + ←)" disabled>→ חזרה</button>
+      <div class="header-logo">
+        <img src="image2.png" alt="לוגו" onerror="this.style.display='none'">
+        <h1>טאץ' ווד עיצוב נוף</h1>
+      </div>
     </div>
     <div style="display:flex;gap:10px">
-      <button class="btn btn-outline btn-sm" onclick="showQuotesHome()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">📋 הצעות</button>
-      <button class="btn btn-outline btn-sm" id="btn-nav-payments" onclick="showPayments()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">📊 לוח בקרה</button>
-      <button class="btn btn-outline btn-sm" id="btn-nav-expenses" onclick="showExpenses()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">🧾 הוצאות<span class="exp-badge" id="exp-nav-badge" style="display:none"></span></button>
-      <button class="btn btn-gold btn-sm" onclick="showSettings()">⚙ הגדרות</button>
+      <button class="btn btn-outline btn-sm" id="hdr-newwin" onclick="twOpenCurrentInWindow()" title="פתח את המסך הזה בחלון נפרד (כמו חלון נוסף באקסל)" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">⧉ חלון חדש</button>
+      <button class="btn btn-outline btn-sm" data-route="/list/quotes" title="Ctrl + לחיצה: בחלון נפרד" onclick="showQuotesHome()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">📋 הצעות</button>
+      <button class="btn btn-outline btn-sm" id="btn-nav-payments" data-route="/payments" title="Ctrl + לחיצה: בחלון נפרד" onclick="showPayments()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">📊 לוח בקרה</button>
+      <button class="btn btn-outline btn-sm" id="btn-nav-expenses" data-route="/expenses" title="Ctrl + לחיצה: בחלון נפרד" onclick="showExpenses()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">🧾 הוצאות<span class="exp-badge" id="exp-nav-badge" style="display:none"></span></button>
+      <button class="btn btn-gold btn-sm" data-route="/settings" title="Ctrl + לחיצה: בחלון נפרד" onclick="showSettings()">⚙ הגדרות</button>
     </div>
   </header>
 
   <!-- BREADCRUMB -->
   <nav class="breadcrumb" id="breadcrumb" style="display:none">
-    <button class="breadcrumb-back" id="breadcrumb-back-btn" onclick="navBack()">&#8592; חזרה</button>
-    <span class="breadcrumb-sep">|</span>
     <span id="breadcrumb-trail"></span>
   </nav>
 
@@ -453,6 +491,7 @@ a.btn { text-decoration:none; }
       <button class="tab" id="tab-orders" onclick="filterQuotes('orders',this)">הזמנות עבודה</button>
       <button class="tab" id="tab-done" onclick="filterQuotes('done',this)">בוצע</button>
       <button class="tab" id="tab-cancelled" onclick="filterQuotes('cancelled',this)">לא אושרו</button>
+      <button class="tab" id="tab-archive" onclick="filterQuotes('archive',this)">🗄 ארכיון</button>
     </div>
     <div class="list-header">
       <h2 id="list-title">הצעות – פתוחות קודם</h2>
@@ -499,7 +538,7 @@ a.btn { text-decoration:none; }
       <div class="form-grid form-grid-4">
         <div class="form-group">
           <label>מספר הזמנה</label>
-          <input type="text" id="o-number" placeholder="אופציונלי">
+          <input type="text" id="o-number" readonly title="מספר ההזמנה זהה למספר ההצעה" style="background:#f1f5f9">
         </div>
         <div class="form-group">
           <label>תאריך הזמנה</label>
@@ -702,7 +741,7 @@ a.btn { text-decoration:none; }
     <div class="preview-actions">
       <h2>תצוגה מקדימה</h2>
       <button class="btn btn-outline btn-sm" onclick="editCurrentQuote()">✏ עריכה</button>
-      <button class="btn btn-outline btn-sm" id="btn-preview-convert" onclick="openConvertModal(currentPreviewId)">📦 המרה להזמנת עבודה</button>
+      <button class="btn btn-outline btn-sm" id="btn-preview-convert" onclick="convertToOrder(currentPreviewId)">📦 המרה להזמנת עבודה</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-reject" onclick="rejectQuote(currentPreviewId)" style="display:none;color:#b91c1c;border-color:#fca5a5">✗ לא אושר</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-done" onclick="openDoneModal(currentPreviewId)" style="display:none">✓ סמן כבוצע</button>
       <button class="btn btn-outline btn-sm" id="btn-preview-summary" onclick="openDocSend(currentPreviewId,'summary')" style="display:none">📋 סיכום פרויקט</button>
@@ -733,6 +772,7 @@ a.btn { text-decoration:none; }
         <input type="file" id="exp-import-file" accept=".json,application/json" style="display:none" onchange="expImportFile(this)">
       </div>
     </div>
+    <div class="exp-topfilter"><label for="exp-f-month">📅 חודש (לפי תאריך החשבונית):</label><select id="exp-f-month" onchange="renderExpenses()"></select></div>
     <div class="exp-sec pending" id="exp-pending-sec">
       <h3><span>⏳ ממתינות לשיוך <span id="exp-pending-count"></span></span><small id="exp-pending-sum"></small></h3>
       <div id="exp-pending-list"></div>
@@ -740,12 +780,19 @@ a.btn { text-decoration:none; }
     <div class="exp-sec">
       <h3><span>✅ הוצאות ששויכו</span></h3>
       <div class="exp-filters">
-        <select id="exp-f-month" onchange="renderExpenses()"></select>
         <select id="exp-f-proj" onchange="renderExpenses()"></select>
       </div>
       <div id="exp-assigned-list"></div>
       <div class="exp-tot" id="exp-assigned-tot" style="display:none"></div>
     </div>
+    <details class="exp-sec exp-ignored" id="exp-ignored-sec" style="display:none">
+      <summary>🚫 הוצאות שהתעלמת מהן <span id="exp-ignored-count"></span><small>לא נספרות באף פרויקט או הוצאה כללית</small></summary>
+      <div id="exp-ignored-list"></div>
+    </details>
+    <details class="exp-sec exp-ignored exp-rules" id="exp-rules-sec" style="display:none">
+      <summary>📚 כללי שיוך אוטומטי <span id="exp-rules-count"></span><small>ספק ← קטגוריה של הוצאה כללית. חשבונית חדשה מהספק משויכת לבד</small></summary>
+      <div id="exp-rules-list"></div>
+    </details>
   </div>
 
   <!-- ===== PAYMENTS DASHBOARD ===== -->
@@ -1121,20 +1168,6 @@ a.btn { text-decoration:none; }
   </div>
 </div>
 
-<!-- Convert Modal -->
-<div class="modal-overlay" id="modal-convert">
-  <div class="modal">
-    <h3>המרה להזמנת עבודה</h3>
-    <p>הכנס מספר הזמנת עבודה (אופציונלי):</p>
-    <input type="text" id="order-num-input" placeholder="למשל: HZ-2025-042" style="width:100%;margin-bottom:6px">
-    <p style="font-size:12px;color:#94a3b8">ניתן להשאיר ריק</p>
-    <div class="modal-actions" style="margin-top:14px">
-      <button class="btn btn-outline" onclick="closeModal('modal-convert')">ביטול</button>
-      <button class="btn btn-gold" id="btn-confirm-convert">המר להזמנה</button>
-    </div>
-  </div>
-</div>
-
 <!-- Send Modal -->
 <div class="modal-overlay" id="modal-send">
   <div class="modal" style="max-width:420px">
@@ -1308,14 +1341,14 @@ a.btn { text-decoration:none; }
     messagingSenderId: "325378459953",
     appId: "1:325378459953:web:6651c4b35ead5a59d10810"
   };
-  const CLOUD_KEYS = ['tw_quotes','tw_settings','tw_catalog','tw_materials','tw_fixed_costs','tw_expenses','tw_expenses_inbox'];
+  const CLOUD_KEYS = ['tw_quotes','tw_settings','tw_catalog','tw_materials','tw_fixed_costs','tw_expenses','tw_expenses_inbox','tw_exp_rules'];
   const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
   const _setItem = Storage.prototype.setItem;
   const _getItem = Storage.prototype.getItem;
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.1';
+  window.TW_APP_VERSION = '7.2';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1647,64 +1680,42 @@ function esc(v) { return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'
 // ================================================================
 // NAV — היסטוריה פנימית
 // ================================================================
-const navHistory = []; // stack of {screenId, label}
-
+// ההיסטוריה עצמה (pushState / popstate, כפתור חזרה, קישורים לחלונות) נמצאת בסקריפט "ניווט וחלונות" בסוף הקובץ
 const screenLabels = {
   'screen-list': 'רשימת הצעות',
   'screen-edit': 'עריכת הצעה',
   'screen-preview': 'תצוגה מקדימה',
   'screen-settings': 'הגדרות חברה',
   'screen-profit': 'ניתוח רווחיות',
-  'screen-payments': 'מעקב תשלומים',
+  'screen-payments': 'לוח בקרה',
+  'screen-expenses': 'הוצאות',
 };
+let _navPopping = false; // true בזמן שחזור מסך מההיסטוריה (לא מוסיפים רשומה חדשה)
 
 function showScreen(id, label, pushHistory) {
-  const current = document.querySelector('.screen.active');
-  if (pushHistory !== false && current && current.id !== id) {
-    navHistory.push({ screenId: current.id, label: screenLabels[current.id] || '' });
-  }
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
   window.scrollTo(0, 0);
   updateBreadcrumb(id, label);
+  if (window.twNav) window.twNav.commit();
 }
 
 function updateBreadcrumb(currentId) {
   const nav = document.getElementById('breadcrumb');
   const trail = document.getElementById('breadcrumb-trail');
-  const backBtn = document.getElementById('breadcrumb-back-btn');
-
-  if (currentId === 'screen-list') {
-    nav.style.display = 'none';
-    return;
-  }
+  if (currentId === 'screen-list') { nav.style.display = 'none'; return; }
   nav.style.display = 'flex';
-
-  // בנה פירורי לחם
-  const crumbs = [{ label: 'רשימת הצעות' }, ...navHistory.slice(1), { label: screenLabels[currentId] || '' }];
+  const crumbs = [{ label: 'רשימת הצעות' }, { label: screenLabels[currentId] || '' }];
   trail.innerHTML = crumbs.map((c, i) =>
     i === crumbs.length - 1
       ? `<span class="breadcrumb-item current">${c.label}</span>`
       : `<span class="breadcrumb-item">${c.label}</span><span class="breadcrumb-sep"> / </span>`
   ).join('');
-
-  backBtn.disabled = navHistory.length === 0;
 }
 
-function navBack() {
-  if (!navHistory.length) return;
-  const prev = navHistory.pop();
-  // הפעל את המסך הקודם בלי להוסיף להיסטוריה
-  if (prev.screenId === 'screen-list') { renderList(); }
-  if (prev.screenId === 'screen-settings') { loadSettingsForm(); }
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById(prev.screenId).classList.add('active');
-  window.scrollTo(0, 0);
-  updateBreadcrumb(prev.screenId);
-}
+function navBack() { if (window.twNavBackBtn) window.twNavBackBtn(); }
 
 function showList() {
-  navHistory.length = 0;
   renderList();
   showScreen('screen-list', '', false);
 }
@@ -2164,9 +2175,20 @@ function exportProfitabilityXlsx() {
     toast('לא הצלחתי לטעון את ספריית האקסל, ירד קובץ CSV במקום');
   });
 }
+// ארכיון: הצעה שתאריכה מלפני יותר מ-30 יום עוברת אוטומטית לארכיון (פתוחה / לא אושרה / שהומרה להזמנה). שום דבר לא נמחק.
+// "החזר מהארכיון" מסמן q.unarchived והיא חוזרת לרשימה הראשית. הזמנות עבודה (לשונית הזמנות) ומוני הסיכום לא מושפעים.
+const ARCHIVE_DAYS = 30;
+function isArchived(q) { return !q.unarchived && !!q.date && q.date < addDays(today(), -ARCHIVE_DAYS); }
+function unarchiveQuote(id) {
+  const q = quotes.find(x=>x.id===id); if (!q) return;
+  q.unarchived = true; q.unarchivedAt = today();
+  localStorage.setItem('tw_quotes', JSON.stringify(quotes));
+  toast('ההצעה חזרה לרשימה הראשית'); renderList();
+}
 function matchesFilter(q, f) {
   if (f==='all') return true;
-  if (f==='quotes') return true; // הכל ברשימה אחת: הצעות פתוחות קודם, אחר כך השאר
+  if (f==='archive') return isArchived(q);
+  if (f==='quotes') return !isArchived(q); // הכל ברשימה אחת: הצעות פתוחות קודם, אחר כך השאר
   if (f==='orders') return isOrderLike(q.status); // כל ההזמנות: פתוחות קודם (ממוין ברשימה), אחר כך השאר
   return q.status===f;
 }
@@ -2174,7 +2196,7 @@ function filterQuotes(f, el) {
   currentFilter = f;
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   if(el) el.classList.add('active');
-  const titles={all:'הכל',quotes:'הצעות – פתוחות קודם',orders:'הזמנות עבודה – פתוחות קודם',done:'בוצע',approved:'הזמנות עבודה',order:'הזמנות עבודה',cancelled:'הצעות שלא אושרו'};
+  const titles={all:'הכל',quotes:'הצעות – פתוחות קודם',archive:'🗄 ארכיון – הצעות מלפני יותר מ־30 יום (אפשר לפתוח, לחפש ולהחזיר)',orders:'הזמנות עבודה – פתוחות קודם',done:'בוצע',approved:'הזמנות עבודה',order:'הזמנות עבודה',cancelled:'הצעות שלא אושרו'};
   document.getElementById('list-title').textContent = titles[f]||'';
   renderList();
 }
@@ -2190,7 +2212,7 @@ function rejectQuote(id) {
 }
 function restoreQuote(id) {
   const q = quotes.find(x=>x.id===id); if (!q || q.status!=='cancelled') return;
-  q.status = 'sent'; delete q.rejectedAt;
+  q.status = 'sent'; delete q.rejectedAt; if (isArchived(q)) q.unarchived = true;
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   toast('ההצעה חזרה לרשימת ההצעות הפתוחות');
   const sc = document.getElementById('screen-preview');
@@ -2221,47 +2243,52 @@ function listAmountCell(q) {
 function renderList() {
   renderStats();
   const search = (document.getElementById('search-input')||{}).value?.toLowerCase()||'';
-  let list = quotes.filter(q=>matchesFilter(q, currentFilter));
+  let list = quotes.filter(q=>matchesFilter(q, currentFilter) || (search && currentFilter==='quotes' && isArchived(q)));
+  { const tb = document.getElementById('tab-archive'); if (tb) { const n = quotes.filter(isArchived).length; tb.textContent = '🗄 ארכיון' + (n ? ' (' + n + ')' : ''); } }
   if (search) list = list.filter(q=>(q.clientName||'').toLowerCase().includes(search)||(q.number||'').toLowerCase().includes(search)||(q.projectDesc||'').toLowerCase().includes(search));
   list = list.slice().reverse();
   const stageRank = { open:0, done:1, paid:2 };
   const quoteRank = q => isQuoteStatus(q.status) ? 0 : (isOrderLike(q.status) ? 1 : 2);
   if (currentFilter==='orders') list.sort((a,b) => (stageRank[orderStage(a)]||0) - (stageRank[orderStage(b)]||0)); // יציב: בכל קבוצה החדש קודם
-  if (currentFilter==='quotes') list.sort((a,b) => quoteRank(a) - quoteRank(b));
+  if (currentFilter==='quotes') list.sort((a,b) => (isArchived(a)?3:quoteRank(a)) - (isArchived(b)?3:quoteRank(b)));
+  if (currentFilter==='archive') list.sort((a,b) => quoteRank(a) - quoteRank(b));
   const tbody = document.getElementById('quotes-tbody');
   const empty = document.getElementById('empty-state');
   if (!list.length) { tbody.innerHTML=''; empty.style.display='block'; document.getElementById('quotes-table').style.display='none'; return; }
   empty.style.display='none'; document.getElementById('quotes-table').style.display='table';
   let lastGrp = null;
   const grpLabel = q => {
-    if (currentFilter==='quotes') return isQuoteStatus(q.status) ? 'הצעות פתוחות' : (isOrderLike(q.status) ? 'הצעות שהומרו להזמנה' : 'הצעות שלא אושרו');
+    if (currentFilter==='quotes' && isArchived(q)) return 'בארכיון (תוצאות חיפוש)';
+    if (currentFilter==='quotes' || currentFilter==='archive') return isQuoteStatus(q.status) ? 'הצעות פתוחות' : (isOrderLike(q.status) ? 'הצעות שהומרו להזמנה' : 'הצעות שלא אושרו');
     const st = orderStage(q); return st==='open' ? 'הזמנות פתוחות' : 'הזמנות שבוצעו / שולמו'; };
   tbody.innerHTML = list.map(q=>{
     let grp = '';
-    if (currentFilter==='orders' || currentFilter==='quotes') {
+    if (currentFilter==='orders' || currentFilter==='quotes' || currentFilter==='archive') {
       const g = grpLabel(q);
       if (g!==lastGrp) { lastGrp = g; grp = `<tr class="grp-row"><td colspan="7">${g} (${list.filter(x=>grpLabel(x)===g).length})</td></tr>`; }
     }
     return grp + `
     <tr>
       <td><strong>${q.number||'—'}</strong>${(q.order&&q.order.orderNumber||q.orderNumber)?`<br><small style="color:#92400e">הזמנה: ${q.order&&q.order.orderNumber||q.orderNumber}</small>`:''}</td>
-      <td><strong class="list-client" onclick="openPreview('${q.id}')">${q.clientName||'—'}</strong>${q.clientAddress?`<br><small style="color:#64748b">${q.clientAddress}</small>`:''}</td>
+      <td><strong class="list-client" data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openPreview('${q.id}')">${q.clientName||'—'}</strong>${q.clientAddress?`<br><small style="color:#64748b">${q.clientAddress}</small>`:''}</td>
       <td>${fmtDate(q.date)}</td>
       <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${q.projectDesc||'—'}</td>
       <td>${listAmountCell(q)}</td>
       <td>${isOrderLike(q.status) ? orderStageBadge(q) : statusBadge(q.status, q.id)}</td>
       <td>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
-          <button class="btn btn-outline btn-sm btn-doc" title="הצעת המחיר המקורית" onclick="openPreview('${q.id}','quote')">הצעה</button>
-          ${isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-doc" title="הזמנת עבודה" style="color:#92400e;border-color:#d6b48a" onclick="openPreview('${q.id}','order')">הזמנה</button>`:''}
+          <button class="btn btn-outline btn-sm btn-doc" title="הצעת המחיר המקורית (Ctrl + לחיצה: בחלון נפרד)" data-route="/preview/${q.id}/quote" onclick="openPreview('${q.id}','quote')">הצעה</button>
+          ${isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-doc" title="הזמנת עבודה (Ctrl + לחיצה: בחלון נפרד)" data-route="/preview/${q.id}/auto" style="color:#92400e;border-color:#d6b48a" onclick="openPreview('${q.id}','order')">הזמנה</button>`:''}
+          <button class="btn btn-outline btn-sm btn-icon" title="פתח בחלון נפרד" data-route="/preview/${q.id}/auto" onclick="twOpenWin(this.dataset.route)">⧉</button>
           <button class="btn btn-outline btn-sm btn-icon" title="עריכה" onclick="openEdit('${q.id}')">✏</button>
           <button class="btn btn-outline btn-sm btn-icon" title="שכפל" onclick="duplicateQuote('${q.id}')">📋</button>
-          ${!isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="המר להזמנת עבודה" onclick="openConvertModal('${q.id}')">📦</button>`:''}
+          ${!isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="המר להזמנת עבודה" onclick="convertToOrder('${q.id}')">📦</button>`:''}
           ${isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-doc" title="תוספות להזמנה" style="color:#92400e;border-color:#d6b48a" onclick="openAdditions('${q.id}')">תוספות${additionLinesOf(q).length?' ('+additionLinesOf(q).length+')':''}</button>`:''}
           ${isOrderLike(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="עריכת הזמנה" onclick="openOrderEdit('${q.id}')">📝</button>`:''}
           ${isOrderStatus(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="סמן כבוצע" onclick="openDoneModal('${q.id}')">✓</button>`:''}
           ${q.status==='done'?`<button class="btn btn-outline btn-sm btn-icon" title="עריכת סכום ביצוע" onclick="openDoneModal('${q.id}')">₪</button>`:''}
           ${isQuoteStatus(q.status)?`<button class="btn btn-outline btn-sm btn-doc" title="סמן כהצעה שלא אושרה" style="color:#b91c1c;border-color:#fca5a5" onclick="rejectQuote('${q.id}')">✗ לא אושר</button>`:''}
+ ${isArchived(q)?`<button class="btn btn-outline btn-sm btn-doc" title="החזר מהארכיון לרשימה הראשית" onclick="unarchiveQuote('${q.id}')">↩ מהארכיון</button>`:''}
           ${q.status==='cancelled'?`<button class="btn btn-outline btn-sm btn-doc" title="החזר לרשימת ההצעות הפתוחות" onclick="restoreQuote('${q.id}')">↩ החזר להצעה</button>`:''}
           <button class="btn btn-outline btn-sm btn-icon" title="מחק" style="color:#ef4444" onclick="openDeleteModal('${q.id}')">🗑</button>
         </div>
@@ -2699,7 +2726,7 @@ function openOrderEdit(id) {
   setEditMode('order');
   currentEditId = id;
   document.getElementById('edit-title').textContent = 'עריכת הזמנת עבודה – ' + (q.number||'') + (q.clientName ? ' / ' + q.clientName : '');
-  document.getElementById('o-number').value = o.orderNumber || q.orderNumber || '';
+  document.getElementById('o-number').value = o.orderNumber || q.orderNumber || q.number || '';
   document.getElementById('o-date').value = o.date || '';
   document.getElementById('o-hint').textContent = 'השינויים כאן משפיעים רק על הזמנת העבודה. הצעת המחיר המקורית נשארת קבועה (סכום ההצעה: ' + fmt(q.total) + '). אפשר לראות אותה בתצוגה המקדימה ← "הצג הצעה מקורית".';
   document.getElementById('o-status').value = (q.status==='approved' ? 'order' : (q.status==='done' && q.paid ? 'paid' : q.status));
@@ -2726,7 +2753,7 @@ function openOrderEdit(id) {
 function saveOrderEdit(andPreview) {
   const idx = quotes.findIndex(q=>q.id===currentEditId); if (idx===-1) return;
   const it = readItemsAndTotals();
-  const on = document.getElementById('o-number').value.trim();
+  const on = ((quotes[idx].order && quotes[idx].order.orderNumber) || quotes[idx].orderNumber || '').trim(); // קבוע: לא נערך ידנית
   const prev = quotes[idx].order || {};
   const doc = {
     clientName: document.getElementById('f-client-name').value.trim(),
@@ -2828,19 +2855,17 @@ document.getElementById('btn-confirm-delete').onclick = function() {
 // ================================================================
 // CONVERT
 // ================================================================
-let convertTargetId=null;
-function openConvertModal(id) { convertTargetId=id; document.getElementById('order-num-input').value=''; openModal('modal-convert'); }
-document.getElementById('btn-confirm-convert').onclick = function() {
-  const idx=quotes.findIndex(q=>q.id===convertTargetId); if(idx===-1) return;
+// המרה להזמנת עבודה: בלי חלון. מספר ההזמנה תמיד כמו מספר ההצעה (נקבע אוטומטית)
+function convertToOrder(id) {
+  const idx=quotes.findIndex(q=>q.id===id); if(idx===-1) return;
   quotes[idx].status='order';
-  const on=document.getElementById('order-num-input').value.trim();
-  if(on) quotes[idx].orderNumber=on;
+  if (!quotes[idx].orderNumber && quotes[idx].number) quotes[idx].orderNumber = quotes[idx].number; // הזמנות קיימות עם מספר אחר לא משתנות
   if (!quotes[idx].order) quotes[idx].order = snapshotOrder(quotes[idx]);
-  if (on) quotes[idx].order.orderNumber = on;
+  if (!quotes[idx].order.orderNumber) quotes[idx].order.orderNumber = quotes[idx].orderNumber || '';
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
-  closeModal('modal-convert'); toast('הומרה להזמנת עבודה ✓ – אפשר לערוך את ההזמנה (📝)');
-  if(currentPreviewId===convertTargetId) openPreview(convertTargetId, 'order'); else renderList();
-};
+  toast('הומרה להזמנת עבודה ✓ – אפשר לערוך את ההזמנה (📝)');
+  if(currentPreviewId===id) openPreview(id, 'order'); else renderList();
+}
 
 // ================================================================
 // MARK AS DONE / ACTUAL AMOUNT
@@ -3013,7 +3038,7 @@ function buildPreviewDoc(q0, targetId, view) {
 
     <div class="doc-title-section">
       <div>
-        <h2>${isOrder?'הזמנת עבודה':'הצעת מחיר'}${isOrder&&q.orderNumber?` <span class="doc-order-badge">מס' ${q.orderNumber}</span>`:''}</h2>
+        <h2>${isOrder?'הזמנת עבודה':'הצעת מחיר'}${isOrder&&q.orderNumber&&q.orderNumber!==q.number?` <span class="doc-order-badge">מס' ${q.orderNumber}</span>`:''}</h2>
         ${q.projectDesc?`<div style="color:#64748b;font-size:14px;margin-top:4px">${q.projectDesc}</div>`:''}
       </div>
       <div class="doc-meta-box">
@@ -3149,7 +3174,7 @@ function buildCombinedDoc(q0, targetId, mode) {
     </div>
     <div class="doc-title-section">
       <div>
-        <h2>${isSummary?'סיכום פרויקט':'הזמנה + תוספות'}${q.orderNumber?` <span class="doc-order-badge">מס' ${esc(q.orderNumber)}</span>`:''}</h2>
+        <h2>${isSummary?'סיכום פרויקט':'הזמנה + תוספות'}${q.orderNumber&&q.orderNumber!==q.number?` <span class="doc-order-badge">מס' ${esc(q.orderNumber)}</span>`:''}</h2>
         ${q.projectDesc?`<div style="color:#64748b;font-size:14px;margin-top:4px">${esc(q.projectDesc)}</div>`:''}
       </div>
       <div class="doc-meta-box">
@@ -3412,49 +3437,86 @@ function setPaidTotal(q, total) {
 }
 // שורה קטנה ברשימת ההזמנות (רק להזמנה שבוצעה)
 function payLine(q) {
-  if (q.status !== 'done') return '';
+  if (!isOrderLike(q.status)) return '';
+  if (q.status !== 'done' && !receiptsOf(q).length) return '';
   const i = payInfo(q);
   if (i.due > 0 && i.bal <= 0.005) return `<small style="color:#166534">שולם במלואו ✓</small>`;
   return `<small style="color:#92400e">${i.rec>0?'שולם '+fmt(i.rec)+' · ':''}יתרה: ${fmt(i.bal)}</small>`;
 }
-// ---------- תשלום בתוך ההזמנה (רק אחרי "בוצע") ----------
+// ---------- תשלומים בתוך ההזמנה (מרגע שהצעה הפכה להזמנה) ----------
+// כל תשלום = שורה: תאריך, סכום, הערה (מקדמה / תשלום / תשלום סופי). הנתונים נשמרים ב-q.payments.receipts
+const PAY_NOTES = ['מקדמה', 'תשלום', 'תשלום סופי'];
+function payTotalsHtml(q) {
+  const i = payInfo(q), paidFull = i.due > 0 && i.bal <= 0.005;
+  const actualDiff = Math.abs(i.due - grandTotal(q)) > 0.005;
+  return `<div class="pay-eq"><span>הזמנה <b>${fmtS(orderTotal(q))}</b></span><span>+ תוספות <b>${fmtSigned(additionsGross(q))}</b></span><span>= סה"כ <b id="pp-due">${fmtS(grandTotal(q))}</b></span></div>
+    ${actualDiff ? `<div class="pay-eq" style="margin-top:-4px"><span>סכום ביצוע בפועל <b>${fmtS(i.due)}</b> (לפיו מחושבת היתרה)</span></div>` : ''}
+    <div class="dash-cards pay-cards" style="margin-bottom:12px">
+      <div class="dash-card gold"><small>שולם</small><b id="pp-rec" style="color:#166534">${fmtS(i.rec)}</b></div>
+      <div class="dash-card ${paidFull?'':'red'}"><small>יתרה</small><b id="pp-bal">${paidFull?'שולם במלואו ✓':fmtS(i.bal)}</b></div>
+    </div>`;
+}
 function renderPaymentsPanel(q) {
   const el = document.getElementById('payments-panel'); if (!el) return;
-  const show = !!(q && q.status==='done' && previewView!=='quote');
+  const show = !!(q && isOrderLike(q.status) && previewView!=='quote');
   el.style.display = show ? '' : 'none';
   if (!show) { el.innerHTML = ''; return; }
+  normalizePaid(q);
   const i = payInfo(q);
   const paidFull = i.due > 0 && i.bal <= 0.005;
-  const list = receiptsOf(q).slice().sort((a,b) => (b.date||'').localeCompare(a.date||''));
+  const list = receiptsOf(q).slice().sort((a,b) => (a.date||'').localeCompare(b.date||''));
   el.innerHTML = `
-    <h3 style="font-size:17px;color:#1a3a2a;margin-bottom:10px;border-bottom:2px solid #d4af6a;padding-bottom:6px">💰 תשלום</h3>
-    <div class="dash-cards pay-cards" style="margin-bottom:12px">
-      <div class="dash-card"><small>סה"כ לתשלום (כולל תוספות)</small><b id="pp-due">${fmtS(i.due)}</b></div>
-      <div class="dash-card gold"><small>שולם עד כה</small><b id="pp-rec" style="color:#166534">${fmtS(i.rec)}</b></div>
-      <div class="dash-card ${paidFull?'':'red'}"><small>יתרה</small><b id="pp-bal">${paidFull?'שולם במלואו ✓':fmtS(i.bal)}</b></div>
-    </div>
-    <div class="pay-row">
-      <label for="pp-paid"><b>כמה שולם עד כה (₪)</b></label>
-      <input type="number" id="pp-paid" min="0" step="0.01" value="${i.rec?round2(i.rec):''}" placeholder="0" style="width:130px" onkeydown="if(event.key==='Enter'){this.blur()}" onchange="updPaidTotal(this.value)">
-      <button class="btn btn-outline btn-sm" onclick="openPayModal('${q.id}')">➕ הוסף תשלום</button>
+    <div class="card-title">💰 תשלומים</div>
+    <div id="pay-totals">${payTotalsHtml(q)}</div>
+    <datalist id="pay-notes">${PAY_NOTES.map(n => `<option value="${n}">`).join('')}</datalist>
+    <div id="pay-list">${list.length ? list.map(r => `<div class="pay-line" data-rid="${r.id}">
+      <input type="date" value="${esc(r.date||'')}" onchange="updReceipt('${r.id}','date',this.value)" title="תאריך">
+      <input type="number" min="0" step="0.01" value="${r.amount?round2(r.amount):''}" placeholder="סכום ₪" onchange="updReceipt('${r.id}','amount',this.value)" class="pl-amt" title="סכום">
+      <input type="text" list="pay-notes" value="${esc(r.note||'')}" placeholder="הערה (מקדמה / תשלום / תשלום סופי)" onchange="updReceipt('${r.id}','note',this.value)" class="pl-note">
+      <button title="מחק תשלום" onclick="delReceipt('${r.id}')" class="pl-del">×</button></div>`).join('') : '<p style="text-align:center;color:#94a3b8;padding:6px 0 10px;margin:0">עדיין לא נרשמו תשלומים</p>'}</div>
+    <div class="pay-row" style="margin-top:8px">
+      <button class="btn btn-outline btn-sm" id="btn-add-payment" onclick="addPaymentRow('${q.id}')">➕ הוסף תשלום</button>
       ${paidFull?'':`<button class="btn btn-gold btn-sm" onclick="payAllNow('${q.id}')">✓ שולם הכול</button>`}
-    </div>
-    ${list.length ? `<details style="margin-top:6px"><summary style="cursor:pointer;color:#64748b;font-size:13px">פירוט התשלומים (${list.length})</summary>
-      ${list.map(r => `<div class="pay-rec"><span>✓ ${fmtDate(r.date)} · <b>${fmtS(r.amount)}</b></span><button title="מחק" onclick="delReceipt('${r.id}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:17px">×</button></div>`).join('')}</details>` : ''}`;
+    </div>`;
 }
-function updPaidTotal(v) {
-  const q = currentPreviewQuote(); if (!q) return;
-  const val = parseFloat(v); const num = isNaN(val) ? 0 : val;
-  if (num < 0) { toast('הסכום לא יכול להיות שלילי'); renderPaymentsPanel(q); return; }
-  if (num > dueTotal(q) + 0.005 && !confirm('הסכום (' + fmt(num) + ') גבוה מסה"כ ההזמנה (' + fmt(dueTotal(q)) + '). לשמור בכל זאת?')) { renderPaymentsPanel(q); return; }
-  setPaidTotal(q, num);
+// מעדכנים רק את הסכומים (בלי לצייר מחדש, כדי לא לאבד מיקום בשדה)
+function refreshPayTotals(q) { const t = document.getElementById('pay-totals'); if (t) t.innerHTML = payTotalsHtml(q); }
+function savePayChange(q, msgOnPaid) {
+  syncPaid(q);
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
-  toast(q.paid ? 'נשמר. ההזמנה שולמה במלואה ✓' : 'נשמר ✓ יתרה: ' + fmt(balanceOf(q)));
-  afterPayChange(q.id);
+  refreshPayTotals(q);
+}
+function addPaymentRow(id) {
+  const q = quotes.find(x => x.id===id); if (!q) return;
+  normalizePaid(q);
+  payCreate(q).receipts = receiptsOf(q).filter(r => (Number(r.amount)||0) > 0); // שורות ריקות ישנות נעלמות
+  const first = receiptsOf(q).length === 0;
+  const rid = genId();
+  q.payments.receipts.push({ id: rid, date: today(), amount: 0, method: '', note: first ? 'מקדמה' : 'תשלום' });
+  localStorage.setItem('tw_quotes', JSON.stringify(quotes));
+  renderPaymentsPanel(q);
+  const inp = document.querySelector('#pay-list .pay-line[data-rid="'+rid+'"] .pl-amt'); if (inp) inp.focus();
+}
+function updReceipt(rid, field, val) {
+  const q = currentPreviewQuote(); if (!q) return;
+  const r = receiptsOf(q).find(x => x.id===rid); if (!r) return;
+  if (field==='amount') {
+    let n = parseFloat(val); if (isNaN(n)) n = 0;
+    if (n < 0) { toast('הסכום לא יכול להיות שלילי'); renderPaymentsPanel(q); return; }
+    const others = receiptsTotal(q) - (Number(r.amount)||0);
+    if (others + n > dueTotal(q) + 0.005 && !confirm('סך התשלומים (' + fmt(others + n) + ') גבוה מסה"כ ההזמנה (' + fmt(dueTotal(q)) + '). לשמור בכל זאת?')) { renderPaymentsPanel(q); return; }
+    r.amount = round2(n);
+  } else if (field==='date') r.date = val || today();
+  else r.note = String(val||'').trim();
+  savePayChange(q);
+  if (field==='amount') toast(q.paid ? 'נשמר. ההזמנה שולמה במלואה ✓' : 'נשמר ✓ יתרה: ' + fmt(balanceOf(q)));
 }
 function payAllNow(id) {
   const q = quotes.find(x => x.id===id); if (!q) return;
+  normalizePaid(q);
+  q.payments.receipts = receiptsOf(q).filter(r => (Number(r.amount)||0) > 0);
   markPaidInFull(q);
+  const last = receiptsOf(q)[receiptsOf(q).length-1]; if (last && last.note==='סומן כשולם במלואו') last.note = receiptsOf(q).length>1 ? 'תשלום סופי' : 'תשלום';
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   toast('סומן: שולם במלואו ✓'); afterPayChange(id);
 }
@@ -3509,21 +3571,24 @@ function openOrderPayments(id) {
 function renderPayments() {
   const body = document.getElementById('payments-body'); if (!body) return;
   const openOrders = quotes.filter(q => orderStage(q)==='open').sort((a,b) => (execDateOf(a)||'9999').localeCompare(execDateOf(b)||'9999') || (a.number||'').localeCompare(b.number||''));
-  const debts = quotes.filter(q => q.status==='done' && balanceOf(q) > 0.005).sort((a,b) => (a.executedAt||'').localeCompare(b.executedAt||''));
+  // יתרות: הזמנות שבוצעו וטרם שולמו במלואן + הזמנות פתוחות ששולם בהן משהו (מקדמה) ועוד נשארה יתרה
+  const partialOpen = openOrders.filter(q => receiptsTotal(q) > 0 && balanceOf(q) > 0.005);
+  const doneDebts = quotes.filter(q => q.status==='done' && balanceOf(q) > 0.005).sort((a,b) => (a.executedAt||'').localeCompare(b.executedAt||''));
+  const debts = partialOpen.concat(doneDebts);
   const sum = (list, f) => round2(list.reduce((t,q) => t + f(q), 0));
-  const openTotal = sum(openOrders, grandTotal);
+  const openTotal = sum(openOrders, grandTotal), openBal = sum(openOrders, balanceOf), doneBal = sum(doneDebts, balanceOf);
   const dueSum = sum(debts, dueTotal), paidSum = sum(debts, q => payInfo(q).rec), balSum = sum(debts, balanceOf);
   const who = q => `<b>${esc(payClientName(q))}</b>${payProjectName(q)?`<small>${esc(payProjectName(q))}</small>`:''}`;
   const t1 = `<div class="dash-sec"><h3><span>📦 הזמנות פתוחות</span><span style="font-size:13px;color:#64748b;font-weight:400">אושרו וטרם בוצעו · ${openOrders.length}</span></h3>
-    ${openOrders.length ? `<div class="dash-tw"><table class="dash-table"><thead><tr><th>לקוח / פרויקט</th><th>מועד ביצוע</th><th class="n">סכום</th></tr></thead><tbody>
-      ${openOrders.map(q => `<tr onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}</td><td>${execDateOf(q)?fmtDate(execDateOf(q)):'—'}</td><td class="n">${fmtS(grandTotal(q))}</td></tr>`).join('')}
-      </tbody><tfoot><tr><td colspan="2">סה"כ</td><td class="n">${fmtS(openTotal)}</td></tr></tfoot></table></div>` : '<p class="dash-empty">אין הזמנות פתוחות</p>'}</div>`;
-  const t2 = `<div class="dash-sec"><h3><span>🧾 יתרות לתשלום</span><span style="font-size:13px;color:#64748b;font-weight:400">בוצעו וטרם שולמו במלואן · ${debts.length}</span></h3>
+    ${openOrders.length ? `<div class="dash-tw"><table class="dash-table"><thead><tr><th>לקוח / פרויקט</th><th>מועד ביצוע</th><th class="n">סכום</th><th class="n">שולם</th></tr></thead><tbody>
+      ${openOrders.map(q => `<tr data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}</td><td>${execDateOf(q)?fmtDate(execDateOf(q)):'—'}</td><td class="n">${fmtS(grandTotal(q))}</td><td class="n" style="color:#166534">${receiptsTotal(q)>0?fmtS(receiptsTotal(q)):'—'}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="2">סה"כ</td><td class="n">${fmtS(openTotal)}</td><td class="n">${fmtS(sum(openOrders, receiptsTotal))}</td></tr></tfoot></table></div>` : '<p class="dash-empty">אין הזמנות פתוחות</p>'}</div>`;
+  const t2 = `<div class="dash-sec"><h3><span>🧾 יתרות לתשלום</span><span style="font-size:13px;color:#64748b;font-weight:400">בוצעו וטרם שולמו במלואן, או שכבר שולמה בהן מקדמה · ${debts.length}</span></h3>
     ${debts.length ? `<div class="dash-tw"><table class="dash-table"><thead><tr><th>לקוח / פרויקט</th><th class="n">סה"כ</th><th class="n">שולם</th><th class="n">יתרה</th></tr></thead><tbody>
-      ${debts.map(q => { const i = payInfo(q); return `<tr onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}</td><td class="n">${fmtS(i.due)}</td><td class="n" style="color:#166534">${i.rec>0?fmtS(i.rec):'—'}</td><td class="n" style="color:#b91c1c;font-weight:700">${fmtS(i.bal)}</td></tr>`; }).join('')}
+      ${debts.map(q => { const i = payInfo(q); return `<tr data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}${q.status!=='done'?' <span class="pstate partial" style="font-size:11px">פתוחה</span>':''}</td><td class="n">${fmtS(i.due)}</td><td class="n" style="color:#166534">${i.rec>0?fmtS(i.rec):'—'}</td><td class="n" style="color:#b91c1c;font-weight:700">${fmtS(i.bal)}</td></tr>`; }).join('')}
       </tbody><tfoot><tr><td>סה"כ</td><td class="n">${fmtS(dueSum)}</td><td class="n">${fmtS(paidSum)}</td><td class="n">${fmtS(balSum)}</td></tr></tfoot></table></div>` : '<p class="dash-empty">אין יתרות פתוחות 🎉</p>'}</div>`;
-  const grand = `<div class="dash-grand"><small>סה"כ צפוי להיכנס</small><b>${fmtS(round2(openTotal + balSum))}</b>
-    <span>הזמנות פתוחות ${fmtS(openTotal)} + יתרות לתשלום ${fmtS(balSum)}</span></div>`;
+  const grand = `<div class="dash-grand"><small>סה"כ צפוי להיכנס</small><b>${fmtS(round2(openBal + doneBal))}</b>
+    <span>יתרה בהזמנות פתוחות ${fmtS(openBal)} + יתרות שבוצעו ${fmtS(doneBal)}</span></div>`;
   body.innerHTML = t1 + t2 + grand;
 }
 
@@ -3578,10 +3643,17 @@ function pdfFileName(q, isOrder) {
   return base + '.pdf';
 }
 // Chrome ב-Windows מקודד שמות קבצים עבריים ב-UTF-8, ו-WhatsApp Desktop קורא אותם כ-Latin-1 (mojibake).
-// לשיתוף בלבד משתמשים בשם ASCII. OneDrive, הורדה וצירוף למייל נשארים בעברית.
+// לשיתוף ב-Windows במחשב בלבד משתמשים בשם ASCII (בטלפון השם בעברית). OneDrive, הורדה וצירוף למייל נשארים בעברית.
 function shareFileName(q, kind) {
-  const num = String((q && q.number) || 'file').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'file';
   const k = kind===true ? 'order' : (kind===false || !kind ? 'quote' : kind);
+  // וואטסאפ דסקטופ ב-Windows מקלקל שם עברי: נשאר ASCII. בטלפון (אנדרואיד / iPhone) ובשאר המערכות שם בעברית
+  const winDesktop = /Windows/i.test(navigator.userAgent) && !(typeof isMobileDevice === 'function' && isMobileDevice());
+  if (!winDesktop) {
+    const label = ({ additions:'הזמנה + תוספות', summary:'סיכום פרויקט', order:'הזמנת עבודה' }[k]) || 'הצעת מחיר';
+    const num = String((q && q.number) || '').replace(/[\\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '') || 'ללא-מספר';
+    return label + ' ' + num + '.pdf';
+  }
+  const num = String((q && q.number) || 'file').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'file';
   return ({ additions:'TouchWood-Additions-', summary:'TouchWood-Summary-', order:'TouchWood-Order-' }[k] || 'TouchWood-Quote-') + num + '.pdf';
 }
 // fit: אם המסמך עולה על עמוד אחד בפחות מ-fit (למשל 1.3 = עד 30%) מקטינים אותו כך שייכנס לעמוד אחד
@@ -4462,6 +4534,60 @@ function expSave() {
   localStorage.setItem('tw_expenses', JSON.stringify(expenses));
   expUpdateBadge();
 }
+// ---------- כללי ספק → קטגוריה (נלמדים מהוצאות כלליות בלבד; מסונכרנים לענן כמו שאר הנתונים) ----------
+let expRules = {};
+try { expRules = JSON.parse(localStorage.getItem('tw_exp_rules') || '{}') || {}; if (Array.isArray(expRules) || typeof expRules !== 'object') expRules = {}; } catch(e) { expRules = {}; }
+if (typeof BACKUP_KEYS !== 'undefined' && !BACKUP_KEYS.includes('tw_exp_rules')) BACKUP_KEYS.push('tw_exp_rules');
+function expRulesSave() { localStorage.setItem('tw_exp_rules', JSON.stringify(expRules)); }
+function expRuleFor(supplier) { return expRules[expNorm(supplier)] || null; }
+// משייך לפי הכלל: ממתינות של הספק + כאלה ששויכו אוטומטית בעבר (ידניות לא נוגעים). מחזיר כמה שונו
+function expApplyRule(k) {
+  const r = expRules[k]; if (!r) return 0; let n = 0;
+  expLive().forEach(x => {
+    if (expNorm(x.supplier) !== k) return;
+    const pend = x.status !== 'assigned' && x.status !== 'ignored';
+    const autoNow = x.status === 'assigned' && x.auto;
+    if (!pend && !autoNow) return;
+    if (autoNow && x.assign && x.assign.kind === 'general' && x.assign.cat === r.cat) return;
+    x.assign = { kind:'general', cat:r.cat }; x.status = 'assigned'; x.auto = true; x.assignedAt = Date.now(); n++;
+  });
+  return n;
+}
+// נקרא כשמשייכים הוצאה כללית ידנית: לומד / מעדכן כלל ומחיל על הממתינות של הספק
+function expLearnRule(e) {
+  if (!e || !e.assign || e.assign.kind !== 'general' || !e.assign.cat || !expNorm(e.supplier)) return;
+  const k = expNorm(e.supplier), old = expRules[k];
+  expRules[k] = { supplier: (old && old.supplier) || e.supplier, cat: e.assign.cat, updatedAt: Date.now() };
+  const n = expApplyRule(k);
+  expRulesSave(); expSave();
+  const msg = (old && old.cat === e.assign.cat ? '' : (old ? 'הכלל עודכן: ' : 'נשמר כלל: ')) + (old && old.cat === e.assign.cat ? '' : e.supplier + ' ← ' + e.assign.cat + ' · חשבוניות הבאות ישויכו אוטומטית') + (n ? (old && old.cat === e.assign.cat ? '' : ' · ') + n + ' ממתינות שויכו' : '');
+  if (msg) setTimeout(() => toast(msg), 60);
+}
+function expRuleChange(k, cat) {
+  if (!expRules[k] || !cat) return;
+  expRules[k].cat = cat; expRules[k].updatedAt = Date.now();
+  const n = expApplyRule(k); expRulesSave(); expSave(); renderExpenses(); refreshExpPanelIfPreview();
+  toast('הכלל עודכן' + (n ? ' · ' + n + ' הוצאות עודכנו' : ''));
+}
+function expRuleDelete(k) {
+  const r = expRules[k]; if (!r) return;
+  if (!confirm('למחוק את הכלל "' + r.supplier + ' ← ' + r.cat + '"?\nהוצאות שכבר שויכו נשארות כמו שהן, וחשבוניות חדשות מהספק יחכו לשיוך שלך.')) return;
+  delete expRules[k]; expRulesSave(); renderExpenses(); toast('הכלל נמחק');
+}
+function renderExpRules() {
+  const keys = Object.keys(expRules).sort((a,b) => expRules[a].supplier.localeCompare(expRules[b].supplier, 'he'));
+  const sec = document.getElementById('exp-rules-sec'); if (!sec) return;
+  sec.style.display = keys.length ? '' : 'none';
+  document.getElementById('exp-rules-count').textContent = keys.length ? '(' + keys.length + ')' : '';
+  document.getElementById('exp-rules-list').innerHTML = keys.map(k => {
+    const r = expRules[k];
+    const n = expLive().filter(x => x.status === 'assigned' && x.auto && expNorm(x.supplier) === k).length;
+    const cats = EXP_GENERAL_CATS.includes(r.cat) ? EXP_GENERAL_CATS : [r.cat, ...EXP_GENERAL_CATS];
+    return `<div class="exp-rule"><div class="rs">${esc(r.supplier)}<small>${n ? n + ' הוצאות שויכו אוטומטית' : 'עוד לא שויכו אוטומטית חשבוניות'}</small></div>
+      <select data-k="${esc(k)}" onchange="expRuleChange(this.dataset.k,this.value)">${cats.map(c => `<option${c===r.cat?' selected':''}>${esc(c)}</option>`).join('')}</select>
+      <button class="btn btn-outline btn-sm" style="color:#b91c1c" data-k="${esc(k)}" onclick="expRuleDelete(this.dataset.k)">✕ מחק</button></div>`;
+  }).join('');
+}
 // מיזוג תיבת הקלט (ייבוא אוטומטי): פריט שכבר קיים (גם אם נמחק) לא נכנס שוב
 function expMergeInbox(save) {
   let added = 0;
@@ -4472,7 +4598,7 @@ function expMergeInbox(save) {
     const key = it.key || expKey(it.supplier, it.number, it.date, it.total);
     if (have.has(key)) return;
     have.add(key);
-    expenses.push(expFromImport(it, key, 'import'));
+    expenses.push(expAutoAssignNew(expFromImport(it, key, 'import')));
     added++;
   });
   if (added) expDirty = true;
@@ -4484,10 +4610,16 @@ function expFromImport(it, key, source) {
     total: +it.total || 0, vat: +it.vat || 0, isCredit: (+it.total||0) < 0 || !!it.isCredit, pdfUrl: it.pdfUrl || '', driveId: it.driveId || '',
     hintProject: it.hintProject || '', hintWhy: it.hintWhy || '', status: 'pending', assign: null, source: source || 'import', createdAt: Date.now() };
 }
+// חשבונית חדשה מספק עם כלל: משויכת אוטומטית (ומסומנת, אפשר לשנות)
+function expAutoAssignNew(e) {
+  const r = expRuleFor(e.supplier);
+  if (r) { e.assign = { kind:'general', cat:r.cat }; e.status = 'assigned'; e.auto = true; e.assignedAt = Date.now(); }
+  return e;
+}
 window.twOnCloudReady = function() { try { expMergeInbox(true); expUpdateBadge(); if (document.getElementById('screen-expenses').classList.contains('active')) renderExpenses(); } catch(e) {} };
 expMergeInbox(false); // בהפעלה: רק בזיכרון. השמירה אחרי שהענן נטען, כדי לא לדרוס שינויים
 function expLive() { return expenses.filter(e => !e.deleted); }
-function expPendingList() { return expLive().filter(e => e.status !== 'assigned').sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1); }
+function expPendingList() { return expLive().filter(e => e.status !== 'assigned' && e.status !== 'ignored').sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1); }
 function expUpdateBadge() {
   const n = expPendingList().length;
   const b = document.getElementById('exp-nav-badge'); if (!b) return;
@@ -4517,7 +4649,8 @@ function expAssignOptions(selected, placeholder) {
   const opt = (v, t) => `<option value="${esc(v)}"${v===selected?' selected':''}>${esc(t)}</option>`;
   let h = placeholder ? `<option value="">${esc(placeholder)}</option>` : '';
   if (p.orders.length) h += '<optgroup label="פרויקטים (הזמנות עבודה)">' + p.orders.map(q => opt('p:'+q.number, expProjLabel(q.number) + (orderStage(q)!=='open' ? ' (בוצע)' : ''))).join('') + '</optgroup>';
-  if (p.openQuotes.length) h += '<optgroup label="הצעות שעוד לא הפכו להזמנה">' + p.openQuotes.map(q => opt('p:'+q.number, expProjLabel(q.number))).join('') + '</optgroup>';
+  // רק הזמנות עבודה: לא קונים חומרים להצעה שלא הפכה להזמנה. שיוך קיים להצעה (אם יש) עדיין מוצג
+  if (selected && selected.startsWith('p:') && !p.orders.some(q => 'p:'+q.number === selected)) h += '<optgroup label="שיוך קיים (לא הזמנת עבודה)">' + opt(selected, expProjLabel(selected.slice(2))) + '</optgroup>';
   h += '<optgroup label="הוצאה כללית (לא קשורה לפרויקט)">' + EXP_GENERAL_CATS.map(c => opt('g:'+c, 'כללית · ' + c)).join('') + '</optgroup>';
   return h;
 }
@@ -4558,7 +4691,7 @@ function expSuggest(e) {
     return out;
   }
   // כמה הזמנות פתוחות / אף אחת: שם או כתובת הלקוח בחשבונית
-  if (e.hintProject && quotes.some(q => q.number === e.hintProject)) {
+  if (e.hintProject && quotes.some(q => q.number === e.hintProject && isOrderLike(q.status))) {
     out.kind = 'project'; out.cat = out.cat || 'חומרים'; out.number = e.hintProject;
     out.why = (basis ? basis + ' + ' : '') + (e.hintWhy || 'שם או כתובת הלקוח מופיעים בחשבונית');
     return out;
@@ -4578,7 +4711,8 @@ function expSuggText(s) {
 // ---------- שיוך ----------
 function expSetAssign(id, assign) {
   const e = expenses.find(x => x.id === id); if (!e) return;
-  e.assign = assign; e.status = 'assigned'; e.assignedAt = Date.now();
+  e.assign = assign; e.status = 'assigned'; e.assignedAt = Date.now(); delete e.auto;
+  if (assign.kind === 'general') expLearnRule(e); // רק הוצאה כללית לומדת כלל. שיוך לפרויקט לא
   expSave(); renderExpenses(); refreshExpPanelIfPreview();
 }
 function expApprove(id) {
@@ -4599,13 +4733,27 @@ function expPick(id, val) {
     expSetAssign(id, { kind:'project', cat, parts:[{ number: val.slice(2), amount: e.total }] }); toast('שויך ✓');
   }
 }
+// התעלם מחשבונית: יוצאת מהממתינות ומהספירה, לא נספרת בשום פרויקט, וחוזרת רק בשחזור ידני
+function expIgnore(id) {
+  const e = expenses.find(x => x.id === id); if (!e) return;
+  e.status = 'ignored'; e.assign = null; e.ignoredAt = Date.now();
+  expSave(); renderExpenses(); refreshExpPanelIfPreview();
+  toast('התעלמת מהחשבונית. אפשר לשחזר אותה למטה');
+}
+function expRestore(id) {
+  const e = expenses.find(x => x.id === id); if (!e) return;
+  e.status = 'pending'; e.assign = null; delete e.ignoredAt;
+  expSave(); renderExpenses(); refreshExpPanelIfPreview();
+  toast('החשבונית חזרה לממתינות לשיוך');
+}
 function expUnassign(id) {
   const e = expenses.find(x => x.id === id); if (!e) return;
-  e.status = 'pending'; e.assign = null; expSave(); renderExpenses(); refreshExpPanelIfPreview();
+  e.status = 'pending'; e.assign = null; delete e.auto; expSave(); renderExpenses(); refreshExpPanelIfPreview();
 }
 function expAssignLabel(e) {
   const a = e.assign; if (!a) return '';
-  if (a.kind === 'general') return `<span class="exp-chip gen">כללית</span> ${esc(a.cat||'')}`;
+  const autoChip = e.auto ? ' <span class="exp-chip auto" title="שויכה לפי כלל הספק. אפשר לשנות בעריכה">שויך אוטומטית</span>' : '';
+  if (a.kind === 'general') return `<span class="exp-chip gen">כללית</span> ${esc(a.cat||'')}${autoChip}`;
   const parts = (a.parts||[]);
   return parts.map(p => `<span class="exp-chip">${esc(p.number)}</span> ${esc((quotes.find(q=>q.number===p.number)||{}).clientName||'')}${parts.length>1?` <small>(${expFmt(p.amount)})</small>`:''}`).join('<br>') + `<small>${esc(a.cat||'')}${parts.length>1?' · פוצל':''}</small>`;
 }
@@ -4660,14 +4808,35 @@ function expRefresh() {
   else { expMergeInbox(true); renderExpenses(); toast('עודכן'); }
 }
 function expMonthLabel(ym) { const [y,m] = ym.split('-'); const names = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר']; return names[(+m||1)-1] + ' ' + y; }
+function expMonthOf(e) { return (e.date||'').slice(0,7); }
+// קיבוץ לפי חודש תאריך החשבונית, החדש קודם ("ללא תאריך" בסוף)
+function expGroupByMonth(list) {
+  const g = {};
+  list.forEach(e => { const m = expMonthOf(e); (g[m] = g[m] || []).push(e); });
+  return Object.keys(g).sort((x,y) => (x||'') < (y||'') ? 1 : -1).sort((x,y) => (x?0:1) - (y?0:1))
+    .map(m => ({ m, label: m ? expMonthLabel(m) : 'ללא תאריך', items: g[m].slice().sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1) }));
+}
+function expMonthHead(g) {
+  const sum = g.items.reduce((t,e) => t + (+e.total||0), 0);
+  return `<div class="exp-mhead" data-month="${g.m}"><span class="mn">${g.label}</span><span class="mc">${g.items.length} ${g.items.length===1?'הוצאה':'הוצאות'}</span><span class="mt">${expFmt(sum)}</span></div>`;
+}
 function renderExpenses() {
   expUpdateBadge();
+  const live = expLive();
+  // מסנן חודש (לכל שלושת האזורים): כל החודשים שיש בהם הוצאות
+  const mSel = document.getElementById('exp-f-month'), curM = mSel.value;
+  const months = [...new Set(live.map(expMonthOf).filter(Boolean))].sort().reverse();
+  mSel.innerHTML = '<option value="">כל החודשים</option>' + months.map(m => `<option value="${m}">${expMonthLabel(m)} (${live.filter(e => expMonthOf(e)===m).length})</option>`).join('');
+  if (months.includes(curM)) mSel.value = curM;
+  const fm = mSel.value;
+  const inM = e => !fm || expMonthOf(e) === fm;
   // ממתינות
-  const pend = expPendingList();
-  document.getElementById('exp-pending-count').textContent = pend.length ? '(' + pend.length + ')' : '';
+  const pendAll = expPendingList();
+  const pend = pendAll.filter(inM);
+  document.getElementById('exp-pending-count').textContent = pendAll.length ? '(' + (fm ? pend.length + ' מתוך ' + pendAll.length : pendAll.length) + ')' : '';
   document.getElementById('exp-pending-sum').innerHTML = pend.length ? 'סה"כ ' + expFmt(pend.reduce((s,e)=>s+(+e.total||0),0)) : '';
   document.getElementById('exp-pending-sec').style.display = pend.length ? '' : 'none';
-  document.getElementById('exp-pending-list').innerHTML = pend.map(e => {
+  const pendCard = e => {
     const s = expSuggest(e);
     const txt = expSuggText(s);
     const full = (s.kind === 'general' && s.cat) || (s.kind === 'project' && s.number);
@@ -4681,26 +4850,26 @@ function renderExpenses() {
       <div class="exp-actions">
         ${full ? `<button class="btn btn-success btn-sm" onclick="expApprove('${e.id}')">✓ אשר</button>` : ''}
         <select onchange="expPick('${e.id}',this.value);this.value=''">${expAssignOptions('', full ? 'או בחר שיוך אחר…' : 'בחר שיוך…')}<option value="split">✂ פיצול בין שני פרויקטים…</option></select>
+        <button class="btn btn-outline btn-sm exp-ign-btn" title="לא רלוונטית: לא תיספר באף פרויקט והיא לא תחזור מהייבוא" onclick="expIgnore('${e.id}')">🚫 התעלם</button>
         ${e.pdfUrl ? `<a class="btn btn-outline btn-sm" href="${esc(e.pdfUrl)}" target="_blank" rel="noopener">📄 חשבונית</a>` : ''}
         ${e.photoUrl ? `<a class="btn btn-outline btn-sm" href="${esc(e.photoUrl)}" target="_blank" rel="noopener">📷 קבלה</a>` : ''}
         <button class="btn btn-outline btn-sm btn-icon" title="עריכה" onclick="expOpenEdit('${e.id}')">✏</button>
       </div></div>`;
-  }).join('');
-  // משויכות: מסננים
-  const assigned = expLive().filter(e => e.status === 'assigned').sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1);
-  const mSel = document.getElementById('exp-f-month'), pSel = document.getElementById('exp-f-proj');
-  const curM = mSel.value, curP = pSel.value;
-  const months = [...new Set(assigned.map(e => (e.date||'').slice(0,7)).filter(Boolean))].sort().reverse();
-  mSel.innerHTML = '<option value="">כל החודשים</option>' + months.map(m => `<option value="${m}">${expMonthLabel(m)}</option>`).join('');
-  if (months.includes(curM)) mSel.value = curM;
-  const nums = new Set(); assigned.forEach(e => { if (e.assign.kind==='project') (e.assign.parts||[]).forEach(p => nums.add(p.number)); });
+  };
+  document.getElementById('exp-pending-list').innerHTML = expGroupByMonth(pend).map(g => expMonthHead(g) + g.items.map(pendCard).join('')).join('');
+  // משויכות: מסנן פרויקט (החודש כבר מסונן למעלה)
+  const assigned = live.filter(e => e.status === 'assigned').sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1);
+  const pSel = document.getElementById('exp-f-proj');
+  const curP = pSel.value;
+  const nums = new Set(); assigned.forEach(e => { if (e.assign && e.assign.kind==='project') (e.assign.parts||[]).forEach(p => nums.add(p.number)); });
   pSel.innerHTML = '<option value="">כל הפרויקטים</option><option value="g">הוצאות כלליות בלבד</option>' + [...nums].sort().reverse().map(n => `<option value="p:${esc(n)}">${esc(expProjLabel(n))}</option>`).join('');
   if (curP === 'g' || [...nums].some(n => 'p:'+n === curP)) pSel.value = curP;
-  const fm = mSel.value, fp = pSel.value;
-  const list = assigned.filter(e => (!fm || (e.date||'').slice(0,7) === fm) && (!fp || (fp==='g' ? e.assign.kind==='general' : (e.assign.kind==='project' && (e.assign.parts||[]).some(p => 'p:'+p.number === fp)))));
+  const fp = pSel.value;
+  const list = assigned.filter(e => inM(e) && (!fp || (fp==='g' ? e.assign.kind==='general' : (e.assign.kind==='project' && (e.assign.parts||[]).some(p => 'p:'+p.number === fp)))));
   const box = document.getElementById('exp-assigned-list'), tot = document.getElementById('exp-assigned-tot');
-  if (!list.length) { box.innerHTML = '<div class="exp-empty">' + (assigned.length ? 'אין הוצאות בסינון הזה' : 'עוד אין הוצאות ששויכו') + '</div>'; tot.style.display = 'none'; return; }
-  box.innerHTML = list.map(e => `<div class="exp-row">
+  if (!list.length) { box.innerHTML = '<div class="exp-empty">' + (assigned.length ? 'אין הוצאות בסינון הזה' : 'עוד אין הוצאות ששויכו') + '</div>'; tot.style.display = 'none'; }
+  else {
+    box.innerHTML = expGroupByMonth(list).map(g => expMonthHead(g) + g.items.map(e => `<div class="exp-row">
       <div class="sup">${esc(e.supplier)}<small>${fmtDate(e.date)}${e.number?' · '+esc(e.number):''}</small></div>
       <div class="asg">${expAssignLabel(e)}</div>
       <div class="amt exp-amt${e.total<0?' neg':''}">${expFmt(e.total)}</div>
@@ -4708,9 +4877,25 @@ function renderExpenses() {
         ${e.pdfUrl ? `<a class="btn btn-outline btn-sm btn-icon" title="פתח חשבונית (PDF)" href="${esc(e.pdfUrl)}" target="_blank" rel="noopener">📄</a>` : ''}
         ${e.photoUrl ? `<a class="btn btn-outline btn-sm btn-icon" title="קבלה מצולמת" href="${esc(e.photoUrl)}" target="_blank" rel="noopener">📷</a>` : ''}
         <button class="btn btn-outline btn-sm btn-icon" title="שנה שיוך / עריכה" onclick="expOpenEdit('${e.id}')">✏</button>
-      </div></div>`).join('');
-  const gross = list.reduce((s,e)=>s+(+e.total||0),0), net = list.reduce((s,e)=>s+expNet(e),0);
-  tot.style.display = ''; tot.innerHTML = `<span>${list.length} הוצאות</span><span>סה"כ ${expFmt(net)} לפני מע"מ</span><span>${expFmt(gross)} כולל מע"מ</span>`;
+      </div></div>`).join('')).join('');
+    const gross = list.reduce((s,e)=>s+(+e.total||0),0), net = list.reduce((s,e)=>s+expNet(e),0);
+    tot.style.display = ''; tot.innerHTML = `<span>${list.length} הוצאות</span><span>סה"כ ${expFmt(net)} לפני מע"מ</span><span>${expFmt(gross)} כולל מע"מ</span>`;
+  }
+  // התעלמתי: קטע מכווץ בתחתית, אפשר לשחזר
+  const ignAll = live.filter(e => e.status === 'ignored');
+  const ign = ignAll.filter(inM);
+  const ignSec = document.getElementById('exp-ignored-sec');
+  ignSec.style.display = ignAll.length ? '' : 'none';
+  document.getElementById('exp-ignored-count').textContent = ignAll.length ? '(' + (fm ? ign.length + ' מתוך ' + ignAll.length : ignAll.length) + ')' : '';
+  document.getElementById('exp-ignored-list').innerHTML = ign.length ? expGroupByMonth(ign).map(g => expMonthHead(g) + g.items.map(e => `<div class="exp-row ign">
+      <div class="sup">${esc(e.supplier)}<small>${fmtDate(e.date)}${e.number?' · חשבונית '+esc(e.number):''}</small></div>
+      <div class="asg"><span class="exp-chip">התעלמת</span></div>
+      <div class="amt exp-amt${e.total<0?' neg':''}">${expFmt(e.total)}</div>
+      <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap">
+        ${e.pdfUrl ? `<a class="btn btn-outline btn-sm btn-icon" title="פתח חשבונית (PDF)" href="${esc(e.pdfUrl)}" target="_blank" rel="noopener">📄</a>` : ''}
+        <button class="btn btn-outline btn-sm" title="להחזיר לממתינות לשיוך" onclick="expRestore('${e.id}')">↩ שחזר</button>
+      </div></div>`).join('')).join('') : '<div class="exp-empty">אין הוצאות שהתעלמת מהן בחודש הזה</div>';
+  renderExpRules();
 }
 // ---------- הוספה / עריכה ----------
 function expAutoVat() {
@@ -4783,9 +4968,9 @@ async function expSaveModal() {
   if (isNew) { e = { id: genId() + Math.random().toString(36).slice(2,4), source: expPhotoBlob ? 'photo' : 'manual', createdAt: Date.now(), status:'pending', assign:null, pdfUrl:'' }; expenses.push(e); }
   if (dup && dup.deleted) { expenses.splice(expenses.indexOf(dup), 1); }
   Object.assign(e, { key, supplier, date, number, total, vat, isCredit: credit, note: document.getElementById('exp-f-note').value.trim() });
-  if (sel.startsWith('g:')) { e.assign = { kind:'general', cat: sel.slice(2) }; e.status = 'assigned'; e.assignedAt = Date.now(); }
-  else if (sel.startsWith('p:')) { e.assign = { kind:'project', cat: document.getElementById('exp-f-pcat').value, parts:[{ number: sel.slice(2), amount: total }] }; e.status = 'assigned'; e.assignedAt = Date.now(); }
-  else if (!sel) { if (e.assign && e.assign.parts && e.assign.parts.length > 1 && e.status === 'assigned') { /* פיצול קיים נשמר */ } else { e.assign = null; e.status = 'pending'; } }
+  if (sel.startsWith('g:')) { e.assign = { kind:'general', cat: sel.slice(2) }; e.status = 'assigned'; e.assignedAt = Date.now(); delete e.auto; expLearnRule(e); }
+  else if (sel.startsWith('p:')) { delete e.auto; e.assign = { kind:'project', cat: document.getElementById('exp-f-pcat').value, parts:[{ number: sel.slice(2), amount: total }] }; e.status = 'assigned'; e.assignedAt = Date.now(); }
+  else if (!sel) { if (e.status === 'ignored') { /* נשארת מתעלמת */ } else if (e.assign && e.assign.parts && e.assign.parts.length > 1 && e.status === 'assigned') { /* פיצול קיים נשמר */ } else { e.assign = null; e.status = 'pending'; } }
   // תמונת קבלה: Firebase Storage אם זמין, אחרת ממשיכים בלי תמונה
   let photoMsg = '';
   if (expPhotoBlob) {
@@ -4809,7 +4994,7 @@ function expDeleteCurrent() {
 function expOpenSplit(id) {
   const e = expenses.find(x => x.id === id); if (!e) return; expSplitId = id;
   document.getElementById('exp-split-sub').innerHTML = esc(e.supplier) + ' · ' + expFmt(e.total) + ' כולל מע"מ';
-  const p = expProjects(); const all = [...p.orders, ...p.openQuotes];
+  const p = expProjects(); const all = [...p.orders];
   const opts = all.map(q => `<option value="${esc(q.number)}">${esc(expProjLabel(q.number))}</option>`).join('');
   document.getElementById('exp-sp-a').innerHTML = opts; document.getElementById('exp-sp-b').innerHTML = opts;
   if (all.length > 1) document.getElementById('exp-sp-b').selectedIndex = 1;
@@ -4844,7 +5029,7 @@ function expImportFile(inp) {
       if (!it || !it.supplier) return;
       const key = it.key || expKey(it.supplier, it.number, it.date, it.total);
       if (have.has(key)) { dup++; return; }
-      have.add(key); expenses.push(expFromImport(it, key, 'import')); added++;
+      have.add(key); expenses.push(expAutoAssignNew(expFromImport(it, key, 'import'))); added++;
     });
     if (added) expSave();
     renderExpenses(); toast(added + ' חשבוניות חדשות נוספו' + (dup ? ' · ' + dup + ' כבר היו' : ''));
@@ -4861,6 +5046,344 @@ listAmountCell = function(q) {
   return i > 0 ? h.slice(0, i) + l + h.slice(i) : h + l;
 };
 expUpdateBadge();
+</script>
+<script>
+// ================================================================
+// ניווט וחלונות (v7.2): היסטוריה (pushState/popstate), כפתור חזרה, קישורים עמוקים,
+// פתיחה בחלון נפרד, שמות חלונות, וסנכרון בטוח בין חלונות (storage event + מיזוג בכתיבה)
+// ================================================================
+(function () {
+  if (window.TW_SHARE_ID) { ['hdr-back','hdr-newwin'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = 'none'; }); return; }
+  const $ = id => document.getElementById(id);
+  const APP = "טאץ' ווד";
+  const S = { n: 0, guardTs: 0, undo: false, pending: false, editDirty: false, conf: {} };
+
+  // ---------- מסלולים (route) ----------
+  function activeId() { const a = document.querySelector('.screen.active'); return a ? a.id : 'screen-list'; }
+  function curRoute() {
+    const id = activeId();
+    if (id === 'screen-preview' && currentPreviewId) return { s: 'preview', id: currentPreviewId, v: previewView };
+    if (id === 'screen-edit') return { s: 'edit', id: currentEditId || 'new' };
+    if (id === 'screen-payments') return { s: 'payments' };
+    if (id === 'screen-expenses') return { s: 'expenses' };
+    if (id === 'screen-settings') return { s: 'settings' };
+    if (id === 'screen-profit' && currentProfitId) return { s: 'profit', id: currentProfitId };
+    return { s: 'list', f: currentFilter };
+  }
+  function toHash(r) {
+    const e = encodeURIComponent;
+    switch (r.s) {
+      case 'preview': return '/preview/' + e(r.id) + '/' + (r.v || 'auto');
+      case 'edit': return '/edit/' + e(r.id);
+      case 'profit': return '/profit/' + e(r.id);
+      case 'payments': case 'expenses': case 'settings': return '/' + r.s;
+      default: return '/list/' + (r.f || 'quotes');
+    }
+  }
+  function parseHash(h) {
+    h = String(h || '').replace(/^#/, ''); if (!h) return null;
+    const p = h.split('/').filter(Boolean).map(decodeURIComponent);
+    if (!p.length) return null;
+    switch (p[0]) {
+      case 'preview': return p[1] ? { s: 'preview', id: p[1], v: p[2] || 'auto' } : null;
+      case 'edit': return p[1] ? { s: 'edit', id: p[1] } : null;
+      case 'profit': return p[1] ? { s: 'profit', id: p[1] } : null;
+      case 'payments': case 'expenses': case 'settings': return { s: p[0] };
+      case 'list': return { s: 'list', f: p[1] || 'quotes' };
+    }
+    return null;
+  }
+  const sameScreen = (a, b) => a && b && a.s === b.s && (a.id || '') === (b.id || '');
+  function findQ(id) { return quotes.find(x => x.id === id); }
+  function titleFor(r) {
+    const q = r.id && findQ(r.id);
+    const who = q ? ((q.order && q.order.clientName) || q.clientName || '') : '';
+    const tail = (q ? ' ' + (q.number || '') : '') + (who ? ' – ' + who : '');
+    switch (r.s) {
+      case 'preview': {
+        let kind = 'הצעה';
+        if (r.v === 'additions') kind = 'הזמנה + תוספות';
+        else if (r.v === 'summary') kind = 'סיכום פרויקט';
+        else if (q && isOrderLike(q.status) && r.v !== 'quote') kind = 'הזמנה';
+        return kind + tail;
+      }
+      case 'edit': return q ? (isOrderLike(q.status) ? 'עריכת הזמנה' : 'עריכת הצעה') + tail : 'הצעה חדשה';
+      case 'profit': return 'ניתוח רווחיות' + tail;
+      case 'payments': return 'לוח בקרה – ' + APP;
+      case 'expenses': return 'הוצאות – ' + APP;
+      case 'settings': return 'הגדרות – ' + APP;
+      default: return ({ quotes: 'הצעות', orders: 'הזמנות עבודה', done: 'בוצע', cancelled: 'לא אושרו' }[r.f] || 'הצעות') + ' – ' + APP;
+    }
+  }
+  function updateUI() {
+    const r = curRoute();
+    document.title = titleFor(r);
+    const b = $('hdr-back'); if (b) b.disabled = (r.s === 'list' && S.n <= 1);
+  }
+
+  // ---------- היסטוריה ----------
+  const hstate = () => (history.state && history.state.tw) ? history.state : null;
+  function commit() {
+    if (_navPopping) { updateUI(); return; }
+    if (S.pending) return;
+    S.pending = true;
+    setTimeout(() => { S.pending = false; doCommit(); }, 0);
+  }
+  function doCommit() {
+    const r = curRoute(), h = toHash(r), st = hstate();
+    if (r.s !== 'edit') S.editDirty = false;
+    else if (!st || !st.r || st.r.s !== 'edit') S.editDirty = false; // נכנסנו עכשיו למסך עריכה
+    if (!st || st.guard) { history.pushState({ tw: 1, n: 1, h, r }, '', '#' + h); S.n = 1; }
+    else if (st.h === h) { /* אותו מסלול */ }
+    else if (sameScreen(st.r, r)) { history.replaceState({ tw: 1, n: st.n, h, r }, '', '#' + h); }
+    else { history.pushState({ tw: 1, n: st.n + 1, h, r }, '', '#' + h); S.n = st.n + 1; }
+    updateUI();
+  }
+  function applyRoute(r, dir) {
+    _navPopping = true;
+    try {
+      switch (r.s) {
+        case 'preview':
+          if (!findQ(r.id)) { toast('הפריט לא נמצא (אולי נמחק)'); filterQuotes(currentFilter, $('tab-' + currentFilter)); showScreen('screen-list', '', false); break; }
+          openPreview(r.id, r.v === 'quote' ? 'quote' : (r.v === 'additions' || r.v === 'summary') ? r.v : 'order');
+          break;
+        case 'edit':
+          if (r.id === 'new') newQuote(); else if (findQ(r.id)) openEdit(r.id); else { toast('הפריט לא נמצא (אולי נמחק)'); showList(); }
+          break;
+        case 'payments': showPayments(); break;
+        case 'expenses': showExpenses(); break;
+        case 'settings': showSettings(); break;
+        case 'profit': if (findQ(r.id)) openProfit(r.id); else showList(); break;
+        default: {
+          const f = r.f || 'quotes';
+          filterQuotes($('tab-' + f) ? f : 'quotes', $('tab-' + f) || $('tab-quotes'));
+          showScreen('screen-list', '', false);
+        }
+      }
+    } finally { _navPopping = false; }
+    updateUI();
+  }
+  window.addEventListener('popstate', ev => {
+    const st = ev.state;
+    if (S.undo) { S.undo = false; if (st && st.n !== undefined) S.n = st.n; return; }
+    if (!st || !st.tw) { // רשומה זרה (למשל שינוי ידני של הכתובת): מתייחסים לה כמסלול
+      const r = parseHash(location.hash) || { s: 'list', f: currentFilter };
+      history.replaceState({ tw: 1, n: Math.max(S.n, 1), h: toHash(r), r }, '', '#' + toHash(r));
+      applyRoute(r, 'fwd'); return;
+    }
+    if (st.guard) { // הגענו לתחתית ההיסטוריה: לא יוצאים מהאפליקציה בטעות
+      const now = Date.now();
+      if (now - S.guardTs < 2500) { history.back(); return; }
+      S.guardTs = now;
+      toast('לחץ על "חזרה" שוב כדי לצאת מהאפליקציה');
+      const r = curRoute(); history.pushState({ tw: 1, n: 1, h: toHash(r), r }, '', '#' + toHash(r)); S.n = 1; updateUI(); return;
+    }
+    const dir = st.n < S.n ? 'back' : 'fwd';
+    if (activeId() === 'screen-edit' && S.editDirty) {
+      if (!confirm('יש שינויים שלא נשמרו. לצאת בלי לשמור?')) { S.undo = true; history.go(dir === 'back' ? 1 : -1); return; }
+      S.editDirty = false;
+    }
+    S.n = st.n;
+    if (st.r.s === 'edit' && dir === 'back') { history.back(); return; } // מסך עריכה שכבר נשמר: מדלגים
+    applyRoute(st.r, dir);
+  });
+  window.twNavBackBtn = function () {
+    if (S.n > 1) history.back();
+    else if (activeId() !== 'screen-list') { showList(); }
+  };
+  // טופס עריכה: מזהים שינוי שלא נשמר (לאישור ביציאה / סגירה)
+  ['input', 'change'].forEach(t => $('screen-edit').addEventListener(t, () => { S.editDirty = true; }, true));
+  window.addEventListener('beforeunload', e => { if (S.editDirty && activeId() === 'screen-edit') { e.preventDefault(); e.returnValue = ''; } });
+  // כותרת החלון מתעדכנת גם כשמחליפים תצוגה (הצעה/הזמנה/סיכום) בלי לעבור מסך
+  const _bpd = buildPreviewDoc;
+  buildPreviewDoc = function () { const r = _bpd.apply(this, arguments); if (!_navPopping) commit(); else updateUI(); return r; };
+  window.twNav = { commit, updateUI, curRoute, state: S };
+
+  // ---------- פתיחה בחלון נפרד ----------
+  function winUrl(r) { return location.origin + location.pathname + '#' + toHash(r); }
+  window.twOpenWin = function (route) {
+    const r = typeof route === 'string' ? parseHash(route) : route;
+    if (!r) return;
+    const w = window.open(winUrl(r), '_blank');
+    if (!w) toast('הדפדפן חסם את החלון החדש. אפשר חלונות קופצים לאתר');
+  };
+  window.twOpenCurrentInWindow = function () {
+    const r = curRoute();
+    if (r.s === 'edit' && r.id === 'new') { toast('שמור קודם את ההצעה, ואז אפשר לפתוח אותה בחלון נפרד'); return; }
+    window.twOpenWin(r.s === 'edit' ? { s: 'preview', id: r.id, v: 'auto' } : r);
+  };
+  const routeEl = t => t && t.closest ? t.closest('[data-route]') : null;
+  document.addEventListener('click', e => {
+    if (e.button !== 0 || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    const el = routeEl(e.target); if (!el) return;
+    e.preventDefault(); e.stopImmediatePropagation(); window.twOpenWin(el.dataset.route);
+  }, true);
+  document.addEventListener('mousedown', e => { if (e.button === 1 && routeEl(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('auxclick', e => {
+    if (e.button !== 1) return;
+    const el = routeEl(e.target); if (!el) return;
+    e.preventDefault(); e.stopImmediatePropagation(); window.twOpenWin(el.dataset.route);
+  }, true);
+
+  // ---------- סנכרון בין חלונות ----------
+  // לכל חלון יש עותק בזיכרון. שני חלונות באותו דפדפן חולקים localStorage: אירוע storage מעדכן את החלון השני,
+  // ובכל כתיבה ממזגים מול מה ששמור כדי שחלון עם מידע ישן לא ידרוס פריט שנערך בחלון אחר.
+  const _get = Storage.prototype.getItem;
+  const CFG = {
+    tw_quotes: { arr: () => quotes, set: a => { quotes = a; }, label: o => 'הצעה/הזמנה ' + (o.number || '') + (o.clientName ? ' – ' + o.clientName : '') },
+    tw_expenses: { arr: () => expenses, set: a => { expenses = a; }, label: o => 'הוצאה ' + (o.supplier || '') },
+  };
+  const base = {}; // לכל מפתח: bMem (JSON בזיכרון בטעינה/אחרי שמירה), bStore (JSON כפי שנשמר), raw
+  function snap(k) {
+    const st = {}; const m = {};
+    try { const a = JSON.parse(_get.call(localStorage, k) || '[]'); if (Array.isArray(a)) a.forEach(o => { if (o && o.id !== undefined) st[o.id] = JSON.stringify(o); }); } catch (e) {}
+    CFG[k].arr().forEach(o => { m[o.id] = JSON.stringify(o); });
+    base[k] = { bMem: m, bStore: st, raw: _get.call(localStorage, k) };
+  }
+  function rebase(k, raw) {
+    const m = {}; CFG[k].arr().forEach(o => { m[o.id] = JSON.stringify(o); });
+    base[k] = { bMem: m, bStore: Object.assign({}, m), raw };
+  }
+  function replaceInPlace(o, s) { Object.keys(o).forEach(x => delete o[x]); Object.assign(o, s); }
+  // מיזוג: sArr = מה ששמור כעת. mode 'write' (שואלים בקונפליקט) | 'event' (רק מסמנים)
+  function reconcile(k, sArr, mode, busy) {
+    const c = CFG[k], mem = c.arr(), bs = base[k];
+    const byMem = new Map(mem.map(o => [o.id, o]));
+    const res = { changed: [], removed: [], conflicts: [], kept: [] };
+    const sIds = new Set();
+    sArr.forEach(s => {
+      if (!s || s.id === undefined) return;
+      sIds.add(s.id);
+      const sj = JSON.stringify(s), o = byMem.get(s.id);
+      if (sj === bs.bStore[s.id]) return; // לא השתנה בחלון השני
+      if (!o) {
+        if (s.id in bs.bMem) { mem.push(s); res.changed.push(s.id); bs.bStore[s.id] = sj; bs.bMem[s.id] = sj; } // מחקנו, אבל נערך שם: משאירים אותו
+        else { mem.push(s); res.changed.push(s.id); bs.bStore[s.id] = sj; bs.bMem[s.id] = sj; }
+        return;
+      }
+      const mine = JSON.stringify(o) !== bs.bMem[s.id] || (busy && busy(s.id));
+      if (!mine) { replaceInPlace(o, s); res.changed.push(s.id); bs.bStore[s.id] = sj; bs.bMem[s.id] = sj; return; }
+      if (mode === 'write') {
+        const keep = confirm(c.label(o) + ' עודכן בחלון אחר מאז שפתחת אותו.\n\nאישור = לשמור את השינויים שלך (ידרוס את העדכון מהחלון השני)\nביטול = לטעון את הגרסה מהחלון השני (השינויים שלך בפריט הזה יבוטלו)');
+        if (keep) { res.kept.push(s.id); bs.bStore[s.id] = sj; }
+        else { replaceInPlace(o, s); res.changed.push(s.id); bs.bStore[s.id] = sj; bs.bMem[s.id] = sj; }
+      } else { res.conflicts.push({ id: s.id, s }); }
+    });
+    // פריטים שנמחקו בחלון השני
+    Object.keys(bs.bStore).forEach(id => {
+      if (sIds.has(id) || sIds.has(Number(id))) return;
+      const o = byMem.get(id) || byMem.get(Number(id)); if (!o) { delete bs.bStore[id]; return; }
+      if (JSON.stringify(o) === bs.bMem[id]) { mem.splice(mem.indexOf(o), 1); res.removed.push(o.id); delete bs.bStore[id]; delete bs.bMem[id]; }
+    });
+    return res;
+  }
+  function typingInPreview() {
+    const a = document.activeElement;
+    return !!(a && a.closest && (a.closest('#screen-preview') || a.closest('.modal-overlay.open')) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
+  const busyQuote = id => (activeId() === 'screen-edit' && currentEditId === id) || (activeId() === 'screen-preview' && currentPreviewId === id && typingInPreview());
+
+  // עטיפת הכתיבה: ממזגים לפני שמירה
+  const _prevSet = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (k, v) {
+    if (this === localStorage && CFG[k] && base[k]) {
+      let res = null;
+      try {
+        const cur = _get.call(localStorage, k);
+        if (cur !== base[k].raw) {
+          const sArr = JSON.parse(cur || '[]');
+          if (Array.isArray(sArr)) {
+            res = reconcile(k, sArr, 'write', k === 'tw_quotes' ? busyQuote : null);
+            if (res.changed.length || res.removed.length) v = JSON.stringify(CFG[k].arr());
+          }
+        }
+      } catch (e) {}
+      const r = _prevSet.call(this, k, v);
+      rebase(k, v);
+      if (res && (res.changed.length || res.removed.length)) setTimeout(() => { afterExternal(k, res); toast('עודכן מחלון אחר'); }, 0);
+      return r;
+    }
+    return _prevSet.call(this, k, v);
+  };
+
+  // באנר: "הפריט עודכן בחלון אחר"
+  function banner(msg, onLoad) {
+    let b = $('win-banner');
+    if (!b) { b = document.createElement('div'); b.id = 'win-banner'; document.body.appendChild(b); }
+    b.innerHTML = '<span>⚠ ' + msg + '</span>';
+    if (onLoad) { const x = document.createElement('button'); x.className = 'btn btn-gold btn-sm'; x.textContent = 'טען את הגרסה החדשה'; x.onclick = () => { onLoad(); b.style.display = 'none'; }; b.appendChild(x); }
+    const y = document.createElement('button'); y.className = 'btn btn-outline btn-sm'; y.textContent = '✕'; y.onclick = () => { b.style.display = 'none'; }; b.appendChild(y);
+    b.style.display = 'flex';
+  }
+  function afterExternal(k, res) {
+    const act = activeId();
+    if (k === 'tw_quotes') {
+      if (act === 'screen-list') renderList();
+      else if (act === 'screen-payments') renderPayments();
+      else if (act === 'screen-preview') {
+        const id = currentPreviewId;
+        if (res.removed.includes(id)) { toast('הפריט נמחק בחלון אחר'); showList(); }
+        else if (res.changed.includes(id)) { const q = findQ(id); if (q) { buildPreviewDoc(q); updatePreviewActions(q); } }
+      } else if (act === 'screen-edit' && currentEditId && res.removed.includes(currentEditId)) { toast('הפריט נמחק בחלון אחר'); showList(); }
+      try { renderStats(); } catch (e) {}
+    } else if (k === 'tw_expenses') {
+      try { expUpdateBadge(); if (act === 'screen-expenses' && !document.querySelector('#modal-exp.open')) renderExpenses(); refreshExpPanelIfPreview(); } catch (e) {}
+    }
+  }
+  // אירוע מהחלון השני
+  window.addEventListener('storage', ev => {
+    if (ev.storageArea !== localStorage) return;
+    const k = ev.key;
+    if (CFG[k]) {
+      let sArr; try { sArr = JSON.parse(ev.newValue || '[]'); } catch (e) { return; }
+      if (!Array.isArray(sArr)) return;
+      const res = reconcile(k, sArr, 'event', k === 'tw_quotes' ? busyQuote : null);
+      if (!res.conflicts.length) base[k].raw = ev.newValue; // עם התנגשות משאירים, כדי ששמירה תשאל ולא תדרוס בשקט
+      if (res.changed.length || res.removed.length) afterExternal(k, res);
+      if (res.conflicts.length) {
+        const ids = res.conflicts.map(c => c.id);
+        const names = res.conflicts.map(c => CFG[k].label(CFG[k].arr().find(o => o.id === c.id) || c.s));
+        banner('עודכן בחלון אחר: ' + names.join(', ') + '. השינויים שלך עוד לא נשמרו, ואם תשמור תישאל מה לעשות.', () => {
+          res.conflicts.forEach(c => { const o = CFG[k].arr().find(x => x.id === c.id); if (o) { replaceInPlace(o, c.s); base[k].bMem[c.id] = base[k].bStore[c.id] = JSON.stringify(c.s); } });
+          const a = activeId();
+          if (a === 'screen-edit' && currentEditId) openEdit(currentEditId);
+          else afterExternal(k, { changed: ids, removed: [], conflicts: [], kept: [] });
+          if (a === 'screen-preview') { const q = findQ(currentPreviewId); if (q) { buildPreviewDoc(q); updatePreviewActions(q); } }
+        });
+      }
+      return;
+    }
+    // שאר המפתחות: טוענים מחדש את העותק בזיכרון (כתיבה אחרונה מנצחת)
+    try {
+      const v = ev.newValue;
+      if (ev.key === 'tw_settings' && v) { settings = JSON.parse(v); }
+      else if (ev.key === 'tw_catalog' && v) { CATALOG = JSON.parse(v); }
+      else if (ev.key === 'tw_materials' && v) { MATERIALS = JSON.parse(v); }
+      else if (ev.key === 'tw_fixed_costs' && v) { FIXED_COSTS = JSON.parse(v); }
+      else if (ev.key === 'tw_exp_rules' && v) { expRules = JSON.parse(v) || {}; if (activeId() === 'screen-expenses') renderExpenses(); }
+      else if (ev.key === 'tw_expenses_inbox' && v) { expInbox = JSON.parse(v) || []; }
+    } catch (e) {}
+  });
+
+  // ---------- התחלה ----------
+  Object.keys(CFG).forEach(snap);
+  const st0 = hstate();
+  if (st0 && !st0.guard) { // רענון של רשומת אפליקציה (למשל אחרי טעינת ענן): משחזרים את המסך
+    S.n = st0.n; applyRoute(st0.r, 'fwd');
+  } else {
+    const want = parseHash(location.hash);
+    history.replaceState({ tw: 1, guard: true, n: 0 }, '', location.pathname + location.search);
+    const home = { s: 'list', f: currentFilter };
+    history.pushState({ tw: 1, n: 1, h: toHash(home), r: home }, '', '#' + toHash(home)); S.n = 1;
+    if (want) {
+      applyRoute(want, 'fwd');
+      const r = curRoute();
+      if (r.s !== 'list' || r.f !== currentFilter) { history.pushState({ tw: 1, n: 2, h: toHash(r), r }, '', '#' + toHash(r)); S.n = 2; }
+      else { history.replaceState({ tw: 1, n: 1, h: toHash(r), r }, '', '#' + toHash(r)); }
+    }
+  }
+  updateUI();
+})();
 </script>
 </body>
 </html>
