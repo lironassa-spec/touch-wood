@@ -402,6 +402,13 @@ a.btn { text-decoration:none; }
 .exp-mhead { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#f1f5f9; border-radius:8px; padding:7px 12px; margin:14px 0 8px; font-size:13.5px; color:#1a3a2a; }
 .exp-mhead:first-child { margin-top:0; }
 .exp-mhead .mn { font-weight:800; font-size:14.5px; } .exp-mhead .mc { color:#64748b; font-weight:500; } .exp-mhead .mt { font-weight:700; margin-inline-start:auto; }
+
+.exp-cat-breaks { display:flex; flex-wrap:wrap; gap:6px 12px; margin-top:8px; font-size:12.5px; color:#475569; }
+.exp-cat-breaks b { color:#1a3a2a; }
+.exp-cat-row { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #f1f5f9; }
+.exp-cat-row .nm { flex:1; font-size:14px; }
+.exp-cat-row .tag { font-size:11px; color:#64748b; background:#f1f5f9; border-radius:6px; padding:2px 8px; }
+#exp-invoice-link { margin:0 0 12px; }
 .exp-ignored { padding:0 !important; background:#f8fafc; }
 .exp-ignored > summary { cursor:pointer; padding:14px 18px; font-weight:700; color:#475569; font-size:15px; list-style-position:inside; }
 .exp-ignored > summary small { display:block; font-weight:400; color:#94a3b8; font-size:12px; margin-top:2px; }
@@ -1050,6 +1057,12 @@ a.btn { text-decoration:none; }
       </div>
     </div>
     <div class="card">
+      <div class="card-title">🏷 קטגוריות שיוך להוצאות כלליות</div>
+      <p style="font-size:12px;color:#64748b;margin-bottom:10px">קטגוריות מובנות (כולל «רכוש קבוע») וקטגוריות שתוסיף בעצמך. הן מופיעות בשיוך, בכללי הספק ובסיכום החודשי. קטגוריה מותאמת שבשימוש לא נמחקת — אפשר להסתיר אותה מהרשימה.</p>
+      <div id="s-exp-cats"></div>
+      <button type="button" class="btn btn-outline btn-sm" style="margin-top:10px" onclick="expCatPrompt('settings')">+ קטגוריה חדשה</button>
+    </div>
+    <div class="card">
       <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
         <span>📦 קטלוג פריטים</span>
         <button class="btn btn-gold btn-sm" onclick="addCatalogRow()">+ הוסף פריט</button>
@@ -1316,6 +1329,7 @@ a.btn { text-decoration:none; }
 <div class="modal-overlay" id="modal-exp">
   <div class="modal" style="max-width:520px;max-height:92vh;overflow:auto">
     <h3 id="exp-modal-title">הוצאה חדשה</h3>
+    <div id="exp-invoice-link"></div>
     <div class="form-grid" style="margin-bottom:10px">
       <div class="form-group full"><label>ספק</label><input type="text" id="exp-f-supplier" list="exp-suppliers" placeholder="למשל: פולג סחר עץ"><datalist id="exp-suppliers"></datalist></div>
       <div class="form-group"><label>תאריך</label><input type="date" id="exp-f-date"></div>
@@ -1358,6 +1372,18 @@ a.btn { text-decoration:none; }
     </div>
   </div>
 </div>
+<!-- New expense category Modal -->
+<div class="modal-overlay" id="modal-exp-cat">
+  <div class="modal" style="max-width:420px">
+    <h3>קטגוריה חדשה לשיוך</h3>
+    <p style="font-size:13px;color:#64748b">הקטגוריה תישמר בהגדרות ותהיה זמינה בשיוך, בכללי הספק ובסיכום החודשי.</p>
+    <input type="text" id="exp-cat-name" placeholder="שם הקטגוריה" style="width:100%;box-sizing:border-box;margin:10px 0 0">
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-exp-cat')">ביטול</button>
+      <button class="btn btn-gold" onclick="expCatModalSave()">הוסף</button>
+    </div>
+  </div>
+</div>
 
 <script>
 (function(){
@@ -1376,7 +1402,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.2.5';
+  window.TW_APP_VERSION = '7.2.6';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1849,6 +1875,7 @@ function loadSettingsForm() {
   document.getElementById('s-remarks-private').value = settings.remarksPrivate||settings.remarks||'';
   document.getElementById('s-remarks-contractor').value = settings.remarksContractor||'';
   if (settings.logo) { document.getElementById('s-logo-preview').src = settings.logo; }
+  if (typeof renderExpCatsSettings === 'function') renderExpCatsSettings();
   renderCatalogTable();
   renderMaterialsTable();
   renderFixedCostsSettings();
@@ -4683,8 +4710,139 @@ async function showPublicShare(token) {
 // נתונים: localStorage 'tw_expenses' (מערך) + 'tw_expenses_inbox' (תיבת קלט שהסקריפט בקופסה כותב אליה; האפליקציה רק קוראת ממנה).
 // שניהם מסונכרנים ל-Firestore באותו מודל של הצעות המחיר (sync/<מפתח>/data/<שם>).
 // ================================================================
-const EXP_GENERAL_CATS = ['רכב ודלק','ציוד וכלים','ביטוח','משרד','פרסום','משפטי וייעוץ','כוח אדם חיצוני','מימון וריבית','אחר'];
+const EXP_GENERAL_CATS = ['רכב ודלק','ציוד וכלים','רכוש קבוע','ביטוח','משרד','פרסום','משפטי וייעוץ','כוח אדם חיצוני','מימון וריבית','אחר'];
 const EXP_PROJECT_CATS = ['חומרים','קבלן משנה','מנוף והובלה','אחר'];
+function expCustomCats() {
+  const a = settings && Array.isArray(settings.expCustomCats) ? settings.expCustomCats : [];
+  return a.map(s => String(s||'').trim()).filter(Boolean);
+}
+function expHiddenCats() {
+  const a = settings && Array.isArray(settings.expHiddenCats) ? settings.expHiddenCats : [];
+  return a.map(s => String(s||'').trim()).filter(Boolean);
+}
+function expGeneralCats(keep) {
+  const hidden = new Set(expHiddenCats());
+  const out = [];
+  const add = c => { if (c && !out.includes(c)) out.push(c); };
+  EXP_GENERAL_CATS.forEach(add);
+  expCustomCats().forEach(c => { if (!hidden.has(c)) add(c); });
+  if (keep) add(keep);
+  return out;
+}
+function expCatUsed(name) {
+  if (!name) return false;
+  if (expLive().some(e => e.assign && e.assign.kind === 'general' && e.assign.cat === name)) return true;
+  return Object.values(expRules||{}).some(r => r && r.cat === name);
+}
+function expSaveCats() {
+  // רק בפעולת משתמש מפורשת (הוספה / שינוי שם / מחיקה / הסתרה)
+  if (!settings.expCustomCats) settings.expCustomCats = expCustomCats();
+  if (!settings.expHiddenCats) settings.expHiddenCats = expHiddenCats();
+  localStorage.setItem('tw_settings', JSON.stringify(settings));
+}
+let _expCatAfter = null;
+function expCatPrompt(after) {
+  _expCatAfter = after || null;
+  const inp = document.getElementById('exp-cat-name');
+  if (inp) inp.value = '';
+  openModal('modal-exp-cat');
+  setTimeout(() => { if (inp) inp.focus(); }, 50);
+}
+function expAddCustomCat(name) {
+  name = String(name||'').trim();
+  if (!name) return '';
+  if (EXP_GENERAL_CATS.includes(name) || expCustomCats().includes(name)) return name;
+  settings.expCustomCats = [...expCustomCats(), name];
+  settings.expHiddenCats = expHiddenCats().filter(c => c !== name);
+  expSaveCats();
+  if (typeof renderExpCatsSettings === 'function' && document.getElementById('s-exp-cats')) renderExpCatsSettings();
+  return name;
+}
+function expCatModalSave() {
+  const name = expAddCustomCat((document.getElementById('exp-cat-name')||{}).value);
+  closeModal('modal-exp-cat');
+  if (!name) return;
+  const after = _expCatAfter; _expCatAfter = null;
+  if (after === 'settings') { toast('הקטגוריה נוספה ✓'); return; }
+  if (after && after.type === 'assign' && after.id) { expSetAssign(after.id, { kind:'general', cat:name }); toast('שויך ל«' + name + '» ✓'); return; }
+  if (after && after.type === 'edit') {
+    const sel = document.getElementById('exp-f-assign');
+    if (sel) { sel.innerHTML = expAssignOptions('g:'+name, '— לשייך אחר כך —'); sel.value = 'g:'+name; expAssignChanged(); }
+    toast('הקטגוריה נוספה ✓');
+    return;
+  }
+  if (after && after.type === 'rule' && after.k) { expRuleChange(after.k, name); return; }
+  toast('הקטגוריה נוספה ✓');
+}
+function expRenameCustomCat(oldName) {
+  if (!oldName || EXP_GENERAL_CATS.includes(oldName)) return;
+  const next = (prompt('שם חדש לקטגוריה «' + oldName + '»:', oldName) || '').trim();
+  if (!next || next === oldName) return;
+  if (EXP_GENERAL_CATS.includes(next) || (expCustomCats().includes(next) && next !== oldName)) { toast('כבר קיימת קטגוריה בשם הזה'); return; }
+  settings.expCustomCats = expCustomCats().map(c => c === oldName ? next : c);
+  settings.expHiddenCats = expHiddenCats().map(c => c === oldName ? next : c);
+  expLive().forEach(e => { if (e.assign && e.assign.kind === 'general' && e.assign.cat === oldName) e.assign.cat = next; });
+  Object.values(expRules||{}).forEach(r => { if (r && r.cat === oldName) r.cat = next; });
+  expSaveCats(); expRulesSave(); expSave();
+  renderExpCatsSettings(); renderExpenses();
+  toast('השם עודכן ✓');
+}
+function expDeleteCustomCat(name) {
+  if (!name || EXP_GENERAL_CATS.includes(name)) return;
+  if (expCatUsed(name)) { toast('הקטגוריה בשימוש. אפשר להסתיר אותה מהרשימה'); return; }
+  if (!confirm('למחוק את הקטגוריה «' + name + '»?')) return;
+  settings.expCustomCats = expCustomCats().filter(c => c !== name);
+  settings.expHiddenCats = expHiddenCats().filter(c => c !== name);
+  expSaveCats(); renderExpCatsSettings();
+  toast('נמחקה');
+}
+function expHideCustomCat(name, hide) {
+  if (!name || EXP_GENERAL_CATS.includes(name)) return;
+  const cur = expHiddenCats();
+  settings.expHiddenCats = hide ? (cur.includes(name) ? cur : cur.concat([name])) : cur.filter(c => c !== name);
+  expSaveCats(); renderExpCatsSettings();
+  toast(hide ? 'הוסתרה מהרשימה' : 'הוחזרה לרשימה');
+}
+function renderExpCatsSettings() {
+  const el = document.getElementById('s-exp-cats'); if (!el) return;
+  const hidden = new Set(expHiddenCats());
+  const rows = [];
+  EXP_GENERAL_CATS.forEach(c => {
+    rows.push(`<div class="exp-cat-row"><div class="nm">${esc(c)}</div><span class="tag">מובנית</span></div>`);
+  });
+  expCustomCats().forEach(c => {
+    const used = expCatUsed(c), hid = hidden.has(c);
+    const acts = used
+      ? `<button class="btn btn-outline btn-sm" data-cat="${esc(c)}" onclick="expRenameCustomCat(this.dataset.cat)">שנה שם</button>
+         <button class="btn btn-outline btn-sm" data-cat="${esc(c)}" onclick="expHideCustomCat(this.dataset.cat, ${hid?'false':'true'})">${hid?'הצג ברשימה':'הסתר מהרשימה'}</button>`
+      : `<button class="btn btn-outline btn-sm" data-cat="${esc(c)}" onclick="expRenameCustomCat(this.dataset.cat)">שנה שם</button>
+         <button class="btn btn-outline btn-sm" style="color:#b91c1c" data-cat="${esc(c)}" onclick="expDeleteCustomCat(this.dataset.cat)">מחק</button>`;
+    rows.push(`<div class="exp-cat-row"><div class="nm">${esc(c)}</div><span class="tag">${used?'בשימוש':'מותאמת'}${hid?' · מוסתרת':''}</span>${acts}</div>`);
+  });
+  el.innerHTML = rows.join('') || '<div class="exp-empty">אין קטגוריות</div>';
+}
+function expInvoiceHref(e) {
+  if (!e) return '';
+  const raw = e.pdfUrl || '';
+  const id = String(e.driveId || '').trim() || ((raw.match(/\/(?:file|folders)\/d\/([a-zA-Z0-9_-]+)/) || raw.match(/[?&]id=([a-zA-Z0-9_-]+)/) || [])[1] || '');
+  const email = (typeof businessEmail === 'function' && businessEmail()) || 'touchwood752@gmail.com';
+  const wrap = dest => 'https://accounts.google.com/AccountChooser?Email=' + encodeURIComponent(email) + '&continue=' + encodeURIComponent(dest);
+  if (id) return wrap('https://drive.google.com/file/d/' + id + '/view?usp=drivesdk&authuser=' + encodeURIComponent(email));
+  if (!raw) return '';
+  if (/drive\.google\.com|docs\.google\.com/.test(raw)) {
+    try {
+      const u = new URL(raw);
+      u.searchParams.set('authuser', email);
+      return wrap(u.toString());
+    } catch (err) { return raw; }
+  }
+  return raw;
+}
+function expInvoiceLink(e, label, cls, title) {
+  const href = expInvoiceHref(e);
+  if (!href) return '';
+  return `<a class="${cls}" ${title?('title="'+esc(title)+'"'):''} href="${esc(href)}" target="_blank" rel="noopener">${label}</a>`;
+}
 const EXP_SEED_RAW = {"פולג סחר עץ": {"kind": "project", "cat": "חומרים", "note": "ספק עץ"}, "אפאר": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "אפאר סחר בינלאומי": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "אייווד": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "עץ לי עץ לך": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "משתלות אייל": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "מחסני תאורה": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "טוף מרום גולן": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "שחם": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "ליבר": {"kind": "project", "cat": "קבלן משנה", "note": "באקסל: קבלן משנה (עבודות עפר / מנוף)"}, "גבהים": {"kind": "project", "cat": "מנוף והובלה", "note": "באקסל: מנוף/הובלה"}, "וויזן ניהול ואחזקות": {"kind": "general", "cat": "כוח אדם חיצוני", "note": "חשבונית חודשית של הצוות החיצוני"}, "כביש 6": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "פנגו": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "איתוראן": {"kind": "general", "cat": "רכב ודלק", "note": "מעקב רכב"}, "מוסך ורד": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "וולודניצקי עמיר": {"kind": "general", "cat": "רכב ודלק", "note": "מוסך"}, "א רוקי כלי עבודה": {"kind": "general", "cat": "ציוד וכלים", "note": "באקסל: הוצאה כללית"}, "אלי בן עטר": {"kind": "general", "cat": "אחר", "note": "באקסל: הוצאה כללית"}, "הגרעין": {"kind": "general", "cat": "אחר", "note": "באקסל: הוצאה כללית"}, "אשרוב עורכי דין": {"kind": "general", "cat": "משפטי וייעוץ", "note": "באקסל: הוצאה כללית"}, "הייפ": {"kind": "general", "cat": "משרד", "note": "באקסל: הוצאה כללית"}, "הייפ פתרונות תשלום": {"kind": "general", "cat": "משרד", "note": "באקסל: הוצאה כללית"}, "פי סי אונליין": {"kind": "general", "cat": "משרד", "note": "ציוד מחשוב"}, "אד אקטיב": {"kind": "general", "cat": "פרסום"}, "בן ליין": {"kind": "general", "cat": "ציוד וכלים", "note": "ביגוד עבודה"}, "dnb קפטן קרדיט": {"kind": "general", "cat": "משפטי וייעוץ", "note": "בדיקות אשראי"}, "btb": {"kind": "general", "cat": "מימון וריבית", "note": "עמלת הלוואה (באקסל: עמלת הלוואה)"}, "נ שרוני": {"kind": "general", "cat": "מימון וריבית", "note": "ריבית רבעונית"}, "ליבר א נ": {"kind": "project", "cat": "קבלן משנה", "note": "באקסל: קבלן משנה (עבודות עפר / מנוף)"}};
 function expNorm(s) {
   return String(s||'').toLowerCase().replace(/["'׳״`]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/(^| )בעמ( |$)/g,' ').replace(/\s+/g,' ').trim();
@@ -4738,6 +4896,7 @@ function expLearnRule(e) {
 }
 function expRuleChange(k, cat) {
   if (!expRules[k] || !cat) return;
+  if (cat === '__new__') { expCatPrompt({ type:'rule', k }); renderExpRules(); return; }
   expRules[k].cat = cat; expRules[k].updatedAt = Date.now();
   const n = expApplyRule(k); expRulesSave(); expSave(); renderExpenses(); refreshExpPanelIfPreview();
   toast('הכלל עודכן' + (n ? ' · ' + n + ' הוצאות עודכנו' : ''));
@@ -4755,9 +4914,9 @@ function renderExpRules() {
   document.getElementById('exp-rules-list').innerHTML = keys.map(k => {
     const r = expRules[k];
     const n = expLive().filter(x => x.status === 'assigned' && x.auto && expNorm(x.supplier) === k).length;
-    const cats = EXP_GENERAL_CATS.includes(r.cat) ? EXP_GENERAL_CATS : [r.cat, ...EXP_GENERAL_CATS];
+    const cats = expGeneralCats(r.cat);
     return `<div class="exp-rule"><div class="rs">${esc(r.supplier)}<small>${n ? n + ' הוצאות שויכו אוטומטית' : 'עוד לא שויכו אוטומטית חשבוניות'}</small></div>
-      <select data-k="${esc(k)}" onchange="expRuleChange(this.dataset.k,this.value)">${cats.map(c => `<option${c===r.cat?' selected':''}>${esc(c)}</option>`).join('')}</select>
+      <select data-k="${esc(k)}" onchange="expRuleChange(this.dataset.k,this.value)">${cats.map(c => `<option${c===r.cat?' selected':''}>${esc(c)}</option>`).join('')}<option value="__new__">+ קטגוריה חדשה</option></select>
       <button class="btn btn-outline btn-sm" style="color:#b91c1c" data-k="${esc(k)}" onclick="expRuleDelete(this.dataset.k)">✕ מחק</button></div>`;
   }).join('');
 }
@@ -4824,7 +4983,8 @@ function expAssignOptions(selected, placeholder) {
   if (p.orders.length) h += '<optgroup label="פרויקטים (הזמנות עבודה)">' + p.orders.map(q => opt('p:'+q.number, expProjLabel(q.number) + (orderStage(q)!=='open' ? ' (בוצע)' : ''))).join('') + '</optgroup>';
   // רק הזמנות עבודה: לא קונים חומרים להצעה שלא הפכה להזמנה. שיוך קיים להצעה (אם יש) עדיין מוצג
   if (selected && selected.startsWith('p:') && !p.orders.some(q => 'p:'+q.number === selected)) h += '<optgroup label="שיוך קיים (לא הזמנת עבודה)">' + opt(selected, expProjLabel(selected.slice(2))) + '</optgroup>';
-  h += '<optgroup label="הוצאה כללית (לא קשורה לפרויקט)">' + EXP_GENERAL_CATS.map(c => opt('g:'+c, 'כללית · ' + c)).join('') + '</optgroup>';
+  const keep = (selected && selected.startsWith('g:')) ? selected.slice(2) : '';
+  h += '<optgroup label="הוצאה כללית (לא קשורה לפרויקט)">' + expGeneralCats(keep).map(c => opt('g:'+c, 'כללית · ' + c)).join('') + opt('newcat', '+ קטגוריה חדשה') + '</optgroup>';
   return h;
 }
 // ---------- הצעת שיוך: היסטוריית ספק → הזמנות פתוחות בתאריך → שם/כתובת לקוח בחשבונית ----------
@@ -4898,6 +5058,7 @@ function expApprove(id) {
 function expPick(id, val) {
   if (!val) return;
   const e = expenses.find(x => x.id === id); if (!e) return;
+  if (val === 'newcat') { expCatPrompt({ type:'assign', id }); return; }
   if (val === 'split') { expOpenSplit(id); return; }
   if (val.startsWith('g:')) { expSetAssign(id, { kind:'general', cat: val.slice(2) }); toast('שויך ✓'); return; }
   if (val.startsWith('p:')) {
@@ -5024,7 +5185,7 @@ function renderExpenses() {
         ${full ? `<button class="btn btn-success btn-sm" onclick="expApprove('${e.id}')">✓ אשר</button>` : ''}
         <select onchange="expPick('${e.id}',this.value);this.value=''">${expAssignOptions('', full ? 'או בחר שיוך אחר…' : 'בחר שיוך…')}<option value="split">✂ פיצול בין שני פרויקטים…</option></select>
         <button class="btn btn-outline btn-sm exp-ign-btn" title="לא רלוונטית: לא תיספר באף פרויקט והיא לא תחזור מהייבוא" onclick="expIgnore('${e.id}')">🚫 התעלם</button>
-        ${e.pdfUrl ? `<a class="btn btn-outline btn-sm" href="${esc(e.pdfUrl)}" target="_blank" rel="noopener">📄 חשבונית</a>` : ''}
+        ${expInvoiceLink(e, '📄 חשבונית', 'btn btn-outline btn-sm', 'פתח בחשבון דרייב של החברה')}
         ${e.photoUrl ? `<a class="btn btn-outline btn-sm" href="${esc(e.photoUrl)}" target="_blank" rel="noopener">📷 קבלה</a>` : ''}
         <button class="btn btn-outline btn-sm btn-icon" title="עריכה" onclick="expOpenEdit('${e.id}')">✏</button>
       </div></div>`;
@@ -5047,12 +5208,15 @@ function renderExpenses() {
       <div class="asg">${expAssignLabel(e)}</div>
       <div class="amt exp-amt${e.total<0?' neg':''}">${expFmt(e.total)}</div>
       <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap">
-        ${e.pdfUrl ? `<a class="btn btn-outline btn-sm btn-icon" title="פתח חשבונית (PDF)" href="${esc(e.pdfUrl)}" target="_blank" rel="noopener">📄</a>` : ''}
+        ${expInvoiceLink(e, '📄', 'btn btn-outline btn-sm btn-icon', 'פתח בחשבון דרייב של החברה')}
         ${e.photoUrl ? `<a class="btn btn-outline btn-sm btn-icon" title="קבלה מצולמת" href="${esc(e.photoUrl)}" target="_blank" rel="noopener">📷</a>` : ''}
         <button class="btn btn-outline btn-sm btn-icon" title="שנה שיוך / עריכה" onclick="expOpenEdit('${e.id}')">✏</button>
       </div></div>`).join('')).join('');
     const gross = list.reduce((s,e)=>s+(+e.total||0),0), net = list.reduce((s,e)=>s+expNet(e),0);
-    tot.style.display = ''; tot.innerHTML = `<span>${list.length} הוצאות</span><span>סה"כ ${expFmt(net)} לפני מע"מ</span><span>${expFmt(gross)} כולל מע"מ</span>`;
+    const byCat = {};
+    list.filter(e => e.assign && e.assign.kind==='general').forEach(e => { const c=e.assign.cat||'אחר'; byCat[c]=(byCat[c]||0)+(+e.total||0); });
+    const catHtml = Object.keys(byCat).sort((a,b)=>byCat[b]-byCat[a]).map(c => `<span><b>${esc(c)}</b> ${expFmt(byCat[c])}</span>`).join('');
+    tot.style.display = ''; tot.innerHTML = `<span>${list.length} הוצאות</span><span>סה"כ ${expFmt(net)} לפני מע"מ</span><span>${expFmt(gross)} כולל מע"מ</span>` + (catHtml?`<div class="exp-cat-breaks">${catHtml}</div>`:'');
   }
   // התעלמתי: קטע מכווץ בתחתית, אפשר לשחזר
   const ignAll = live.filter(e => e.status === 'ignored');
@@ -5065,7 +5229,7 @@ function renderExpenses() {
       <div class="asg"><span class="exp-chip">התעלמת</span></div>
       <div class="amt exp-amt${e.total<0?' neg':''}">${expFmt(e.total)}</div>
       <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap">
-        ${e.pdfUrl ? `<a class="btn btn-outline btn-sm btn-icon" title="פתח חשבונית (PDF)" href="${esc(e.pdfUrl)}" target="_blank" rel="noopener">📄</a>` : ''}
+        ${expInvoiceLink(e, '📄', 'btn btn-outline btn-sm btn-icon', 'פתח בחשבון דרייב של החברה')}
         <button class="btn btn-outline btn-sm" title="להחזיר לממתינות לשיוך" onclick="expRestore('${e.id}')">↩ שחזר</button>
       </div></div>`).join('')).join('') : '<div class="exp-empty">אין הוצאות שהתעלמת מהן בחודש הזה</div>';
   renderExpRules();
@@ -5079,6 +5243,7 @@ function expAutoVat() {
 function expAssignChanged() {
   const v = document.getElementById('exp-f-assign').value;
   document.getElementById('exp-pcat-wrap').style.display = v.startsWith('p:') ? '' : 'none';
+  if (v === 'newcat') expCatPrompt({ type:'edit' });
 }
 function expPhotoPicked(inp) {
   const f = inp.files && inp.files[0]; expPhotoBlob = null;
@@ -5117,6 +5282,8 @@ function expOpenEdit(id, photo) {
   document.getElementById('exp-f-pcat').value = (e && e.assign && e.assign.kind === 'project' && e.assign.cat) || 'חומרים';
   expAssignChanged();
   document.getElementById('exp-btn-del').style.display = e ? '' : 'none';
+  const inv = document.getElementById('exp-invoice-link');
+  if (inv) inv.innerHTML = e && expInvoiceHref(e) ? expInvoiceLink(e, '📄 פתח חשבונית בחשבון דרייב של החברה', 'btn btn-outline', '') : '';
   openModal('modal-exp');
   if (photo) setTimeout(() => document.getElementById('exp-f-photo').click(), 150);
 }
