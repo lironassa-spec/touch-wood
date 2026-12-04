@@ -230,6 +230,8 @@ textarea { resize: vertical; min-height: 80px; }
 .col-price { width: 110px; }
 .col-total { width: 110px; }
 .col-action { width: 44px; text-align: center !important; }
+.row-total.neg, .add-gross.neg { color: #b91c1c; } .credit-row td { background: #fff7f7; }
+.doc-credit-tag { display: inline-block; background: #fee2e2; color: #b91c1c; border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 700; margin-right: 4px; } .doc-neg, .doc-neg strong { color: #b91c1c; }
 .row-total { background: #f0fdf4; font-weight: 600; color: #1a3a2a; padding: 7px 8px; border-radius: 6px; text-align: left; display: block; direction: ltr; }
 
 /* TOTALS */
@@ -635,6 +637,7 @@ a.btn { text-decoration:none; }
       <div style="display:flex;gap:8px;margin-top:10px">
         <button class="btn btn-outline btn-sm" onclick="addItemRow()">+ הוסף שורה</button>
         <button class="btn btn-outline btn-sm" onclick="addSectionRow()">+ כותרת / פעולה כללית</button>
+        <button class="btn btn-outline btn-sm" id="btn-add-credit" onclick="addCreditRow()" style="color:#b91c1c;border-color:#fca5a5">➖ שורת זיכוי</button>
       </div>
     </div>
 
@@ -1272,7 +1275,7 @@ a.btn { text-decoration:none; }
   <div class="modal">
     <h3 id="done-modal-title">סמן כבוצע</h3>
     <p>סכום הביצוע בפועל (כולל מע"מ):</p>
-    <input type="number" id="done-amount-input" min="0" step="0.01" placeholder="0.00" style="width:100%;margin-bottom:6px">
+    <input type="number" id="done-amount-input" step="0.01" placeholder="0.00" style="width:100%;margin-bottom:6px">
     <p style="font-size:12px;color:#94a3b8" id="done-original-hint"></p>
     <div class="modal-actions" style="margin-top:14px">
       <button class="btn btn-outline" onclick="closeModal('modal-done')">ביטול</button>
@@ -1348,7 +1351,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.2';
+  window.TW_APP_VERSION = '7.2.1';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1581,8 +1584,8 @@ function genNum() {
   const nums = quotes.filter(q => q.number && q.number.startsWith(y+'-')).map(q => parseInt(q.number.split('-')[1])||0);
   return y + '-' + String((Math.max(0,...nums)+1)).padStart(3,'0');
 }
-function fmt(n) { return '₪' + parseFloat(n||0).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2}); }
-function fmtS(n) { const v = Math.round((parseFloat(n)||0)*100)/100; return Number.isInteger(v) ? '₪' + v.toLocaleString('he-IL') : fmt(v); } // קצר: בלי אגורות כשהסכום עגול
+function fmt(n) { const v = parseFloat(n||0)||0; const t = '₪' + Math.abs(v).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2}); return (v < -0.004) ? '\u2066−' + t + '\u2069' : t; } // סכום שלילי (זיכוי): מינוס לפני הסכום
+function fmtS(n) { const v = Math.round((parseFloat(n)||0)*100)/100; return Number.isInteger(v) ? (v<0 ? '\u2066−₪' + Math.abs(v).toLocaleString('he-IL') + '\u2069' : '₪' + v.toLocaleString('he-IL')) : fmt(v); } // קצר: בלי אגורות כשהסכום עגול
 function fmtDate(d) { if(!d) return ''; const [y,m,dd]=d.split('-'); return dd+'/'+m+'/'+y; }
 function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }); } // תאריך לפי שעון ישראל (לא UTC)
 function addDays(d,n) { const dt=new Date(d); dt.setDate(dt.getDate()+n); return dt.toISOString().split('T')[0]; }
@@ -2366,23 +2369,39 @@ function openEdit(id) {
 function addItemRow(item) {
   const tr = document.createElement('tr');
   tr.dataset.type = 'item';
+  const isCredit = !!(item && item.credit);
+  if (isCredit) { tr.dataset.credit = '1'; tr.classList.add('credit-row'); }
+  const lt = item ? (item.area||0)*(item.price||0) : 0;
   tr.innerHTML = `
     <td class="col-idx" style="text-align:center;color:#94a3b8"></td>
     <td class="col-title">
-      <input type="text" class="ac-input" value="${esc(item?.title||'')}" placeholder="בחר או הקלד תיאור..." autocomplete="off">
+      <input type="text" class="ac-input" value="${esc(item?.title||'')}" placeholder="${isCredit?'זיכוי: על מה? (הסבר ללקוח)':'בחר או הקלד תיאור...'}" autocomplete="off">
     </td>
     <td class="col-detail" style="cursor:pointer" onclick="openDetailPopup(this)">
       <input type="hidden" class="detail-input" value="${esc(item?.detail||'')}">
       <span class="detail-preview" style="font-size:13px;color:#334155;display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 6px">${esc(item?.detail||'') || '<span style="color:#94a3b8">לחץ לעריכה...</span>'}</span>
     </td>
-    <td class="col-area"><input type="number" class="area-input" value="${item?.area||''}" placeholder="0" min="0" step="any" oninput="calcRowTotal(this)"></td>
-    <td class="col-price"><input type="number" class="price-input" value="${item?.price||''}" placeholder="0.00" min="0" step="any" oninput="calcRowTotal(this)"></td>
-    <td class="col-total"><span class="row-total">${item?.area&&item?.price?fmt(item.area*item.price):'₪0.00'}</span></td>
+    <td class="col-area"><input type="number" class="area-input" value="${item?.area||(isCredit?1:'')}" placeholder="0" step="any" oninput="calcRowTotal(this)"></td>
+    <td class="col-price"><input type="number" class="price-input" value="${item?.price||''}" placeholder="${isCredit?'סכום הזיכוי':'0.00'}" step="any" oninput="calcRowTotal(this)" onchange="creditNormalize(this)"></td>
+    <td class="col-total"><span class="row-total${lt<0?' neg':''}">${item?.area&&item?.price?fmt(lt):'₪0.00'}</span></td>
     <td class="col-action"><button class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;padding:5px 8px" onclick="removeRow(this)">✕</button></td>
   `;
   document.getElementById('items-tbody').appendChild(tr);
   reindexRows();
   initAC(tr.querySelector('.ac-input'), null, tr.querySelector('.detail-input'));
+  return tr;
+}
+// שורת זיכוי: הסכום נשמר תמיד כמספר שלילי (גם אם הוקלד חיובי)
+function addCreditRow() {
+  const tr = addItemRow({ credit:true, title:'', detail:'', area:1, price:0 });
+  const t = tr.querySelector('.ac-input'); if (t) t.focus();
+  calcTotals();
+}
+function creditNormalize(input) {
+  const tr = input.closest('tr');
+  if (!tr || !tr.dataset.credit) return;
+  const v = parseFloat(input.value);
+  if (!isNaN(v) && v > 0) { input.value = -v; calcTotals(); }
 }
 function addSectionRow(title) {
   const tr = document.createElement('tr');
@@ -2567,12 +2586,12 @@ function calcTotals() {
     const area = parseFloat(tr.querySelectorAll('input')[2]?.value)||0;
     const price = parseFloat(tr.querySelectorAll('input')[3]?.value)||0;
     sub += area*price;
-    tr.querySelector('.row-total').textContent = fmt(area*price);
+    const rt = tr.querySelector('.row-total'); rt.textContent = fmt(area*price); rt.classList.toggle('neg', area*price < 0);
   });
   const dv = parseFloat(document.getElementById('t-disc-val').value)||0;
   const dt = document.getElementById('t-disc-type').value;
   let discAmt = dt==='percent' ? sub*dv/100 : dv;
-  if(discAmt>sub) discAmt=sub;
+  if (sub<=0) discAmt=0; else if(discAmt>sub) discAmt=sub; // הנחה לא חלה על סכום ששלילי / אפס
   const afterDisc = sub-discAmt;
   const vr = parseFloat(document.getElementById('t-vat').value)||0;
   const vatAmt = afterDisc*vr/100;
@@ -2681,13 +2700,15 @@ function readItemsAndTotals() {
       items.push({ isSection:true, title: tr.querySelector('input').value.trim() });
     } else {
       const inputs = tr.querySelectorAll('input');
-      items.push({ title:inputs[0].value.trim(), detail:inputs[1].value.trim(), area:parseFloat(inputs[2].value)||0, price:parseFloat(inputs[3].value)||0 });
+      const row = { title:inputs[0].value.trim(), detail:inputs[1].value.trim(), area:parseFloat(inputs[2].value)||0, price:parseFloat(inputs[3].value)||0 };
+      if (tr.dataset.credit) { row.credit = true; row.area = Math.abs(row.area) || 1; row.price = -Math.abs(row.price); } // זיכוי: תמיד שלילי
+      items.push(row);
     }
   });
   let sub=0; items.filter(i=>!i.isSection).forEach(i=>sub+=i.area*i.price);
   const dv=parseFloat(document.getElementById('t-disc-val').value)||0;
   const dt=document.getElementById('t-disc-type').value;
-  let discAmt=dt==='percent'?sub*dv/100:dv; if(discAmt>sub) discAmt=sub;
+  let discAmt=dt==='percent'?sub*dv/100:dv; if(sub<=0) discAmt=0; else if(discAmt>sub) discAmt=sub;
   const afterDisc=sub-discAmt;
   const vr=parseFloat(document.getElementById('t-vat').value)||0;
   const vatAmt=afterDisc*vr/100;
@@ -2888,7 +2909,7 @@ document.getElementById('btn-confirm-done').onclick = function() {
   const idx=quotes.findIndex(q=>q.id===doneTargetId); if(idx===-1) return;
   const raw=document.getElementById('done-amount-input').value;
   const amt=parseFloat(raw);
-  if (raw==='' || isNaN(amt) || amt<0) { toast('יש להזין סכום ביצוע תקין'); return; }
+  if (raw==='' || isNaN(amt)) { toast('יש להזין סכום ביצוע תקין'); return; }
   if (!quotes[idx].order) quotes[idx].order = snapshotOrder(quotes[idx]);
   quotes[idx].status='done';
   quotes[idx].actualTotal=amt;
@@ -2974,13 +2995,25 @@ function togglePreviewView() {
   const q = quotes.find(x=>x.id===currentPreviewId); if (!q) return;
   buildPreviewDoc(q); updatePreviewActions(q);
 }
+// ---- מה שמותר להופיע במסמך ללקוח (רשימה לבנה). שום דבר אחר מההצעה/ההזמנה לא עובר לתבניות המסמכים ----
+// לא נכנסים לכאן: הוצאות ושיוכים, רווחיות (q.profit), עלויות, יומן תשלומים (q.payments / q.paid), כללי ספקים, שדות פנימיים שיתווספו בעתיד.
+const DOC_FIELDS = ['id','number','date','expiry','status','clientName','clientPhone','clientAddress','clientEmail','projectDesc',
+  'items','subtotal','discAmt','discVal','discType','vatRate','vatAmt','total','paymentMilestones','notes','tlOrder','tlStart','tlDuration','tlEnd','tlFinish','orderNumber'];
+const DOC_ITEM_FIELDS = ['title','detail','area','price','isSection','credit'];
+function pickFields(src, fields) { const o = {}; fields.forEach(k => { if (src && src[k] !== undefined) o[k] = src[k]; }); return o; }
+function customerItems(items) { return (items||[]).map(it => pickFields(it, DOC_ITEM_FIELDS)); }
 function docSource(q, view) {
   // הזמנת עבודה מוצגת לפי פריטי ההזמנה; הצעה מקורית לפי פריטי ההצעה
   const v = view || previewView;
   const isOrder = isOrderLike(q.status) && v!=='quote';
-  if (isOrder && q.order) { const od = {}; ORDER_DOC_FIELDS.forEach(f => { if (q.order[f]!==undefined) od[f] = q.order[f]; });
-    return { ...q, ...od, items:q.order.items||[], subtotal:q.order.subtotal, discAmt:q.order.discAmt, vatAmt:q.order.vatAmt, vatRate:q.order.vatRate, total:q.order.total, orderNumber:q.order.orderNumber||q.orderNumber, orderDate:q.order.date, _isOrder:true }; }
-  return { ...q, _isOrder:isOrder };
+  const base = pickFields(q, DOC_FIELDS);
+  if (isOrder && q.order) { const od = pickFields(q.order, ORDER_DOC_FIELDS);
+    return { ...base, ...od, items:customerItems(q.order.items), subtotal:q.order.subtotal, discAmt:q.order.discAmt, vatAmt:q.order.vatAmt, vatRate:q.order.vatRate, total:q.order.total, orderNumber:q.order.orderNumber||q.orderNumber, orderDate:q.order.date, _isOrder:true }; }
+  return { ...base, items:customerItems(q.items), _isOrder:isOrder };
+}
+// חתימה של מה שבמסמך (כדי לדעת אם ה-PDF שהוכן עדיין תקף). רק שדות לקוח
+function docVer(q) {
+  return JSON.stringify([docSource(q), additionsOf(q).map(r => [r.date, (r.lines||[]).map(l => [l.type, l.title, l.qty, l.price, l.delta, !!l.credit])])]);
 }
 function buildPreviewDoc(q0, targetId, view) {
   { const v = view||previewView; if ((v==='additions' || v==='summary') && isOrderLike(q0.status)) return buildCombinedDoc(q0, targetId, v); }
@@ -3002,11 +3035,11 @@ function buildPreviewDoc(q0, targetId, view) {
       const lineTotal = (it.area||0)*(it.price||0);
       itemsHtml += `<tr>
         <td style="text-align:center;color:#64748b;font-size:12px">${rowNum}</td>
-        <td><strong>${it.title||''}</strong></td>
+        <td><strong>${it.title||''}</strong>${(it.credit||lineTotal<0)?' <span class="doc-credit-tag">זיכוי</span>':''}</td>
         <td style="color:#475569">${it.detail||''}</td>
         <td class="num">${it.area||''}</td>
-        <td class="num">${it.price?fmt(it.price):''}</td>
-        <td class="num"><strong>${fmt(lineTotal)}</strong></td>
+        <td class="num${it.price<0?' doc-neg':''}">${it.price?fmt(it.price):''}</td>
+        <td class="num${lineTotal<0?' doc-neg':''}"><strong>${fmt(lineTotal)}</strong></td>
       </tr>`;
     }
   });
@@ -3119,11 +3152,11 @@ function docItemsRowsHtml(items) {
     n++;
     html += `<tr>
       <td style="text-align:center;color:#64748b;font-size:12px">${n}</td>
-      <td><strong>${esc(it.title)}</strong></td>
+      <td><strong>${esc(it.title)}</strong>${(it.credit||(it.area||0)*(it.price||0)<0)?' <span class="doc-credit-tag">זיכוי</span>':''}</td>
       <td style="color:#475569">${esc(it.detail)}</td>
       <td class="num">${it.area||''}</td>
-      <td class="num">${it.price?fmt(it.price):''}</td>
-      <td class="num"><strong>${fmt((it.area||0)*(it.price||0))}</strong></td>
+      <td class="num${it.price<0?' doc-neg':''}">${it.price?fmt(it.price):''}</td>
+      <td class="num${(it.area||0)*(it.price||0)<0?' doc-neg':''}"><strong>${fmt((it.area||0)*(it.price||0))}</strong></td>
     </tr>`;
   });
   return html;
@@ -3137,20 +3170,21 @@ function buildCombinedDoc(q0, targetId, mode) {
   const companyLines = [s.phone?'טל: '+s.phone:'', s.email||'', s.address||'', s.regno?'ח.פ: '+s.regno:''].filter(Boolean).join('  |  ');
   const vr = additionVatRate(q0);
   const orig = orderTotal(q0);
-  const rounds = additionsOf(q0).filter(r => (r.lines||[]).length);
+  const rounds = additionsOf(q0).map(r => ({ date:r.date, lines:(r.lines||[]).map(l => pickFields(l, ['id','type','title','qty','price','delta','credit'])) })).filter(r => r.lines.length); // רק שדות לקוח
   const net = additionsNet(q0), vat = additionsVat(q0);
   const roundsHtml = rounds.map((r, ri) => {
     const rows = r.lines.map((l, i) => {
       const isQty = l.type==='qty';
       const dec = isQty && (Number(l.delta)||0) < 0;
-      const detail = isQty ? (dec ? 'הפחתת כמות בפריט קיים' : 'תוספת כמות לפריט קיים') : 'פריט חדש';
+      const isCr = !isQty && (l.credit || lineAmount(l) < 0);
+      const detail = isQty ? (dec ? 'הפחתת כמות בפריט קיים' : 'תוספת כמות לפריט קיים') : (isCr ? 'זיכוי' : 'פריט חדש');
       return `<tr>
         <td style="text-align:center;color:#64748b;font-size:12px">${i+1}</td>
-        <td><strong>${esc(l.title)}${isQty?(dec?' – הפחתה':' – תוספת'):''}</strong></td>
+        <td><strong>${esc(l.title)}${isQty?(dec?' – הפחתה':' – תוספת'):''}</strong>${isCr?' <span class="doc-credit-tag">זיכוי</span>':''}</td>
         <td style="color:#475569">${detail}</td>
         <td class="num">${isQty ? fmtDelta(l.delta) : fmtQty(l.qty)}</td>
-        <td class="num">${l.price?fmt(l.price):''}</td>
-        <td class="num"><strong>${fmtSigned(lineAmount(l))}</strong></td>
+        <td class="num${l.price<0?' doc-neg':''}">${l.price?fmt(l.price):''}</td>
+        <td class="num${lineAmount(l)<0?' doc-neg':''}"><strong>${fmtSigned(lineAmount(l))}</strong></td>
       </tr>`;
     }).join('');
     const rsum = r.lines.reduce((t,l) => t + lineAmount(l), 0);
@@ -3247,13 +3281,13 @@ function renderAdditionsPanel(q) {
           <td style="width:130px"><input type="number" step="any" value="${fmtQty(to)}" onchange="updLine(${rid},'to',this.value)" title="הכמות החדשה">
             <small class="lhint" style="color:#64748b">היה ${fmtQty(from)} · הפרש ${fmtDelta(l.delta)}</small></td>`;
       } else {
-        cells = `<td style="width:90px">פריט חדש</td>
-          <td>${inp(l.title,`type="text" placeholder="תיאור הפריט" onchange="updLine(${rid},'title',this.value)"`)}</td>
-          <td style="width:130px">${inp(l.qty===undefined||l.qty===null||l.qty===0?'':l.qty,`type="number" step="any" min="0" placeholder="כמות" onchange="updLine(${rid},'qty',this.value)"`)}</td>`;
+        cells = `<td style="width:90px${l.credit?';color:#b91c1c;font-weight:700':''}">${l.credit?'זיכוי':'פריט חדש'}</td>
+          <td>${inp(l.title,`type="text" placeholder="${l.credit?'זיכוי: על מה? (הסבר ללקוח)':'תיאור הפריט'}" onchange="updLine(${rid},'title',this.value)"`)}</td>
+          <td style="width:130px">${inp(l.qty===undefined||l.qty===null||l.qty===0?'':l.qty,`type="number" step="any" placeholder="כמות" onchange="updLine(${rid},'qty',this.value)"`)}</td>`;
       }
       return `<tr data-lid="${l.id}">${cells}
-        <td style="width:110px">${inp(l.price?l.price:'',`type="number" step="any" min="0" placeholder="מחיר ליחידה" onchange="updLine(${rid},'price',this.value)"`)}</td>
-        <td class="add-gross lamt" style="width:105px">${fmtSigned(lineAmount(l))}</td>
+        <td style="width:110px">${inp(l.price?l.price:'',`type="number" step="any" placeholder="${l.credit?'סכום הזיכוי':'מחיר ליחידה'}" onchange="updLine(${rid},'price',this.value)"`)}</td>
+        <td class="add-gross lamt${lineAmount(l)<0?' neg':''}" style="width:105px">${fmtSigned(lineAmount(l))}</td>
         <td style="width:34px;text-align:center"><button title="מחק שורה" onclick="delLine(${rid})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:18px">×</button></td></tr>`;
     }).join('');
     const rsum = (r.lines||[]).reduce((t,l) => t + lineAmount(l), 0);
@@ -3263,6 +3297,7 @@ function renderAdditionsPanel(q) {
         <span style="flex:1"></span>
         <button class="btn btn-outline btn-sm" onclick="addLine('${r.id}','new')">+ פריט חדש</button>
         <button class="btn btn-outline btn-sm" onclick="addLine('${r.id}','qty')"${orderItems.length?'':' disabled'}>+ שינוי כמות בפריט קיים</button>
+        <button class="btn btn-outline btn-sm" onclick="addLine('${r.id}','credit')" style="color:#b91c1c;border-color:#fca5a5">➖ שורת זיכוי</button>
         <button title="מחק את כל הסבב" onclick="delRound('${r.id}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:16px">🗑</button>
       </div>
       ${(r.lines||[]).length ? `<div style="overflow-x:auto"><table class="add-table">
@@ -3321,6 +3356,7 @@ function newLine(q, type) {
     if (!first) return null;
     return { id: genId(), type:'qty', ref:first.i, title:first.it.title||'', baseQty:parseFloat(first.it.area)||0, price:Number(first.it.price)||0, delta:0 };
   }
+  if (type==='credit') return { id: genId(), type:'new', credit:true, title:'', qty:1, price:0 };
   return { id: genId(), type:'new', title:'', qty:1, price:0 };
 }
 function addRound() {
@@ -3342,8 +3378,8 @@ function updLine(rid, lid, field, val) {
   additionsMutate((arr, q) => {
     const { l } = findLine(arr, rid, lid); if (!l) return;
     if (field==='title') l.title = val;
-    else if (field==='qty') l.qty = Math.max(0, parseFloat(val)||0);
-    else if (field==='price') l.price = Math.max(0, parseFloat(val)||0);
+    else if (field==='qty') l.qty = parseFloat(val)||0;
+    else if (field==='price') { const pv = parseFloat(val)||0; l.price = l.credit ? -Math.abs(pv) : pv; if (l.credit && !(Number(l.qty)>0)) l.qty = 1; } // מינוס מותר; בשורת זיכוי תמיד שלילי
     else if (field==='to') l.delta = (parseFloat(val)||0) - lineFromQty(q, l); // הכמות החדשה → ההפרש
     else if (field==='ref') {
       const it = orderItemsOf(q)[parseInt(val,10)]; if (!it) return;
@@ -3911,8 +3947,8 @@ function openSendModal(kind) {
   box.innerHTML = '<p style="color:#64748b">מכין את קובץ ה-PDF...</p>';
   openModal('modal-send');
   const view = previewView;
-  const ready = (_sendPdf && _sendPdf.id===q.id && _sendPdf.view===view && _sendPdf.ver===JSON.stringify(docSource(q)).length) ? Promise.resolve(_sendPdf)
-    : buildPdfBlob().then(({blob, name}) => (_sendPdf = { id:q.id, view, ver: JSON.stringify(docSource(q)).length, blob, name, file: new File([blob], shareFileName(q, currentDocKind()), { type:'application/pdf' }) }));
+  const ready = (_sendPdf && _sendPdf.id===q.id && _sendPdf.view===view && _sendPdf.ver===docVer(q)) ? Promise.resolve(_sendPdf)
+    : buildPdfBlob().then(({blob, name}) => (_sendPdf = { id:q.id, view, ver: docVer(q), blob, name, file: new File([blob], shareFileName(q, currentDocKind()), { type:'application/pdf' }) }));
   ready.then(async (pdf) => {
     _sendShare = (_sendShare && _sendShare.id===q.id && _sendShare.view===view && _sendShare.name===pdf.name) ? _sendShare : null;
     if ((kind==='wa' || kind==='mail') && !_sendShare && typeof window.twPublishPdf === 'function') {
