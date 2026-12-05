@@ -128,6 +128,8 @@ header { background: #1a3a2a; color: white; padding: 0 24px; height: 64px; displ
 .dash-bar { height: 10px; border-radius: 5px; background: #d4af6a; min-width: 2px; }
 .dash-mrow { display: grid; grid-template-columns: 90px 1fr 110px 110px; gap: 8px; align-items: center; padding: 5px 0; font-size: 13.5px; border-top: 1px solid #f1f5f9; }
 .grp-row td { background: #f1f5f9 !important; font-weight: 700; color: #1a3a2a; font-size: 13px; padding: 7px 16px; }
+.sum-row td { background: #f8fafc !important; font-weight: 700; color: #1a3a2a; font-size: 13.5px; padding: 9px 16px; border-top: 2px solid #d4af6a; border-bottom: 1px solid #e2e8f0; }
+.sum-row .sum-note { color: #64748b; font-weight: 500; }
 @media (max-width: 900px) { #quote-doc-wrap { overflow-x: auto; max-width: 100%; } #quote-doc { min-width: 0; } #payments-panel, #additions-panel { max-width: 100%; box-sizing: border-box; } }
 .dash-tw { overflow-x: auto; }
 .dash-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -1424,7 +1426,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.1';
+  window.TW_APP_VERSION = '7.3.2';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1836,6 +1838,20 @@ function incomeNetOf(q) { return round2(profitRevenue(q)); }
 function orderNetOf(q) {
   if (isOrderLike(q.status) && q.order) return (q.order.subtotal||0)-(q.order.discAmt||0)+additionsNet(q);
   return (q.subtotal||0)-(q.discAmt||0);
+}
+function recNetOf(q) { return toExVat(payInfo(q).rec, q); }
+function balNetOf(q) { return Math.max(0, round2(incomeNetOf(q) - recNetOf(q))); }
+function listSumQuotesHtml(items) {
+  const n = items.length, tot = round2(items.reduce((s,q)=>s+orderNetOf(q),0));
+  const noun = n===1 ? 'הצעה' : 'הצעות';
+  return `<tr class="sum-row" id="sum-open-quotes"><td colspan="7">סה"כ ${n} ${noun} · ${fmtS(tot)} <span class="sum-note">לפני מע"מ</span></td></tr>`;
+}
+function listSumOrdersHtml(items) {
+  const n = items.length, tot = round2(items.reduce((s,q)=>s+incomeNetOf(q),0));
+  const rec = round2(items.reduce((s,q)=>s+recNetOf(q),0));
+  const bal = round2(items.reduce((s,q)=>s+balNetOf(q),0));
+  const noun = n===1 ? 'הזמנה' : 'הזמנות';
+  return `<tr class="sum-row" id="sum-open-orders"><td colspan="7">סה"כ ${n} ${noun} · ${fmtS(tot)} <span class="sum-note">לפני מע"מ</span> · שולם ${fmtS(rec)} · יתרה ${fmtS(bal)}</td></tr>`;
 }
 function vatRateOf(q) {
   const o = q && q.order;
@@ -2527,18 +2543,28 @@ function renderList() {
   const empty = document.getElementById('empty-state');
   if (!list.length) { tbody.innerHTML=''; empty.style.display='block'; document.getElementById('quotes-table').style.display='none'; return; }
   empty.style.display='none'; document.getElementById('quotes-table').style.display='table';
-  let lastGrp = null;
   const grpLabel = q => {
     if (currentFilter==='quotes' && isArchived(q)) return 'בארכיון (תוצאות חיפוש)';
     if (currentFilter==='quotes' || currentFilter==='archive') return isQuoteStatus(q.status) ? 'הצעות פתוחות' : (isOrderLike(q.status) ? 'הצעות שהומרו להזמנה' : 'הצעות שלא אושרו');
     const st = orderStage(q); return st==='open' ? 'הזמנות פתוחות' : 'הזמנות שבוצעו / שולמו'; };
-  tbody.innerHTML = list.map(q=>{
-    let grp = '';
-    if (currentFilter==='orders' || currentFilter==='quotes' || currentFilter==='archive') {
+  const withGrp = currentFilter==='orders' || currentFilter==='quotes' || currentFilter==='archive';
+  const parts = [];
+  let lastGrp = null, grpItems = [];
+  const flushSum = () => {
+    if (lastGrp==='הצעות פתוחות') parts.push(listSumQuotesHtml(grpItems));
+    else if (lastGrp==='הזמנות פתוחות') parts.push(listSumOrdersHtml(grpItems));
+  };
+  list.forEach(q=>{
+    if (withGrp) {
       const g = grpLabel(q);
-      if (g!==lastGrp) { lastGrp = g; grp = `<tr class="grp-row"><td colspan="7">${g} (${list.filter(x=>grpLabel(x)===g).length})</td></tr>`; }
+      if (g!==lastGrp) {
+        flushSum();
+        lastGrp = g; grpItems = [];
+        parts.push(`<tr class="grp-row"><td colspan="7">${g} (${list.filter(x=>grpLabel(x)===g).length})</td></tr>`);
+      }
+      grpItems.push(q);
     }
-    return grp + `
+    parts.push(`
     <tr>
       <td><strong>${q.number||'—'}</strong>${(q.order&&q.order.orderNumber||q.orderNumber)?`<br><small style="color:#92400e">הזמנה: ${q.order&&q.order.orderNumber||q.orderNumber}</small>`:''}</td>
       <td><strong class="list-client" data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openPreview('${q.id}')">${q.clientName||'—'}</strong>${q.clientAddress?`<br><small style="color:#64748b">${q.clientAddress}</small>`:''}</td>
@@ -2565,7 +2591,10 @@ function renderList() {
         </div>
       </td>
     </tr>
-  `;}).join('');
+  `);
+  });
+  flushSum();
+  tbody.innerHTML = parts.join('');
 }
 
 // ================================================================
@@ -3934,9 +3963,9 @@ function renderPayments() {
       <p class="dash-note">הוצאות כלליות שלא שויכו לפרויקט (שכר, מימון, רכב ועוד) נכללות בסיכום החודשי בלבד.</p>`
     : '<p class="dash-empty">אין פרויקטים שבוצעו בתקופה שנבחרה</p>'}</div>`;
   const t1 = `<div class="dash-sec"><h3><span>📦 הזמנות פתוחות</span><span style="font-size:13px;color:#64748b;font-weight:400">אושרו וטרם בוצעו · לפני מע"מ · ${openOrders.length}</span></h3>
-    ${openOrders.length ? `<div class="dash-tw"><table class="dash-table" id="dash-open-table"><thead><tr><th>לקוח / פרויקט</th><th>מועד ביצוע</th><th class="n">סכום</th><th class="n">שולם</th></tr></thead><tbody>
-      ${openOrders.map(q => `<tr data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}</td><td>${execDateOf(q)?fmtDate(execDateOf(q)):'—'}</td><td class="n">${fmtS(incomeNetOf(q))}</td><td class="n" style="color:#166534">${receiptsTotal(q)>0?fmtS(recX(q)):'—'}</td></tr>`).join('')}
-      </tbody><tfoot><tr><td colspan="2">סה"כ</td><td class="n">${fmtS(openTotal)}</td><td class="n">${fmtS(sum(openOrders, recX))}</td></tr></tfoot></table></div>` : '<p class="dash-empty">אין הזמנות פתוחות</p>'}</div>`;
+    ${openOrders.length ? `<div class="dash-tw"><table class="dash-table" id="dash-open-table"><thead><tr><th>לקוח / פרויקט</th><th>מועד ביצוע</th><th class="n">סכום</th><th class="n">שולם</th><th class="n">יתרה</th></tr></thead><tbody>
+      ${openOrders.map(q => `<tr data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}</td><td>${execDateOf(q)?fmtDate(execDateOf(q)):'—'}</td><td class="n">${fmtS(incomeNetOf(q))}</td><td class="n" style="color:#166534">${receiptsTotal(q)>0?fmtS(recX(q)):'—'}</td><td class="n" style="color:#b91c1c;font-weight:700">${fmtS(balNetOf(q))}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="2">סה"כ ${openOrders.length} ${openOrders.length===1?'הזמנה':'הזמנות'} · לפני מע"מ</td><td class="n">${fmtS(openTotal)}</td><td class="n">${fmtS(sum(openOrders, recX))}</td><td class="n">${fmtS(sum(openOrders, balNetOf))}</td></tr></tfoot></table></div>` : '<p class="dash-empty">אין הזמנות פתוחות</p>'}</div>`;
   const t2 = `<div class="dash-sec"><h3><span>🧾 יתרות לתשלום</span><span style="font-size:13px;color:#64748b;font-weight:400">בוצעו וטרם שולמו במלואן, או שכבר שולמה בהן מקדמה · לפני מע"מ · ${debts.length}</span></h3>
     ${debts.length ? `<div class="dash-tw"><table class="dash-table" id="dash-debts-table"><thead><tr><th>לקוח / פרויקט</th><th class="n">סה"כ</th><th class="n">שולם</th><th class="n">יתרה</th></tr></thead><tbody>
       ${debts.map(q => `<tr data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}${q.status!=='done'?' <span class="pstate partial" style="font-size:11px">פתוחה</span>':''}</td><td class="n">${fmtS(dueX(q))}</td><td class="n" style="color:#166534">${recX(q)>0?fmtS(recX(q)):'—'}</td><td class="n" style="color:#b91c1c;font-weight:700">${fmtS(balX(q))}</td></tr>`).join('')}
