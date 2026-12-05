@@ -1622,7 +1622,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.12';
+  window.TW_APP_VERSION = '7.3.13';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -4623,7 +4623,7 @@ function fixedLinesOfKey(key, mode) {
   months.forEach(ym => {
     (fcForMonth(ym).rows || []).forEach(r => {
       const counted = mode === 'standard' ? r.net : r.counted;
-      out.push({ ym, item: r.item, net: r.net, counted, replaced: r.replaced, amount: counted });
+      out.push({ ym, item: r.item, net: r.net, counted, replaced: r.replaced, invoices: r.invoices, spread: r.spread, amount: counted });
     });
   });
   return out;
@@ -4910,6 +4910,7 @@ function buildDashExpGroup(kind, key) {
   const months = financeSummary(year).rows.map(r => r.ym);
   const yms = (ym && ym !== 'tot') ? [ym] : months;
   const list = expCounted().filter(e => {
+    if (expAbsorbedByFixed(e)) return false;
     if (yms.indexOf(expFinanceMonthOf(e)) < 0) return false;
     if (kind === 'expsup') {
       const n = String(e.supplier||'').trim() || 'ללא ספק';
@@ -4919,7 +4920,7 @@ function buildDashExpGroup(kind, key) {
   });
   const period = (ym && ym !== 'tot') ? expMonthLabel(ym) : ('שנת ' + year);
   const title = (kind === 'expsup' ? ('ספק · ' + (name||'—')) : ('קטגוריה · ' + (name||'—'))) + ' · ' + period;
-  return { title, sub: 'לפני מע"מ', mode: 'list', sections: [invTable(list)], total: round2(list.reduce((s,e) => s + expNet(e), 0)), totalLabel: 'סה"כ' };
+  return { title, sub: 'לפני מע"מ. חשבוניות שמחליפות סעיף קבוע לא נכללות כאן.', mode: 'list', sections: [invTable(list)], total: round2(list.reduce((s,e) => s + expNet(e), 0)), totalLabel: 'סה"כ' };
 }
 function buildDashFixItem(key) {
   const { name, ym } = splitExpDrillKey(key);
@@ -4930,11 +4931,11 @@ function buildDashFixItem(key) {
     if (fcMonthsRange().indexOf(y) < 0) return;
     const per = fcForMonth(y);
     const r = per.rows.find(x => (x.item && x.item.id && x.item.id === name) || (x.item && x.item.label === name));
-    if (r && !r.replaced) lines.push(Object.assign({ ym: y }, r));
+    if (r) lines.push(Object.assign({ ym: y, amount: r.counted }, r));
   });
   const tot = round2(lines.reduce((s,r) => s + (r.counted != null ? r.counted : r.amount || r.net || 0), 0));
   const lab = (lines[0] && lines[0].item && lines[0].item.label) || name;
-  return { title: 'סעיף קבוע · ' + lab, sub: 'לפני מע"מ. סעיפים שהוחלפו בחשבונית לא נספרים כאן.', mode: 'list', sections: [fixTable(lines, 'counted')], total: tot, totalLabel: 'סה"כ' };
+  return { title: 'סעיף קבוע · ' + lab, sub: 'לפני מע"מ. אם יש חשבונית מתאימה היא מחליפה את ההערכה ומופיעה כאן («בחשבונית»), ולא בהוצאות הכלליות.', mode: 'list', sections: [fixTable(lines, 'counted')], total: tot, totalLabel: 'סה"כ' };
 }
 function buildDashExpAsg(key) {
   const totEl = document.getElementById('exp-assigned-tot');
