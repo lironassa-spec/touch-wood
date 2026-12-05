@@ -1336,7 +1336,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
     <div class="card" id="fc-card">
       <div class="card-title">🏛 הוצאות קבועות (תפעול)</div>
       <p style="font-size:12.5px;color:#64748b;margin-bottom:12px;line-height:1.6">הוצאות שחוזרות כל חודש גם בלי פרויקט: שכר, שכירות, ביטוחים, רו"ח וכו'. הן נכנסות לרווח הנקי בלוח הבקרה (לפני מע"מ) ומתחלקות בין הפרויקטים לפי ימי צוות.<br>
-      סכום שנתי מתחלק ל-12. «כולל מע"מ» – הסכום שהקלדת כולל מע"מ והמערכת מורידה אותו (÷1.18). «מוחלף בחשבונית של» – אם לחודש הזה משויכת חשבונית מהספק (בסיכומים), סופרים את החשבונית ולא את הסעיף (כדי לא לספור פעמיים).<br>
+      סכום שנתי מתחלק ל-12. «כולל מע"מ» – הסכום שהקלדת כולל מע"מ והמערכת מורידה אותו (÷1.18). «מוחלף בחשבונית של» – אם לחודש הזה משויכת חשבונית מהספק, היא מחליפה את ההערכה בסעיף הקבוע (ומופיעה שם כ«בחשבונית»). החשבונית לא נספרת גם בהוצאות הכלליות.<br>
       «חודש קודם» – החשבונית היא על פעילות החודש שלפני תאריך החשבונית (למשל וויזן: חשבונית מ-1.11 נספרת באוקטובר). תאריך החשבונית עצמו לא משתנה.</p>
       <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:8px">
@@ -2143,6 +2143,7 @@ function financeBuckets() {
   const inc = {}, exp = {}, direct = {}, fix = {}, days = {};
   (quotes||[]).forEach(q => { if (q.status==='done') { const ym = incomeMonthOf(q); addMonthAmt(inc, ym, incomeNetOf(q)); if (ym) days[ym] = round2((days[ym]||0) + projectDaysOf(q)); } });
   expCounted().forEach(e => {
+    if (expAbsorbedByFixed(e)) return; // נספרת בסעיף הקבוע («בחשבונית»), לא גם בהוצאות הכלליות
     const ym = expFinanceMonthOf(e), n = expNet(e);
     addMonthAmt(exp, ym, n);
     if (e.status==='assigned' && e.assign && e.assign.kind==='project') addMonthAmt(direct, ym, n);
@@ -2173,7 +2174,7 @@ function financeVisibleMonths(inc, exp, year) {
   const end = (bounds.to && /^\d{4}-\d{2}/.test(bounds.to)) ? bounds.to.slice(0,7) : (keys[keys.length-1] || start);
   return start && end ? monthsBetween(start, end) : [];
 }
-// 7.3.8: exp = חשבוניות (לפני מע"מ), fix = הוצאות קבועות מההגדרות, cost = exp + fix, profit = רווח נקי (הכנסות − חשבוניות − קבועות)
+// 7.3.8+: exp = חשבוניות (לפני מע"מ) שלא הוחלפו בסעיף קבוע; fix = הוצאות קבועות (או חשבונית מחליפה); cost = exp + fix
 // gross = הכנסות − חשבוניות שהוקצו לפרויקטים (עלות ישירה), gen = חשבוניות כלליות (לא לפרויקט)
 function financeSummary(year) {
   const B = financeBuckets();
@@ -4601,7 +4602,7 @@ function incomeJobsOfKey(key) {
     .sort((a, b) => (incomeDateOf(a) || '').localeCompare(incomeDateOf(b) || '') || (a.number || '').localeCompare(b.number || '', 'he'));
 }
 function invoicesOfKey(key, pred) {
-  return expCounted().filter(e => dashYmMatches(expFinanceMonthOf(e), key) && (!pred || pred(e)))
+  return expCounted().filter(e => !expAbsorbedByFixed(e) && dashYmMatches(expFinanceMonthOf(e), key) && (!pred || pred(e)))
     .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 }
 function isDirectExp(e) { return !!(e && e.status === 'assigned' && e.assign && e.assign.kind === 'project'); }
@@ -4702,15 +4703,20 @@ function invTable(list, amtFn) {
       e.id ? `<button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenExp('${e.id}')">פתח</button>` : ''))
   };
 }
+function fcInvoiceRef(e) {
+  if (!e) return '';
+  return [e.supplier, e.number ? 'מס׳ ' + e.number : '', e.date ? fmtDate(e.date) : ''].filter(Boolean).join(' · ');
+}
 function fixTable(lines, mode) {
   return {
     title: '',
     cols: ['סעיף', 'חודש', 'סכום', ''],
     rows: lines.map(r => {
-      const repl = r.replaced;
-      const badge = repl ? `<span class="drill-badge repl">בחשבונית${repl.supplier ? ' · ' + esc(repl.supplier) : ''}</span>` : '';
+      const invs = (r.invoices && r.invoices.length) ? r.invoices : (r.replaced ? [r.replaced] : []);
+      const badge = (mode !== 'standard' && invs.length) ? `<span class="drill-badge repl">בחשבונית · ${esc(invs.map(fcInvoiceRef).join(' | '))}</span>` : '';
       const amt = mode === 'standard' ? r.net : r.amount;
-      return dRow(amt, [esc((r.item && r.item.label) || '—'), esc(r.ym ? expMonthLabel(r.ym) : '—'), fmtS(amt), badge], '');
+      const open = (mode !== 'standard' && invs[0] && invs[0].id) ? `<button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenExp('${invs[0].id}')">פתח חשבונית</button>` : '';
+      return dRow(amt, [esc((r.item && r.item.label) || '—'), esc(r.ym ? expMonthLabel(r.ym) : '—'), fmtS(amt), badge], open);
     })
   };
 }
@@ -4752,7 +4758,7 @@ function buildDashDrill(kind, key) {
     const mode = kind === 'fixstd' ? 'standard' : 'counted';
     const lines = fixedLinesOfKey(key, mode);
     const tot = sum(lines, r => r.amount);
-    return { title: 'הוצאות קבועות ' + period, sub: mode === 'standard' ? 'כל הסעיפים החלים בחודש (תעריף תקני)' : 'סעיפים שנספרים ברווח (סעיף שהוחלף בחשבונית מסומן «בחשבונית» ולא נספר)', mode: 'list', sections: [fixTable(lines, mode)], total: tot, totalLabel: 'סה"כ הוצאות קבועות' };
+    return { title: 'הוצאות קבועות ' + period, sub: mode === 'standard' ? 'כל הסעיפים החלים בחודש (תעריף תקני, לפי ההערכה בהגדרות)' : 'סעיפים שנספרים ברווח. אם יש חשבונית מתאימה היא מחליפה את ההערכה ומופיעה כאן פעם אחת («בחשבונית»), ולא בהוצאות הכלליות.', mode: 'list', sections: [fixTable(lines, mode)], total: tot, totalLabel: 'סה"כ הוצאות קבועות' };
   }
   if (kind === 'exp') {
     const list = invAll();
@@ -4762,7 +4768,7 @@ function buildDashDrill(kind, key) {
     const list = invAll();
     const lines = fixedLinesOfKey(key, 'counted');
     const tot = round2(sum(list, expNet) + sum(lines, r => r.amount));
-    return { title: 'הוצאות ' + period, sub: 'חשבוניות + הוצאות קבועות שנספרות · לפני מע"מ', mode: 'list', sections: [{ ...invTable(list), title: 'חשבוניות' }, { ...fixTable(lines, 'counted'), title: 'הוצאות קבועות' }], total: tot, totalLabel: 'סה"כ הוצאות' };
+    return { title: 'הוצאות ' + period, sub: 'חשבוניות (שלא הוחלפו בסעיף קבוע) + הוצאות קבועות · לפני מע"מ', mode: 'list', sections: [{ ...invTable(list), title: 'חשבוניות' }, { ...fixTable(lines, 'counted'), title: 'הוצאות קבועות' }], total: tot, totalLabel: 'סה"כ הוצאות' };
   }
   if (kind === 'gross') {
     if (key === 'pf' || (key || '').startsWith('proj:')) {
@@ -5270,7 +5276,7 @@ function renderProfitView(year, fs) {
       <th>חודש</th><th class="n">הכנסות</th><th class="n">עלות ישירה</th><th class="n">רווח גולמי</th><th class="n">הוצאות כלליות</th><th class="n">הוצאות קבועות</th><th class="n">רווח נקי</th><th class="n">ימי צוות</th><th class="n">נקי ליום</th><th class="n">נקי מצטבר</th></tr></thead><tbody>
       ${fs.rows.map(r => `<tr data-ym="${r.ym}"><td>${esc(r.label)}${r.ym===cur?' <span class="pf-miss" title="החודש עוד לא הסתיים">חודש נוכחי</span>':''}</td>${drillCell(r.inc,'inc',r.ym)}${drillCell(r.direct,'direct',r.ym)}${drillCell(r.gross,'gross',r.ym)}${drillCell(r.gen,'gen',r.ym)}${drillCell(r.fix,'fix',r.ym)}${drillCell(r.profit,'profit',r.ym,{strong:true,pos:true})}${drillCell(r.days,'days',r.ym,{fmt:'days'})}${drillCell(r.days>0?round2(r.profit/r.days):0,'perday',r.ym)}${drillCell(r.cProfit,'cprofit',r.ym,{strong:true,pos:true})}</tr>`).join('')}
       </tbody><tfoot><tr><td>סה"כ</td>${drillCell(T.inc,'inc',year==='all'?'all':String(year))}${drillCell(T.direct,'direct',year==='all'?'all':String(year))}${drillCell(T.gross,'gross',year==='all'?'all':String(year))}${drillCell(T.gen,'gen',year==='all'?'all':String(year))}${drillCell(T.fix,'fix',year==='all'?'all':String(year))}${drillCell(T.profit,'profit',year==='all'?'all':String(year),{strong:true,pos:true})}${drillCell(T.days,'days',year==='all'?'all':String(year),{fmt:'days'})}${drillCell(perDay,'perday',year==='all'?'all':String(year))}${drillCell(T.cProfit,'cprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{strong:true,pos:true})}</tr></tfoot></table></div>
-      <p class="dash-note">עלות ישירה: חשבוניות שהוקצו לפרויקט. הוצאות כלליות: שאר החשבוניות (ציוד, רכב, מימון וכו'). הוצאות קבועות: מההגדרות (שכר, שכירות, ביטוחים…); סעיף שהגיעה עליו חשבונית לחודש הזה נספר פעם אחת. חשבונית שסומנה «חודש קודם» (כמו וויזן) נספרת בחודש שלפני תאריך החשבונית; התאריך עצמו לא משתנה. ימי צוות: של הפרויקטים שבוצעו באותו חודש.</p>`
+      <p class="dash-note">עלות ישירה: חשבוניות שהוקצו לפרויקט. הוצאות כלליות: שאר החשבוניות (ציוד, רכב, מימון וכו'). הוצאות קבועות: מההגדרות (שכר, שכירות, ביטוחים…). אם יש חשבונית מתאימה היא מחליפה את ההערכה ומופיעה בסעיף הקבוע («בחשבונית»), לא בהוצאות הכלליות. חשבונית שסומנה «חודש קודם» (כמו וויזן) נספרת בחודש שלפני תאריך החשבונית; התאריך עצמו לא משתנה. ימי צוות: של הפרויקטים שבוצעו באותו חודש.</p>`
     : '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>'}</div>`;
   const P = projectProfitRows(year);
   const missing = P.rows.filter(r => !(r.days > 0)).length;
@@ -5285,6 +5291,7 @@ function renderProfitView(year, fs) {
 function supplierFinance(months) {
   const by = {};
   expCounted().forEach(e => {
+    if (expAbsorbedByFixed(e)) return;
     const ym = expFinanceMonthOf(e);
     if (months && months.indexOf(ym) < 0) return;
     const name = String(e.supplier||'').trim() || 'ללא ספק';
@@ -5305,6 +5312,7 @@ function categoryOfExpense(e) { return (e.status==='assigned' && e.assign) ? (e.
 function categoryFinance(months) {
   const by = {};
   expCounted().forEach(e => {
+    if (expAbsorbedByFixed(e)) return;
     const ym = expFinanceMonthOf(e);
     if (months && months.indexOf(ym) < 0) return;
     const name = categoryOfExpense(e);
@@ -5356,13 +5364,22 @@ function renderExpSummary() {
     if (!items.length) { box.innerHTML = '<p class="dash-empty">עדיין לא הוגדרו הוצאות קבועות. <button type="button" class="pf-link" onclick="goFixedCostsSettings()">להגדרות</button></p>'; return; }
     const fm = months.filter(ym => fcMonthsRange().indexOf(ym) >= 0);
     const per = {}; fm.forEach(ym => { per[ym] = fcForMonth(ym); });
-    const cellOf = (it, ym) => { const r = per[ym].rows.find(x => x.item.id ? x.item.id === it.id : x.item.label === it.label); if (!r) return '<td class="n">—</td>'; return r.replaced ? `<td class="n fc-repl" title="נספר בחשבונית ${esc(r.replaced.supplier||'')}">בחשבונית</td>` : drillCell(r.net, 'fixitem', expDrillKey(it.id||it.label, ym)); };
+    const cellOf = (it, ym) => {
+      const r = per[ym].rows.find(x => x.item.id ? x.item.id === it.id : x.item.label === it.label);
+      if (!r) return '<td class="n">—</td>';
+      if (r.replaced) {
+        const ref = fcInvoiceRef(r.replaced);
+        const nOk = r.counted;
+        return `<td class="n dash-drill fc-repl" data-drill="fixitem" data-key="${esc(expDrillKey(it.id||it.label, ym))}" data-amt="${nOk}" onclick="event.stopPropagation();openDashDrill(this)" title="נספר לפי חשבונית ${esc(ref)}">${fmtS(nOk)} <span class="drill-badge repl">בחשבונית${r.replaced.number?' · '+esc(r.replaced.number):''}</span></td>`;
+      }
+      return drillCell(r.net, 'fixitem', expDrillKey(it.id||it.label, ym));
+    };
     const totIt = it => round2(fm.reduce((t,ym) => { const r = per[ym].rows.find(x => x.item.id ? x.item.id === it.id : x.item.label === it.label); return t + (r ? r.counted : 0); }, 0));
     const fheads = fm.map(ym => `<th class="n">${esc(expMonthLabel(ym))}</th>`).join('');
     box.innerHTML = `<div class="dash-tw"><table class="dash-table exp-sum-table" id="exp-sum-fixed-table"><thead><tr><th class="sup">סעיף</th><th>קטגוריה</th>${fheads}<th class="n">סה"כ</th></tr></thead><tbody>
       ${items.map(it => `<tr><td class="sup">${esc(it.label)}</td><td>${esc(it.cat||'')}</td>${fm.map(ym => cellOf(it, ym)).join('')}${drillCell(totIt(it), 'fixitem', expDrillKey(it.id||it.label, 'tot'))}</tr>`).join('')}
       </tbody><tfoot><tr><td class="sup">סה"כ</td><td></td>${fm.map(ym => drillCell(per[ym].total, 'fix', ym)).join('')}${drillCell(round2(fm.reduce((t,ym) => t + per[ym].total, 0)), 'fix', year)}</tr></tfoot></table></div>
-      <p class="dash-note">לפני מע"מ. «בחשבונית» – באותו חודש נקלטה חשבונית מהספק, והיא נספרת בהוצאות במקום הסעיף. לעריכת הסעיפים: <button type="button" class="pf-link" onclick="goFixedCostsSettings()">הגדרות ← הוצאות קבועות</button>.</p>`;
+      <p class="dash-note">לפני מע"מ. «בחשבונית» – החשבונית מחליפה את ההערכה בסעיף הזה (לפי חודש הפעילות) ונספרת כאן פעם אחת, לא גם בהוצאות הכלליות. לעריכת הסעיפים: <button type="button" class="pf-link" onclick="goFixedCostsSettings()">הגדרות ← הוצאות קבועות</button>.</p>`;
     return;
   }
   if (expSumKind === 'category') {
@@ -6075,13 +6092,27 @@ function expFinanceMonthOf(e) {
   if (name && fcItems().some(i => i.lagMonth && fcMatchTokens(i).some(t => name.includes(t)))) return prevYm(ym);
   return ym;
 }
-function fcReplacedIn(i, ym) {
-  const toks = fcMatchTokens(i); if (!toks.length) return null;
-  const hit = expCounted().find(e => expFinanceMonthOf(e) === ym && toks.some(t => expNorm(e.supplier||'').includes(t)));
-  return hit || null;
+function fcMatchingInvoices(i, ym) {
+  const toks = fcMatchTokens(i); if (!toks.length) return [];
+  return expCounted().filter(e => expFinanceMonthOf(e) === ym && toks.some(t => expNorm(e.supplier||'').includes(t)))
+    .sort((a,b) => (a.date||'').localeCompare(b.date||'') || String(a.number||'').localeCompare(String(b.number||''),'he'));
+}
+function fcReplacedIn(i, ym) { return fcMatchingInvoices(i, ym)[0] || null; }
+function fcInvoiceNet(invs) { return round2((invs||[]).reduce((s,e) => s + expNet(e), 0)); }
+// חשבונית שמחליפה סעיף קבוע נספרת רק בסעיף (לא גם בהוצאות הכלליות / לפי ספק)
+function expAbsorbedByFixed(e) {
+  const ym = expFinanceMonthOf(e);
+  if (!ym) return false;
+  const name = expNorm((e && e.supplier) || '');
+  if (!name) return false;
+  return fcItems().some(i => fcActiveIn(i, ym) && fcMatchTokens(i).some(t => name.includes(t)));
 }
 function fcForMonth(ym) {
-  const rows = fcItems().filter(i => fcActiveIn(i, ym)).map(i => { const rep = fcReplacedIn(i, ym); return { item: i, net: fcNetMonthly(i), replaced: rep, counted: rep ? 0 : fcNetMonthly(i) }; });
+  const rows = fcItems().filter(i => fcActiveIn(i, ym)).map(i => {
+    const invs = fcMatchingInvoices(i, ym);
+    const counted = invs.length ? fcInvoiceNet(invs) : fcNetMonthly(i);
+    return { item: i, net: fcNetMonthly(i), replaced: invs[0] || null, invoices: invs, counted };
+  });
   return { rows, total: round2(rows.reduce((t,r) => t + r.counted, 0)), standard: round2(rows.reduce((t,r) => t + r.net, 0)) };
 }
 // חודשים שבהם נספרות הוצאות קבועות: מתחילת הסעיף הראשון ועד החודש הנוכחי (לא חודשים עתידיים)
