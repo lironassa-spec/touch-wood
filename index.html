@@ -128,8 +128,10 @@ header { background: #1a3a2a; color: white; padding: 0 24px; height: 64px; displ
 .dash-bar { height: 10px; border-radius: 5px; background: #d4af6a; min-width: 2px; }
 .dash-mrow { display: grid; grid-template-columns: 90px 1fr 110px 110px; gap: 8px; align-items: center; padding: 5px 0; font-size: 13.5px; border-top: 1px solid #f1f5f9; }
 .grp-row td { background: #f1f5f9 !important; font-weight: 700; color: #1a3a2a; font-size: 13px; padding: 7px 16px; }
-.sum-row td { background: #f8fafc !important; font-weight: 700; color: #1a3a2a; font-size: 13.5px; padding: 9px 16px; border-top: 2px solid #d4af6a; border-bottom: 1px solid #e2e8f0; }
-.sum-row .sum-note { color: #64748b; font-weight: 500; }
+.sum-row td { background: #f8fafc !important; font-weight: 700; color: #1a3a2a; font-size: 13.5px; padding: 0; border-top: 2px solid #d4af6a; border-bottom: 1px solid #e2e8f0; }
+.sum-row .sum-inner { position: sticky; inset-inline-start: 0; width: 100cqi; box-sizing: border-box; padding: 9px 16px; white-space: normal; line-height: 1.5; }
+@media (max-width: 560px) { .sum-row .sum-inner { font-size: 12.5px; padding: 8px 10px; } }
+.sum-row .sum-note { color: #64748b; font-weight: 500; } .sum-row .sum-amt, .sum-row .sum-note { white-space: nowrap; }
 @media (max-width: 900px) { #quote-doc-wrap { overflow-x: auto; max-width: 100%; } #quote-doc { min-width: 0; } #payments-panel, #additions-panel { max-width: 100%; box-sizing: border-box; } }
 .dash-tw { overflow-x: auto; }
 .dash-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -152,7 +154,7 @@ header { background: #1a3a2a; color: white; padding: 0 24px; height: 64px; displ
 @media (max-width: 420px) {
   .stat-card { flex: 1 1 100%; }
 }
-.quotes-table-wrap { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: hidden; }
+.quotes-table-wrap { background: white; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: hidden; container-type: inline-size; }
 table { width: 100%; border-collapse: collapse; }
 th { background: #1a3a2a; color: #d4af6a; font-size: 13px; font-weight: 600; padding: 12px 16px; text-align: right; }
 td { padding: 13px 16px; border-bottom: 1px solid #f1f5f9; font-size: 14px; vertical-align: middle; }
@@ -1426,7 +1428,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.2';
+  window.TW_APP_VERSION = '7.3.3';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1844,14 +1846,14 @@ function balNetOf(q) { return Math.max(0, round2(incomeNetOf(q) - recNetOf(q)));
 function listSumQuotesHtml(items) {
   const n = items.length, tot = round2(items.reduce((s,q)=>s+orderNetOf(q),0));
   const noun = n===1 ? 'הצעה' : 'הצעות';
-  return `<tr class="sum-row" id="sum-open-quotes"><td colspan="7">סה"כ ${n} ${noun} · ${fmtS(tot)} <span class="sum-note">לפני מע"מ</span></td></tr>`;
+  return `<tr class="sum-row" id="sum-open-quotes"><td colspan="7"><div class="sum-inner">סה"כ ${n} ${noun} · <span class="sum-amt">${fmtS(tot)}</span> <span class="sum-note">לפני מע"מ</span></div></td></tr>`;
 }
 function listSumOrdersHtml(items) {
   const n = items.length, tot = round2(items.reduce((s,q)=>s+incomeNetOf(q),0));
   const rec = round2(items.reduce((s,q)=>s+recNetOf(q),0));
   const bal = round2(items.reduce((s,q)=>s+balNetOf(q),0));
   const noun = n===1 ? 'הזמנה' : 'הזמנות';
-  return `<tr class="sum-row" id="sum-open-orders"><td colspan="7">סה"כ ${n} ${noun} · ${fmtS(tot)} <span class="sum-note">לפני מע"מ</span> · שולם ${fmtS(rec)} · יתרה ${fmtS(bal)}</td></tr>`;
+  return `<tr class="sum-row" id="sum-open-orders"><td colspan="7"><div class="sum-inner">סה"כ ${n} ${noun} · <span class="sum-amt">${fmtS(tot)}</span> <span class="sum-note">לפני מע"מ</span> · <span class="sum-amt">שולם ${fmtS(rec)}</span> · <span class="sum-amt">יתרה ${fmtS(bal)}</span></div></td></tr>`;
 }
 function vatRateOf(q) {
   const o = q && q.order;
@@ -2535,7 +2537,7 @@ function renderList() {
   if (search) list = list.filter(q=>(q.clientName||'').toLowerCase().includes(search)||(q.number||'').toLowerCase().includes(search)||(q.projectDesc||'').toLowerCase().includes(search));
   list = list.slice().reverse();
   const stageRank = { open:0, done:1, paid:2 };
-  const quoteRank = q => isQuoteStatus(q.status) ? 0 : (isOrderLike(q.status) ? 1 : 2);
+  const quoteRank = q => isQuoteStatus(q.status) ? 0 : (orderStage(q)==='open' ? 1 : (isOrderLike(q.status) ? 2 : 3));
   if (currentFilter==='orders') list.sort((a,b) => (stageRank[orderStage(a)]||0) - (stageRank[orderStage(b)]||0)); // יציב: בכל קבוצה החדש קודם
   if (currentFilter==='quotes') list.sort((a,b) => (isArchived(a)?3:quoteRank(a)) - (isArchived(b)?3:quoteRank(b)));
   if (currentFilter==='archive') list.sort((a,b) => quoteRank(a) - quoteRank(b));
@@ -2545,7 +2547,12 @@ function renderList() {
   empty.style.display='none'; document.getElementById('quotes-table').style.display='table';
   const grpLabel = q => {
     if (currentFilter==='quotes' && isArchived(q)) return 'בארכיון (תוצאות חיפוש)';
-    if (currentFilter==='quotes' || currentFilter==='archive') return isQuoteStatus(q.status) ? 'הצעות פתוחות' : (isOrderLike(q.status) ? 'הצעות שהומרו להזמנה' : 'הצעות שלא אושרו');
+    if (currentFilter==='quotes' || currentFilter==='archive') {
+      if (isQuoteStatus(q.status)) return 'הצעות פתוחות';
+      if (orderStage(q)==='open') return 'הזמנות פתוחות';
+      if (isOrderLike(q.status)) return 'הזמנות שבוצעו / שולמו';
+      return 'הצעות שלא אושרו';
+    }
     const st = orderStage(q); return st==='open' ? 'הזמנות פתוחות' : 'הזמנות שבוצעו / שולמו'; };
   const withGrp = currentFilter==='orders' || currentFilter==='quotes' || currentFilter==='archive';
   const parts = [];
