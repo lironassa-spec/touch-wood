@@ -267,6 +267,41 @@ textarea { resize: vertical; min-height: 80px; }
 /* PREVIEW */
 .preview-actions { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; flex-wrap: wrap; }
 .preview-actions h2 { font-size: 20px; font-weight: 700; flex: 1; color: #1a3a2a; }
+body.preview-mode header { position: sticky; top: 0; z-index: 40; }
+body.preview-mode .breadcrumb { position: sticky; top: var(--tw-hdr-h, 64px); z-index: 39; background: #fff; }
+body.preview-mode #preview-chrome {
+  position: sticky;
+  top: var(--tw-preview-chrome-top, 108px);
+  z-index: 38;
+  background: #f1f5f9;
+  box-shadow: 0 6px 14px -6px rgba(0,0,0,.18);
+  margin: 0 -32px 16px;
+  padding: 4px 32px 12px;
+}
+body.preview-mode #preview-chrome .preview-actions { margin-bottom: 0; }
+@media (max-width: 700px) {
+  body.preview-mode header,
+  body.preview-mode .breadcrumb { position: static; box-shadow: none; }
+  body.preview-mode #preview-chrome { display: contents; }
+  body.preview-mode .preview-actions {
+    position: sticky;
+    top: 0;
+    z-index: 38;
+    background: #f1f5f9;
+    box-shadow: 0 6px 14px -6px rgba(0,0,0,.18);
+    margin: 0 -32px 12px;
+    padding: 8px 32px 10px;
+    gap: 6px;
+  }
+  body.preview-mode .preview-actions h2 { display: none; }
+  body.preview-mode .preview-actions .btn-sm { padding: 5px 10px; font-size: 12px; }
+}
+@media print {
+  body.preview-mode header,
+  body.preview-mode .breadcrumb,
+  body.preview-mode #preview-chrome,
+  body.preview-mode .preview-actions { position: static !important; box-shadow: none !important; margin-inline: 0 !important; }
+}
 
 /* QUOTE DOCUMENT */
 #quote-doc, #pdf-render { background: white; padding: 36px 44px; max-width: 860px; margin: 0 auto; border-radius: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.1); }
@@ -512,12 +547,13 @@ a.btn { text-decoration:none; }
     <div class="tabs">
       <button class="tab active" id="tab-quotes" onclick="filterQuotes('quotes',this)">הצעות</button>
       <button class="tab" id="tab-orders" onclick="filterQuotes('orders',this)">הזמנות עבודה</button>
+      <button class="tab" id="tab-orders-archive" onclick="filterQuotes('orders-archive',this)">🗄 ארכיון הזמנות</button>
       <button class="tab" id="tab-done" onclick="filterQuotes('done',this)">בוצע</button>
       <button class="tab" id="tab-cancelled" onclick="filterQuotes('cancelled',this)">לא אושרו</button>
       <button class="tab" id="tab-archive" onclick="filterQuotes('archive',this)">🗄 ארכיון</button>
     </div>
     <div class="list-header">
-      <h2 id="list-title">הצעות – פתוחות קודם</h2>
+      <h2 id="list-title">הצעות פתוחות</h2>
       <button class="btn btn-gold" onclick="newQuote()">+ הצעת מחיר חדשה</button>
     </div>
     <div class="search-bar">
@@ -770,6 +806,7 @@ a.btn { text-decoration:none; }
 
   <!-- ===== PREVIEW ===== -->
   <div class="screen main" id="screen-preview">
+    <div id="preview-chrome">
     <div id="preview-quote-bar" class="folder-status" style="display:none;margin-bottom:12px"></div>
     <div class="preview-actions">
       <h2>תצוגה מקדימה</h2>
@@ -786,6 +823,7 @@ a.btn { text-decoration:none; }
       <button class="btn btn-sm" style="background:#25D366;color:white" onclick="shareWhatsApp()">📱 שלח בוואטסאפ</button>
       <button class="btn btn-sm" style="background:#2563eb;color:white" onclick="shareEmail()">✉ שלח במייל</button>
       <button class="btn btn-sm" style="background:#7c3aed;color:white" onclick="openProfit(currentPreviewId)">📊 ניתוח רווחיות</button>
+    </div>
     </div>
     <div id="quote-doc-wrap"><div id="quote-doc"></div></div>
     <div class="card" id="additions-panel" style="display:none"></div>
@@ -1428,7 +1466,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.3';
+  window.TW_APP_VERSION = '7.3.4';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1848,13 +1886,17 @@ function listSumQuotesHtml(items) {
   const noun = n===1 ? 'הצעה' : 'הצעות';
   return `<tr class="sum-row" id="sum-open-quotes"><td colspan="7"><div class="sum-inner">סה"כ ${n} ${noun} · <span class="sum-amt">${fmtS(tot)}</span> <span class="sum-note">לפני מע"מ</span></div></td></tr>`;
 }
-function listSumOrdersHtml(items) {
+function listSumOrdersHtml(items, id) {
   const n = items.length, tot = round2(items.reduce((s,q)=>s+incomeNetOf(q),0));
   const rec = round2(items.reduce((s,q)=>s+recNetOf(q),0));
   const bal = round2(items.reduce((s,q)=>s+balNetOf(q),0));
   const noun = n===1 ? 'הזמנה' : 'הזמנות';
-  return `<tr class="sum-row" id="sum-open-orders"><td colspan="7"><div class="sum-inner">סה"כ ${n} ${noun} · <span class="sum-amt">${fmtS(tot)}</span> <span class="sum-note">לפני מע"מ</span> · <span class="sum-amt">שולם ${fmtS(rec)}</span> · <span class="sum-amt">יתרה ${fmtS(bal)}</span></div></td></tr>`;
+  return `<tr class="sum-row" id="${id||'sum-open-orders'}"><td colspan="7"><div class="sum-inner">סה"כ ${n} ${noun} · <span class="sum-amt">${fmtS(tot)}</span> <span class="sum-note">לפני מע"מ</span> · <span class="sum-amt">שולם ${fmtS(rec)}</span> · <span class="sum-amt">יתרה ${fmtS(bal)}</span></div></td></tr>`;
 }
+function isOrdersArchiveItem(q) { return isOrderLike(q.status) && orderStage(q)!=='open' && balNetOf(q)<=0; }
+function isOrdersTabItem(q) { return isOrderLike(q.status) && !isOrdersArchiveItem(q); }
+function isQuotesArchiveItem(q) { return isArchived(q) && !isOrderLike(q.status); }
+
 function vatRateOf(q) {
   const o = q && q.order;
   const r = (o && o.vatRate !== undefined && o.vatRate !== null) ? Number(o.vatRate) : Number(q && q.vatRate);
@@ -1975,8 +2017,21 @@ function showScreen(id, label, pushHistory) {
   document.getElementById(id).classList.add('active');
   window.scrollTo(0, 0);
   updateBreadcrumb(id, label);
+  syncPreviewSticky();
   if (window.twNav) window.twNav.commit();
 }
+function syncPreviewSticky() {
+  const on = !!(document.getElementById('screen-preview') && document.getElementById('screen-preview').classList.contains('active'));
+  document.body.classList.toggle('preview-mode', on);
+  if (!on) return;
+  const hdr = document.querySelector('.app > header') || document.querySelector('header');
+  const crumb = document.getElementById('breadcrumb');
+  const h = hdr ? Math.round(hdr.getBoundingClientRect().height) : 64;
+  const c = (crumb && getComputedStyle(crumb).display !== 'none') ? Math.round(crumb.getBoundingClientRect().height) : 0;
+  document.documentElement.style.setProperty('--tw-hdr-h', h + 'px');
+  document.documentElement.style.setProperty('--tw-preview-chrome-top', (h + c) + 'px');
+}
+window.addEventListener('resize', syncPreviewSticky);
 
 function updateBreadcrumb(currentId) {
   const nav = document.getElementById('breadcrumb');
@@ -2302,7 +2357,11 @@ function renderStats() {
   const diff = done.value - origSum;
 
   const notApproved = inP.filter(q=>q.status==='cancelled').length;
-  let quotesExtra = notApproved ? `<div class="sub">${notApproved} לא אושרו</div>` : '';
+  const pendingList = inP.filter(q=>!isFunnelOrderStatus(q.status));
+  const pending = summaryOf(pendingList, orderNetOf);
+  const pendingNoun = pending.count===1 ? 'הצעה' : 'הצעות';
+  let quotesExtra = `<div class="sub">טרם הומרו: ${pending.count} ${pendingNoun} · ${fmt(pending.value)}</div>`;
+  if (notApproved) quotesExtra += `<div class="sub">${notApproved} לא אושרו</div>`;
 
   const closeCount = fmtPct(orders.count, quotesCard.count);
   const closeVal = fmtPct(orders.value, quotesCard.value);
@@ -2318,8 +2377,8 @@ function renderStats() {
   }
 
   document.getElementById('stats-row').innerHTML =
-    statCard('stat-sent','הצעות מחיר',quotesCard, quotesExtra)
-    + statCard('stat-orders','הזמנות עבודה',orders, ordersExtra)
+    statCard('stat-sent','כל ההצעות שנרשמו',quotesCard, quotesExtra)
+    + statCard('stat-orders','מהן שהפכו להזמנה',orders, ordersExtra)
     + statCard('stat-done','ביצוע בפועל',done, doneExtra);
 }
 
@@ -2464,8 +2523,9 @@ function exportProfitabilityXlsx() {
     toast('לא הצלחתי לטעון את ספריית האקסל, ירד קובץ CSV במקום');
   });
 }
-// ארכיון: הצעה שתאריכה מלפני יותר מ-30 יום עוברת אוטומטית לארכיון (פתוחה / לא אושרה / שהומרה להזמנה). שום דבר לא נמחק.
-// "החזר מהארכיון" מסמן q.unarchived והיא חוזרת לרשימה הראשית. הזמנות עבודה (לשונית הזמנות) ומוני הסיכום לא מושפעים.
+// ארכיון הצעות: הצעה (פתוחה / לא אושרה) שתאריכה מלפני יותר מ-30 יום. שום דבר לא נמחק.
+// "החזר מהארכיון" מסמן q.unarchived והיא חוזרת לרשימת ההצעות. הזמנות ומוני הסיכום לא מושפעים.
+// ארכיון הזמנות: קיבוץ תצוגה בלבד להזמנות שבוצעו ושולמו במלואן (לפי יתרה). בלי כתיבה לנתון; נשארות ניתנות לפתיחה/עריכה ונכנסות ללוח ולסיכום החודשי כרגיל.
 const ARCHIVE_DAYS = 30;
 function isArchived(q) { return !q.unarchived && !!q.date && q.date < addDays(today(), -ARCHIVE_DAYS); }
 function unarchiveQuote(id) {
@@ -2476,16 +2536,17 @@ function unarchiveQuote(id) {
 }
 function matchesFilter(q, f) {
   if (f==='all') return true;
-  if (f==='archive') return isArchived(q);
-  if (f==='quotes') return !isArchived(q); // הכל ברשימה אחת: הצעות פתוחות קודם, אחר כך השאר
-  if (f==='orders') return isOrderLike(q.status); // כל ההזמנות: פתוחות קודם (ממוין ברשימה), אחר כך השאר
+  if (f==='archive') return isQuotesArchiveItem(q);
+  if (f==='quotes') return isQuoteStatus(q.status) && !isArchived(q);
+  if (f==='orders') return isOrdersTabItem(q);
+  if (f==='orders-archive') return isOrdersArchiveItem(q);
   return q.status===f;
 }
 function filterQuotes(f, el) {
   currentFilter = f;
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   if(el) el.classList.add('active');
-  const titles={all:'הכל',quotes:'הצעות – פתוחות קודם',archive:'🗄 ארכיון – הצעות מלפני יותר מ־30 יום (אפשר לפתוח, לחפש ולהחזיר)',orders:'הזמנות עבודה – פתוחות קודם',done:'בוצע',approved:'הזמנות עבודה',order:'הזמנות עבודה',cancelled:'הצעות שלא אושרו'};
+  const titles={all:'הכל',quotes:'הצעות פתוחות',archive:'🗄 ארכיון הצעות – מלפני יותר מ־30 יום (אפשר לפתוח, לחפש ולהחזיר)',orders:'הזמנות עבודה', 'orders-archive':'🗄 ארכיון הזמנות – שבוצעו ושולמו במלואן (אפשר לפתוח ולחפש)',done:'בוצע',approved:'הזמנות עבודה',order:'הזמנות עבודה',cancelled:'הצעות שלא אושרו'};
   document.getElementById('list-title').textContent = titles[f]||'';
   renderList();
 }
@@ -2532,34 +2593,41 @@ function listAmountCell(q) {
 function renderList() {
   renderStats();
   const search = (document.getElementById('search-input')||{}).value?.toLowerCase()||'';
-  let list = quotes.filter(q=>matchesFilter(q, currentFilter) || (search && currentFilter==='quotes' && isArchived(q)));
-  { const tb = document.getElementById('tab-archive'); if (tb) { const n = quotes.filter(isArchived).length; tb.textContent = '🗄 ארכיון' + (n ? ' (' + n + ')' : ''); } }
+  let list = quotes.filter(q=>matchesFilter(q, currentFilter)
+    || (search && currentFilter==='quotes' && isQuotesArchiveItem(q))
+    || (search && currentFilter==='orders' && isOrdersArchiveItem(q)));
+  { const tb = document.getElementById('tab-archive'); if (tb) { const n = quotes.filter(isQuotesArchiveItem).length; tb.textContent = '🗄 ארכיון' + (n ? ' (' + n + ')' : ''); } }
+  { const tb = document.getElementById('tab-orders-archive'); if (tb) { const n = quotes.filter(isOrdersArchiveItem).length; tb.textContent = '🗄 ארכיון הזמנות' + (n ? ' (' + n + ')' : ''); } }
   if (search) list = list.filter(q=>(q.clientName||'').toLowerCase().includes(search)||(q.number||'').toLowerCase().includes(search)||(q.projectDesc||'').toLowerCase().includes(search));
   list = list.slice().reverse();
   const stageRank = { open:0, done:1, paid:2 };
-  const quoteRank = q => isQuoteStatus(q.status) ? 0 : (orderStage(q)==='open' ? 1 : (isOrderLike(q.status) ? 2 : 3));
-  if (currentFilter==='orders') list.sort((a,b) => (stageRank[orderStage(a)]||0) - (stageRank[orderStage(b)]||0)); // יציב: בכל קבוצה החדש קודם
-  if (currentFilter==='quotes') list.sort((a,b) => (isArchived(a)?3:quoteRank(a)) - (isArchived(b)?3:quoteRank(b)));
+  const quoteRank = q => isQuoteStatus(q.status) ? 0 : 1;
+  if (currentFilter==='orders') list.sort((a,b) => {
+    const ra = isOrdersArchiveItem(a) ? 2 : (orderStage(a)==='open' ? 0 : 1);
+    const rb = isOrdersArchiveItem(b) ? 2 : (orderStage(b)==='open' ? 0 : 1);
+    return ra - rb;
+  }); // יציב: בכל קבוצה החדש קודם
+  if (currentFilter==='quotes') list.sort((a,b) => (isArchived(a)?1:0) - (isArchived(b)?1:0));
   if (currentFilter==='archive') list.sort((a,b) => quoteRank(a) - quoteRank(b));
   const tbody = document.getElementById('quotes-tbody');
   const empty = document.getElementById('empty-state');
   if (!list.length) { tbody.innerHTML=''; empty.style.display='block'; document.getElementById('quotes-table').style.display='none'; return; }
   empty.style.display='none'; document.getElementById('quotes-table').style.display='table';
   const grpLabel = q => {
-    if (currentFilter==='quotes' && isArchived(q)) return 'בארכיון (תוצאות חיפוש)';
-    if (currentFilter==='quotes' || currentFilter==='archive') {
-      if (isQuoteStatus(q.status)) return 'הצעות פתוחות';
-      if (orderStage(q)==='open') return 'הזמנות פתוחות';
-      if (isOrderLike(q.status)) return 'הזמנות שבוצעו / שולמו';
-      return 'הצעות שלא אושרו';
-    }
-    const st = orderStage(q); return st==='open' ? 'הזמנות פתוחות' : 'הזמנות שבוצעו / שולמו'; };
-  const withGrp = currentFilter==='orders' || currentFilter==='quotes' || currentFilter==='archive';
+    if (currentFilter==='quotes' && isQuotesArchiveItem(q)) return 'בארכיון (תוצאות חיפוש)';
+    if (currentFilter==='orders' && isOrdersArchiveItem(q)) return 'בארכיון הזמנות (תוצאות חיפוש)';
+    if (currentFilter==='quotes') return 'הצעות פתוחות';
+    if (currentFilter==='archive') return isQuoteStatus(q.status) ? 'הצעות פתוחות' : 'הצעות שלא אושרו';
+    if (currentFilter==='orders-archive') return 'הזמנות שבוצעו ושולמו במלואן';
+    return orderStage(q)==='open' ? 'הזמנות פתוחות' : 'הזמנות שבוצעו וטרם שולמו במלואן';
+  };
+  const withGrp = currentFilter==='orders' || currentFilter==='quotes' || currentFilter==='archive' || currentFilter==='orders-archive';
   const parts = [];
   let lastGrp = null, grpItems = [];
   const flushSum = () => {
     if (lastGrp==='הצעות פתוחות') parts.push(listSumQuotesHtml(grpItems));
     else if (lastGrp==='הזמנות פתוחות') parts.push(listSumOrdersHtml(grpItems));
+    else if (lastGrp==='הזמנות שבוצעו וטרם שולמו במלואן') parts.push(listSumOrdersHtml(grpItems, 'sum-done-unpaid'));
   };
   list.forEach(q=>{
     if (withGrp) {
@@ -2592,7 +2660,7 @@ function renderList() {
           ${isOrderStatus(q.status)?`<button class="btn btn-outline btn-sm btn-icon" title="סמן כבוצע" onclick="openDoneModal('${q.id}')">✓</button>`:''}
           ${q.status==='done'?`<button class="btn btn-outline btn-sm btn-icon" title="עריכת סכום ביצוע" onclick="openDoneModal('${q.id}')">₪</button>`:''}
           ${isQuoteStatus(q.status)?`<button class="btn btn-outline btn-sm btn-doc" title="סמן כהצעה שלא אושרה" style="color:#b91c1c;border-color:#fca5a5" onclick="rejectQuote('${q.id}')">✗ לא אושר</button>`:''}
- ${isArchived(q)?`<button class="btn btn-outline btn-sm btn-doc" title="החזר מהארכיון לרשימה הראשית" onclick="unarchiveQuote('${q.id}')">↩ מהארכיון</button>`:''}
+ ${isQuotesArchiveItem(q)?`<button class="btn btn-outline btn-sm btn-doc" title="החזר מהארכיון לרשימה הראשית" onclick="unarchiveQuote('${q.id}')">↩ מהארכיון</button>`:''}
           ${q.status==='cancelled'?`<button class="btn btn-outline btn-sm btn-doc" title="החזר לרשימת ההצעות הפתוחות" onclick="restoreQuote('${q.id}')">↩ החזר להצעה</button>`:''}
           <button class="btn btn-outline btn-sm btn-icon" title="מחק" style="color:#ef4444" onclick="openDeleteModal('${q.id}')">🗑</button>
         </div>
@@ -3303,7 +3371,7 @@ function openPreview(id, view) {
   else if ((view==='additions' || view==='summary') && isOrderLike(q.status)) previewView = view;
   else {
     // ברירת מחדל לפי הרשימה: בהצעות נפתחת ההצעה המקורית, בהזמנות/בוצע נפתחת הזמנת העבודה
-    const preferOrder = isOrderLike(q.status) && (currentFilter==='orders' || currentFilter==='done' || currentFilter==='order' || currentFilter==='approved');
+    const preferOrder = isOrderLike(q.status) && (currentFilter==='orders' || currentFilter==='orders-archive' || currentFilter==='done' || currentFilter==='order' || currentFilter==='approved');
     previewView = preferOrder ? 'auto' : (isOrderLike(q.status) ? 'quote' : 'auto');
   }
   currentPreviewId=id; currentEditId=id;
