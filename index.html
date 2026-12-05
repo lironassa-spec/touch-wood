@@ -1663,7 +1663,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.15';
+  window.TW_APP_VERSION = '7.3.16';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -7028,10 +7028,14 @@ function expFmt(n) {
   return `<span dir="ltr">${v < 0 ? '−' : ''}${s}</span>`;
 }
 // הוצאה לפני מע"מ (תצוגה וחישוב בלבד; הסכום ששמור בהוצאה נשאר כולל מע"מ):
-// 1) ספק/הוצאה ללא מע"מ (עמלת הלוואה, ריבית, אגרות, ספק חו"ל, פטור, או e.noVat) - הסכום כמות שהוא.
+// 1) ספק/הוצאה ללא מע"מ (עמלת הלוואה, ריבית, אגרות, ספק חו"ל, פטור, או e.noVat===true) - הסכום כמות שהוא.
+//    e.noVat===false מבטל את כלל השם לרשומה הזו בלבד, ואז משתמשים במע"מ השמור.
 // 2) מע"מ ידוע בחשבונית (e.vat) - הסכום פחות המע"מ. 3) אחרת: סכום / 1.18.
 const EXP_NO_VAT_RE = /עמלת\s*הלוואה|דמי\s*הלוואה|ריבית|אגרה|אגרת|היטל|ארנונה|ביטוח\s*לאומי|מס\s*הכנסה|עוסק\s*פטור|פטור\s*ממע/;
-function expNoVat(e) { return !!(e && (e.noVat === true || EXP_NO_VAT_RE.test(String(e.supplier||'')+' '+String(e.note||'')))); }
+function expNoVat(e) {
+  if (e && e.noVat === false) return false;
+  return !!(e && (e.noVat === true || EXP_NO_VAT_RE.test(String(e.supplier||'')+' '+String(e.note||''))));
+}
 function expNet(e) {
   const t = +e.total||0;
   if (expNoVat(e)) return round2(t);
@@ -7043,6 +7047,10 @@ function expAmtCell(e) {
   const neg = (net<0 || gross<0) ? ' neg' : '';
   return `<div class="exp-amt-wrap"><div class="exp-amt${neg}">${expFmt(net)}</div><span class="exp-amt-sub">לפני מע"מ · כולל מע"מ ${expFmt(gross)}</span>${expTypeChipHtml(e)}</div>`;
 }
+function expFormVatFlags() {
+  const e = (typeof expEditId !== 'undefined' && expEditId) ? expenses.find(x => x.id === expEditId) : null;
+  return e && e.noVat === false ? { noVat: false } : (e && e.noVat === true ? { noVat: true } : {});
+}
 function expFormNetPreview() {
   const el = document.getElementById('exp-f-net-preview'); if (!el) return;
   const raw = parseFloat((document.getElementById('exp-f-total')||{}).value);
@@ -7051,12 +7059,12 @@ function expFormNetPreview() {
   const vatRaw = vatEl ? parseFloat(vatEl.value) : NaN;
   const credit = !!(document.getElementById('exp-f-credit')||{}).checked;
   const sign = credit ? -1 : 1;
-  const fake = {
+  const fake = Object.assign({
     total: sign * Math.abs(raw),
     vat: isFinite(vatRaw) ? sign * Math.abs(vatRaw) : '',
     supplier: (document.getElementById('exp-f-supplier')||{}).value || '',
     note: (document.getElementById('exp-f-note')||{}).value || ''
-  };
+  }, expFormVatFlags());
   el.innerHTML = 'לפני מע"מ (לחישוב מול ההכנסות): <b>' + expFmt(expNet(fake)) + '</b>';
   try { expPtypePreview(); } catch (x) {}
 }
@@ -7449,7 +7457,7 @@ function expFormNet() {
   if (!isFinite(raw) || raw === 0) return 0;
   const vatRaw = parseFloat((document.getElementById('exp-f-vat') || {}).value);
   const credit = !!(document.getElementById('exp-f-credit') || {}).checked, sg = credit ? -1 : 1;
-  return expNet({ total: sg * Math.abs(raw), vat: isFinite(vatRaw) ? sg * Math.abs(vatRaw) : '', supplier: (document.getElementById('exp-f-supplier') || {}).value || '', note: (document.getElementById('exp-f-note') || {}).value || '' });
+  return expNet(Object.assign({ total: sg * Math.abs(raw), vat: isFinite(vatRaw) ? sg * Math.abs(vatRaw) : '', supplier: (document.getElementById('exp-f-supplier') || {}).value || '', note: (document.getElementById('exp-f-note') || {}).value || '' }, expFormVatFlags()));
 }
 function expPtypeInit(e) {
   const t = expPType(e);
@@ -7607,7 +7615,7 @@ async function expSaveModal() {
   const dup = expenses.find(x => x.key === key && x.id !== expEditId);
   if (dup) { if (!dup.deleted) { toast('הוצאה כזו כבר קיימת (' + dup.supplier + ' ' + (dup.number||fmtDate(dup.date)) + ')'); return; } }
   const sel = document.getElementById('exp-f-assign').value;
-  const ptv = expPtypeRead(expNet({ total, vat, supplier, note: document.getElementById('exp-f-note').value }));
+  const ptv = expPtypeRead(expNet(Object.assign({ total, vat, supplier, note: document.getElementById('exp-f-note').value }, expFormVatFlags())));
   if (!ptv) return;
   let e = expEditId ? expenses.find(x => x.id === expEditId) : null;
   const isNew = !e;
