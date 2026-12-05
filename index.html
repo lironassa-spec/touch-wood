@@ -474,6 +474,23 @@ a.btn { text-decoration:none; }
 .dash-tile.pos { border-right-color:#16a34a; } .dash-tile.pos b { color:#166534; }
 .dash-tile.neg { border-right-color:#b91c1c; } .dash-tile.neg b { color:#b91c1c; }
 .dash-sub { font-size:12.5px; color:#64748b; font-weight:400; }
+/* (7.3.8) רווחיות נטו + הוצאות קבועות */
+.dash-tiles.four { grid-template-columns:repeat(4, 1fr); }
+.dash-tile .tsub { display:block; color:#64748b; font-size:12px; margin-top:2px; }
+.pf-rate { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; margin:0 0 14px; font-size:13.5px; color:#334155; display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; }
+.pf-rate b { color:#1a3a2a; }
+.pf-rate a, .pf-link { color:#1a3a2a; font-weight:700; text-decoration:underline; cursor:pointer; background:none; border:0; font-family:inherit; font-size:inherit; padding:0; }
+.pf-miss { display:inline-block; background:#fef3c7; color:#92400e; border-radius:6px; padding:0 6px; font-size:11.5px; font-weight:600; }
+.dash-table td.n.neg { color:#b91c1c; } .dash-table td.n.pos { color:#166534; }
+.dash-table td.n.strong { font-weight:700; }
+.fc-tw { overflow-x:auto; margin-bottom:10px; }
+.fc-table { width:100%; border-collapse:collapse; min-width:980px; }
+.fc-table th { padding:8px 6px; text-align:right; font-size:12px; font-weight:700; color:#64748b; border-bottom:2px solid #e2e8f0; background:#f8fafc; white-space:nowrap; }
+.fc-table td { padding:5px 4px; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
+.fc-table input[type=text], .fc-table input[type=number], .fc-table input[type=month], .fc-table select { width:100%; border:1px solid #e2e8f0; border-radius:6px; padding:6px 6px; font-family:inherit; font-size:13px; background:#fff; }
+.fc-table td.fc-net { font-weight:700; color:#1a3a2a; white-space:nowrap; direction:ltr; text-align:left; }
+.fc-table tfoot td { background:#f0fdf4; font-weight:700; color:#1a3a2a; padding:8px 6px; }
+.fc-repl { color:#64748b; font-size:12px; }
 #dash-debts .dash-grand { background:#f8fafc; color:#1a3a2a; margin-top:12px; padding:12px 14px; border:1px solid #e2e8f0; }
 #dash-debts .dash-grand small { color:#475569; font-size:13px; } #dash-debts .dash-grand b { font-size:22px; color:#1a3a2a; } #dash-debts .dash-grand span { color:#64748b; }
 .exp-viewbar { display:inline-flex; gap:0; background:#e2e8f0; border-radius:10px; padding:3px; margin:0 0 14px; }
@@ -489,7 +506,8 @@ a.btn { text-decoration:none; }
 .exp-sum-table th.sortable { cursor:pointer; } .exp-sum-table th.sorted { color:#1a3a2a; }
 .exp-sum-table td.sup, .exp-sum-table th.sup { position:sticky; inset-inline-start:0; background:#fff; z-index:1; }
 .exp-sum-table th.sup { background:#f1f5f9; } .exp-sum-table tfoot td.sup { background:#f8fafc; }
-@media (max-width: 560px) { .dash-tiles { grid-template-columns:1fr 1fr 1fr; gap:6px; } .dash-tile { padding:8px 8px; } .dash-tile b { font-size:15px; } .dash-tile small { font-size:11px; } .exp-vtab, .exp-sum-kind { padding:7px 10px; font-size:13px; } }
+@media (max-width: 760px) { .dash-tiles.four { grid-template-columns:1fr 1fr; } }
+@media (max-width: 560px) { .dash-tiles { grid-template-columns:1fr 1fr 1fr; gap:6px; } .dash-tiles.four { grid-template-columns:1fr 1fr; } .dash-tile { padding:8px 8px; } .dash-tile b { font-size:15px; } .dash-tile small { font-size:11px; } .exp-vtab, .exp-sum-kind { padding:7px 10px; font-size:13px; } }
 #dash-suppliers .dash-sup-tools { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
 #dash-suppliers .dash-sup-tools input { flex:1 1 220px; min-width:180px; max-width:360px; padding:7px 10px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:14px; }
 #dash-sup-table th.sortable { cursor:pointer; }
@@ -1041,7 +1059,7 @@ a.btn { text-decoration:none; }
         <div style="font-size:13px;color:#475569">עלות ליום (מהגדרות): <strong id="fix-daily-display">₪0.00</strong></div>
         <div style="display:flex;align-items:center;gap:8px">
           <label style="font-size:13px;color:#475569;white-space:nowrap">ימי עבודה לפרויקט:</label>
-          <input type="number" id="fix-project-days" min="0" step="1" value="0" style="width:70px;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;font-family:inherit;font-size:14px;text-align:center" oninput="calcFixAllocation()">
+          <input type="number" id="fix-project-days" min="0" step="0.5" value="0" style="width:70px;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;font-family:inherit;font-size:14px;text-align:center" oninput="calcFixAllocation()">
         </div>
         <div style="font-size:13px;color:#1a3a2a;font-weight:700">= <span id="fix-allocation">₪0.00</span></div>
       </div>
@@ -1263,32 +1281,30 @@ a.btn { text-decoration:none; }
         </table></div>
       </div>
     </div>
-    <!-- הוצאות קבועות חודשיות -->
-    <div class="card">
-      <div class="card-title">🏛 הוצאות קבועות חודשיות</div>
-      <p style="font-size:12px;color:#64748b;margin-bottom:14px">הכנס את ההוצאות החודשיות הקבועות של העסק. המערכת תחשב עלות ליום עבודה ותקצה אותה לכל הצעה לפי מספר ימי העבודה המשוערים.</p>
-      <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;flex-wrap:wrap">
+    <!-- הוצאות קבועות (7.3.8) -->
+    <div class="card" id="fc-card">
+      <div class="card-title">🏛 הוצאות קבועות (תפעול)</div>
+      <p style="font-size:12.5px;color:#64748b;margin-bottom:12px;line-height:1.6">הוצאות שחוזרות כל חודש גם בלי פרויקט: שכר, שכירות, ביטוחים, רו"ח וכו'. הן נכנסות לרווח הנקי בלוח הבקרה (לפני מע"מ) ומתחלקות בין הפרויקטים לפי ימי צוות.<br>
+      סכום שנתי מתחלק ל-12. «כולל מע"מ» – הסכום שהקלדת כולל מע"מ והמערכת מורידה אותו (÷1.18). «מוחלף בחשבונית של» – אם באותו חודש נקלטה בהוצאות חשבונית מהספק הזה, סופרים את החשבונית ולא את הסעיף (כדי לא לספור פעמיים).</p>
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:8px">
-          <label style="font-size:13px;font-weight:600;color:#1a3a2a;white-space:nowrap">ימי עבודה בחודש:</label>
-          <input type="number" id="fc-days-per-month" value="22" min="1" max="31" style="width:70px;border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;font-family:inherit;font-size:14px;text-align:center" oninput="calcFcSummary()">
+          <label for="fc-days-per-month" style="font-size:13px;font-weight:600;color:#1a3a2a;white-space:nowrap">ימי צוות בחודש (לחישוב עלות יום):</label>
+          <input type="number" id="fc-days-per-month" value="22" min="1" max="31" step="0.5" style="width:70px;border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;font-family:inherit;font-size:14px;text-align:center" oninput="calcFcSummary()">
         </div>
         <div style="background:#f0fdf4;border-radius:8px;padding:8px 16px;font-size:13px;color:#1a3a2a">
-          עלות ליום עבודה: <strong id="fc-daily-cost">₪0.00</strong>
+          עלות קבועה ליום צוות: <strong id="fc-daily-cost">₪0.00</strong> <span style="color:#64748b">(לפני מע"מ, החודש)</span>
         </div>
       </div>
-      <table style="width:100%;border-collapse:collapse;margin-bottom:10px">
-        <thead><tr style="background:#f8fafc">
-          <th style="padding:8px 10px;text-align:right;font-size:12px;font-weight:700;color:#64748b;border-bottom:2px solid #e2e8f0">סעיף הוצאה</th>
-          <th style="padding:8px 10px;text-align:right;font-size:12px;font-weight:700;color:#64748b;border-bottom:2px solid #e2e8f0;width:150px">סכום חודשי (₪)</th>
-          <th style="width:36px;border-bottom:2px solid #e2e8f0"></th>
+      <div class="fc-tw"><table class="fc-table" id="fc-table">
+        <thead><tr>
+          <th style="min-width:170px">סעיף</th><th style="width:130px">קטגוריה</th><th style="width:105px">סכום (₪)</th><th style="width:85px">לתקופה</th>
+          <th style="width:62px">כולל מע"מ</th><th style="width:130px">מחודש</th><th style="width:130px">עד חודש</th><th style="width:140px">מוחלף בחשבונית של</th>
+          <th style="width:100px">לחודש, לפני מע"מ</th><th style="width:30px"></th>
         </tr></thead>
         <tbody id="fc-tbody"></tbody>
-        <tfoot><tr style="background:#f0fdf4">
-          <td style="padding:8px 10px;font-weight:700;color:#1a3a2a">סה"כ חודשי</td>
-          <td style="padding:8px 10px;font-weight:700;color:#1a3a2a;text-align:left;direction:ltr" id="fc-monthly-total">₪0.00</td>
-          <td></td>
-        </tr></tfoot>
-      </table>
+        <tfoot><tr><td colspan="8">סה"כ לחודש הנוכחי (לפני מע"מ)</td><td class="fc-net" id="fc-monthly-total">₪0.00</td><td></td></tr></tfoot>
+      </table></div>
+      <datalist id="fc-cats"><option value="שכר"><option value="שכירות ומשרד"><option value="ביטוח"><option value="אגרות"><option value="הנהלת חשבונות"><option value="תקשורת ותוכנות"><option value="פרסום"><option value="רכב"><option value="אחר"></datalist>
       <button class="btn btn-outline btn-sm" onclick="addFcRow()">+ הוסף סעיף</button>
     </div>
 
@@ -1534,7 +1550,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.7';
+  window.TW_APP_VERSION = '7.3.8';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2051,10 +2067,15 @@ function incomeMonthOf(q) {
   return /^\d{4}-\d{2}/.test(d) ? d.slice(0,7) : '';
 }
 function financeBuckets() {
-  const inc = {}, exp = {};
-  (quotes||[]).forEach(q => { if (q.status==='done') addMonthAmt(inc, incomeMonthOf(q), incomeNetOf(q)); });
-  expCounted().forEach(e => addMonthAmt(exp, (e.date||'').slice(0,7), expNet(e)));
-  return { inc, exp };
+  const inc = {}, exp = {}, direct = {}, fix = {}, days = {};
+  (quotes||[]).forEach(q => { if (q.status==='done') { const ym = incomeMonthOf(q); addMonthAmt(inc, ym, incomeNetOf(q)); if (ym) days[ym] = round2((days[ym]||0) + projectDaysOf(q)); } });
+  expCounted().forEach(e => {
+    const ym = (e.date||'').slice(0,7), n = expNet(e);
+    addMonthAmt(exp, ym, n);
+    if (e.status==='assigned' && e.assign && e.assign.kind==='project') addMonthAmt(direct, ym, n);
+  });
+  fcMonthsRange().forEach(ym => addMonthAmt(fix, ym, fcForMonth(ym).total));
+  return { inc, exp, direct, fix, days };
 }
 function financeVisibleMonths(inc, exp, year) {
   let keys = Object.keys(inc).concat(Object.keys(exp)).filter(Boolean).sort();
@@ -2079,16 +2100,39 @@ function financeVisibleMonths(inc, exp, year) {
   const end = (bounds.to && /^\d{4}-\d{2}/.test(bounds.to)) ? bounds.to.slice(0,7) : (keys[keys.length-1] || start);
   return start && end ? monthsBetween(start, end) : [];
 }
+// 7.3.8: exp = חשבוניות (לפני מע"מ), fix = הוצאות קבועות מההגדרות, cost = exp + fix, profit = רווח נקי (הכנסות − חשבוניות − קבועות)
+// gross = הכנסות − חשבוניות שהוקצו לפרויקטים (עלות ישירה), gen = חשבוניות כלליות (לא לפרויקט)
 function financeSummary(year) {
-  const { inc, exp } = financeBuckets();
-  const months = financeVisibleMonths(inc, exp, year);
+  const B = financeBuckets();
+  const { inc, exp, direct, fix, days } = B;
+  const months = financeVisibleMonths(inc, Object.assign({}, exp, fix), year);
+  const cost = {}; months.forEach(ym => { cost[ym] = round2((exp[ym]||0) + (fix[ym]||0)); });
+  Object.keys(exp).concat(Object.keys(fix)).forEach(ym => { if (cost[ym]===undefined) cost[ym] = round2((exp[ym]||0) + (fix[ym]||0)); });
   const rows = months.map(ym => {
-    const i = inc[ym]||0, x = exp[ym]||0, ci = ytdOf(inc, ym), cx = ytdOf(exp, ym);
-    return { ym, label: expMonthLabel(ym), inc: i, exp: x, profit: round2(i-x), cInc: ci, cExp: cx, cProfit: round2(ci-cx) };
+    const i = inc[ym]||0, x = exp[ym]||0, f = fix[ym]||0, d = direct[ym]||0, c = round2(x+f);
+    const ci = ytdOf(inc, ym), cx = ytdOf(exp, ym), cf = ytdOf(fix, ym), cc = ytdOf(cost, ym), cd = ytdOf(direct, ym);
+    return { ym, label: expMonthLabel(ym), inc: i, exp: x, fix: f, cost: c, direct: d, gen: round2(x-d), gross: round2(i-d), profit: round2(i-c), days: days[ym]||0,
+      cInc: ci, cExp: cx, cFix: cf, cCost: cc, cGross: round2(ci-cd), cProfit: round2(ci-cc) };
   });
-  const tot = rows.reduce((a,r) => ({ inc: round2(a.inc+r.inc), exp: round2(a.exp+r.exp), profit: round2(a.profit+r.profit) }), { inc:0, exp:0, profit:0 });
+  const sum = k => round2(rows.reduce((t,r) => t + (r[k]||0), 0));
+  const tot = { inc: sum('inc'), exp: sum('exp'), fix: sum('fix'), cost: sum('cost'), direct: sum('direct'), gen: sum('gen'), gross: sum('gross'), profit: sum('profit'), days: sum('days') };
   const last = rows[rows.length-1];
-  tot.cInc = last ? last.cInc : 0; tot.cExp = last ? last.cExp : 0; tot.cProfit = last ? last.cProfit : 0;
+  ['cInc','cExp','cFix','cCost','cGross','cProfit'].forEach(k => { tot[k] = last ? last[k] : 0; });
+  return { rows, tot };
+}
+// רווחיות לפי פרויקט (שבוצע, לפי חודש הביצוע בשנה): הכנסה − עלות ישירה = גולמי; − ימי צוות × עלות קבועה ליום (של חודש הביצוע) = נקי
+function projectProfitRows(year) {
+  const rows = (quotes||[]).filter(q => q.status==='done').map(q => {
+    const ym = incomeMonthOf(q);
+    if (year !== 'all' && ym.slice(0,4) !== String(year)) return null;
+    const inc = incomeNetOf(q), direct = expForProject(q.number).net, gross = round2(inc - direct);
+    const days = projectDaysOf(q), rate = calcDailyCost(ym || today().slice(0,7)), alloc = round2(days * rate), net = round2(gross - alloc);
+    return { q, ym, inc, direct, gross, days, rate, alloc, net, perDay: days > 0 ? round2(net / days) : null, pct: inc ? net / inc : 0 };
+  }).filter(Boolean);
+  rows.sort((a,b) => (a.ym||'').localeCompare(b.ym||'') || (a.q.number||'').localeCompare(b.q.number||'', 'he'));
+  const sum = k => round2(rows.reduce((t,r) => t + (r[k]||0), 0));
+  const tot = { inc: sum('inc'), direct: sum('direct'), gross: sum('gross'), days: sum('days'), alloc: sum('alloc'), net: sum('net') };
+  tot.perDay = tot.days > 0 ? round2(tot.net / tot.days) : null;
   return { rows, tot };
 }
 // רווח לפי פרויקט שבוצע (לפי חודש הביצוע בתקופה שנבחרה): הכנסה לפני מע"מ פחות הוצאות שהוקצו לפרויקט לפני מע"מ
@@ -2355,7 +2399,7 @@ function saveMaterialsFromTable() {
   dl.innerHTML = ['aluminum','wood','misc'].flatMap(g => MATERIALS[g]||[]).map(m => `<option value="${esc(m.title)}">`).join('');
 }
 function renderFixedCostsSettings() {
-  document.getElementById('fc-days-per-month').value = FIXED_COSTS.workingDaysPerMonth || 22;
+  document.getElementById('fc-days-per-month').value = fcDays();
   const tbody = document.getElementById('fc-tbody');
   tbody.innerHTML = '';
   (FIXED_COSTS.items||[]).forEach(item => addFcRow(item));
@@ -2363,30 +2407,48 @@ function renderFixedCostsSettings() {
 }
 function addFcRow(item) {
   const tbody = document.getElementById('fc-tbody');
+  const it = item ? fcNormItem(item) : { label:'', cat:'', amount:'', per:'month', inclVat:false, from: today().slice(0,7), to:'', match:'' };
   const tr = document.createElement('tr');
-  tr.style.borderBottom = '1px solid #f1f5f9';
+  if (it.id) tr.dataset.id = it.id;
   tr.innerHTML = `
-    <td style="padding:6px 8px"><input type="text" value="${esc(item?.label||'')}" placeholder="תיאור הוצאה..." style="width:100%;border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px"></td>
-    <td style="padding:6px 8px"><input type="number" min="0" step="any" value="${item?.monthly||''}" placeholder="0.00" style="width:130px;border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;font-family:inherit;font-size:13px" oninput="calcFcSummary()"></td>
-    <td style="padding:6px 8px;text-align:center"><button onclick="this.closest('tr').remove();calcFcSummary()" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:18px">×</button></td>`;
+    <td><input type="text" class="fc-label" value="${esc(it.label)}" placeholder="תיאור הוצאה..."></td>
+    <td><input type="text" class="fc-cat" list="fc-cats" value="${esc(it.cat||'')}" placeholder="קטגוריה"></td>
+    <td><input type="number" class="fc-amount" min="0" step="any" value="${it.amount===''?'':esc(String(it.amount))}" placeholder="0" oninput="calcFcSummary()"></td>
+    <td><select class="fc-per" onchange="calcFcSummary()"><option value="month"${it.per!=='year'?' selected':''}>לחודש</option><option value="year"${it.per==='year'?' selected':''}>לשנה</option></select></td>
+    <td style="text-align:center"><input type="checkbox" class="fc-vat"${it.inclVat?' checked':''} onchange="calcFcSummary()" title="הסכום שהקלדת כולל מע&quot;מ"></td>
+    <td><input type="month" class="fc-from" value="${esc(it.from||'')}" onchange="calcFcSummary()"></td>
+    <td><input type="month" class="fc-to" value="${esc(it.to||'')}" onchange="calcFcSummary()" title="ריק = ממשיך"></td>
+    <td><input type="text" class="fc-match" value="${esc(it.match||'')}" placeholder="שם ספק (לא חובה)"></td>
+    <td class="fc-net">₪0</td>
+    <td style="text-align:center"><button type="button" onclick="this.closest('tr').remove();calcFcSummary()" title="מחיקה" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:18px">×</button></td>`;
   tbody.appendChild(tr);
   if (!item) tr.querySelector('input').focus();
 }
+function fcReadRow(tr) {
+  const v = c => (tr.querySelector('.'+c)||{}).value || '';
+  const amt = parseFloat(v('fc-amount'));
+  return fcNormItem({ id: tr.dataset.id || '', label: v('fc-label').trim(), cat: v('fc-cat').trim(), amount: isFinite(amt) ? amt : 0, per: v('fc-per')==='year' ? 'year' : 'month',
+    inclVat: !!(tr.querySelector('.fc-vat')||{}).checked, from: v('fc-from'), to: v('fc-to'), match: v('fc-match').trim() });
+}
 function calcFcSummary() {
+  const ym = today().slice(0,7);
   let total = 0;
   document.querySelectorAll('#fc-tbody tr').forEach(tr => {
-    total += parseFloat(tr.querySelectorAll('input')[1]?.value)||0;
+    const it = fcReadRow(tr), net = fcNetMonthly(it);
+    const cell = tr.querySelector('.fc-net'); if (cell) cell.textContent = fmtS(net);
+    if (fcActiveIn(it, ym)) total += net;
   });
-  const days = parseInt(document.getElementById('fc-days-per-month')?.value)||22;
-  document.getElementById('fc-monthly-total').textContent = fmt(total);
+  const days = parseFloat(document.getElementById('fc-days-per-month')?.value)||22;
+  document.getElementById('fc-monthly-total').textContent = fmtS(round2(total));
   document.getElementById('fc-daily-cost').textContent = fmt(total / days);
 }
 function saveFixedCostsSettings() {
-  FIXED_COSTS.workingDaysPerMonth = parseInt(document.getElementById('fc-days-per-month').value)||22;
-  FIXED_COSTS.items = Array.from(document.querySelectorAll('#fc-tbody tr')).map(tr => {
-    const inputs = tr.querySelectorAll('input');
-    return { label: inputs[0].value.trim(), monthly: parseFloat(inputs[1].value)||0 };
-  }).filter(i => i.label);
+  const d = parseFloat(document.getElementById('fc-days-per-month').value);
+  const items = Array.from(document.querySelectorAll('#fc-tbody tr')).map(fcReadRow).filter(i => i.label)
+    .map(i => { if (!i.id) i.id = 'fc' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); i.monthly = fcNetMonthly(i); return i; });
+  const next = { workingDaysPerMonth: (d > 0 ? d : 22), items };
+  if (JSON.stringify(next) === JSON.stringify(FIXED_COSTS)) return; // בלי שינוי: לא כותבים
+  FIXED_COSTS = next;
   localStorage.setItem('tw_fixed_costs', JSON.stringify(FIXED_COSTS));
 }
 function handleLogo(input) {
@@ -4238,8 +4300,8 @@ let dashYear = '';
 function dashYearSel() { return dashYear || String(curYear()); }
 function financeYears() {
   const set = new Set([curYear()]);
-  const { inc, exp } = financeBuckets();
-  Object.keys(inc).concat(Object.keys(exp)).forEach(ym => { const y = +ym.slice(0,4); if (y) set.add(y); });
+  const { inc, exp, fix } = financeBuckets();
+  Object.keys(inc).concat(Object.keys(exp), Object.keys(fix)).forEach(ym => { const y = +ym.slice(0,4); if (y) set.add(y); });
   return [...set].sort((a,b) => b-a);
 }
 function yearSelectHtml(id, sel, onchange) {
@@ -4247,6 +4309,12 @@ function yearSelectHtml(id, sel, onchange) {
   return `<select id="${id}" onchange="${onchange}">${ys.map(y => `<option value="${y}"${String(y)===String(sel)?' selected':''}>${y}</option>`).join('')}<option value="all"${sel==='all'?' selected':''}>כל השנים</option></select>`;
 }
 function setDashYear(v) { dashYear = v; renderPayments(); }
+let dashView = 'sum';
+function setDashView(v) { dashView = v; renderPayments(); }
+function goFixedCostsSettings() {
+  showSettings();
+  setTimeout(() => { const c = document.getElementById('fc-card'); if (c && c.scrollIntoView) c.scrollIntoView({ block:'start' }); }, 120);
+}
 function renderPayments() {
   const body = document.getElementById('payments-body'); if (!body) return;
   const year = dashYearSel();
@@ -4265,19 +4333,21 @@ function renderPayments() {
   const cell = (n, cls) => `<td class="n${cls?' '+cls:''}">${n?fmtS(n):'—'}</td>`;
   const pcell = n => `<td class="n" style="font-weight:700;color:${n<0?'#b91c1c':'#166534'}">${n?fmtS(n):'—'}</td>`;
   const yearLbl = year==='all' ? 'כל השנים' : year;
-  const bar = `<div class="dash-yearbar"><label for="dash-year">שנה:</label>${yearSelectHtml('dash-year', year, 'setDashYear(this.value)')}<span class="dash-vatnote">כל הסכומים לפני מע"מ</span></div>`;
+  const views = `<div class="exp-viewbar" role="tablist" id="dash-views"><button type="button" class="exp-vtab${dashView!=='profit'?' active':''}" id="dash-vt-sum" onclick="setDashView('sum')">סיכום</button><button type="button" class="exp-vtab${dashView==='profit'?' active':''}" id="dash-vt-profit" onclick="setDashView('profit')">📈 רווחיות</button></div>`;
+  const bar = views + `<div class="dash-yearbar"><label for="dash-year">שנה:</label>${yearSelectHtml('dash-year', year, 'setDashYear(this.value)')}<span class="dash-vatnote">כל הסכומים לפני מע"מ</span></div>`;
+  if (dashView === 'profit') { body.innerHTML = bar + renderProfitView(year, fs); return; }
   const tiles = `<div class="dash-tiles" id="dash-tiles">
     <div class="dash-tile"><small>הכנסות ${yearLbl}</small><b id="dash-tile-inc">${fmtS(fs.tot.inc)}</b></div>
-    <div class="dash-tile"><small>הוצאות ${yearLbl}</small><b id="dash-tile-exp">${fmtS(fs.tot.exp)}</b></div>
-    <div class="dash-tile ${fs.tot.profit<0?'neg':'pos'}"><small>רווח ${yearLbl}</small><b id="dash-tile-profit">${fmtS(fs.tot.profit)}</b></div></div>`;
+    <div class="dash-tile"><small>הוצאות ${yearLbl}</small><b id="dash-tile-exp">${fmtS(fs.tot.cost)}</b><span class="tsub">מתוכן קבועות ${fmtS(fs.tot.fix)}</span></div>
+    <div class="dash-tile ${fs.tot.profit<0?'neg':'pos'}"><small>רווח נקי ${yearLbl}</small><b id="dash-tile-profit">${fmtS(fs.tot.profit)}</b></div></div>`;
   const tMonth = `<div class="dash-sec" id="dash-month"><h3><span>חודשי ומצטבר</span></h3>
     ${fs.rows.length ? `<div class="dash-tw"><table class="dash-table" id="dash-month-table"><thead>
       <tr><th rowspan="2">חודש</th><th colspan="3" class="grp">באותו חודש</th><th colspan="3" class="grp">מצטבר מתחילת השנה</th></tr>
       <tr><th class="n">הכנסות</th><th class="n">הוצאות</th><th class="n">רווח</th><th class="n">הכנסות</th><th class="n">הוצאות</th><th class="n">רווח</th></tr>
       </thead><tbody>
-      ${fs.rows.map(r => `<tr><td>${esc(r.label)}</td>${cell(r.inc)}${cell(r.exp)}${pcell(r.profit)}${cell(r.cInc)}${cell(r.cExp)}${pcell(r.cProfit)}</tr>`).join('')}
-      </tbody><tfoot><tr><td>סה"כ</td>${cell(fs.tot.inc)}${cell(fs.tot.exp)}${pcell(fs.tot.profit)}${cell(fs.tot.cInc)}${cell(fs.tot.cExp)}${pcell(fs.tot.cProfit)}</tr></tfoot></table></div>
-      <p class="dash-note">הכנסות: פרויקטים שבוצעו, בחודש הביצוע. הוצאות: לפי תאריך החשבונית (התעלם לא נספר). פירוט ההוצאות לפי ספק וקטגוריה: בלשונית הוצאות ← סיכומים.</p>`
+      ${fs.rows.map(r => `<tr><td>${esc(r.label)}</td>${cell(r.inc)}${cell(r.cost)}${pcell(r.profit)}${cell(r.cInc)}${cell(r.cCost)}${pcell(r.cProfit)}</tr>`).join('')}
+      </tbody><tfoot><tr><td>סה"כ</td>${cell(fs.tot.inc)}${cell(fs.tot.cost)}${pcell(fs.tot.profit)}${cell(fs.tot.cInc)}${cell(fs.tot.cCost)}${pcell(fs.tot.cProfit)}</tr></tfoot></table></div>
+      <p class="dash-note">הכנסות: פרויקטים שבוצעו, בחודש הביצוע. הוצאות: חשבוניות לפי תאריך החשבונית (התעלם לא נספר) + הוצאות קבועות מההגדרות. רווח = רווח נקי. פירוט לפי פרויקט ויום צוות: «📈 רווחיות» למעלה; פירוט ההוצאות: בלשונית הוצאות ← סיכומים.</p>`
     : '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>'}</div>`;
   const t2 = `<div class="dash-sec" id="dash-debts"><h3><span>יתרות לתשלום</span><span class="dash-sub">בוצעו וטרם שולמו במלואן, או שכבר שולמה בהן מקדמה · ${debts.length}</span></h3>
     ${debts.length ? `<div class="dash-tw"><table class="dash-table" id="dash-debts-table"><thead><tr><th>לקוח / פרויקט</th><th class="n">סה"כ</th><th class="n">שולם</th><th class="n">יתרה</th></tr></thead><tbody>
@@ -4286,6 +4356,41 @@ function renderPayments() {
     <div class="dash-grand"><small>סה"כ צפוי להיכנס (לפני מע"מ)</small><b>${fmtS(round2(openBal + doneBal))}</b>
     <span>יתרה בהזמנות פתוחות ${fmtS(openBal)} + יתרות שבוצעו ${fmtS(doneBal)}</span></div></div>`;
   body.innerHTML = bar + tiles + tMonth + t2;
+}
+
+// ---- רווחיות נטו (7.3.8): חודשי, מצטבר, לפי פרויקט ולפי יום צוות ----
+function renderProfitView(year, fs) {
+  const yearLbl = year==='all' ? 'כל השנים' : year;
+  const sc = (n, strong) => `<td class="n${strong?' strong':''}${n<0?' neg':''}">${n?fmtS(n):'—'}</td>`;
+  const pc = n => `<td class="n strong ${n<0?'neg':'pos'}">${n?fmtS(n):'—'}</td>`;
+  const dc = n => `<td class="n">${n ? String(round2(n)).replace(/\.0+$/,'') : '—'}</td>`;
+  const T = fs.tot;
+  const perDay = T.days > 0 ? round2(T.profit / T.days) : 0;
+  const cur = today().slice(0,7);
+  const rate = calcDailyCost(cur), stdMonth = fcForMonth(cur).standard;
+  const tiles = `<div class="dash-tiles four" id="pf-tiles">
+    <div class="dash-tile"><small>הכנסות ${yearLbl}</small><b id="pf-tile-inc">${fmtS(T.inc)}</b></div>
+    <div class="dash-tile ${T.gross<0?'neg':'pos'}"><small>רווח גולמי</small><b id="pf-tile-gross">${fmtS(T.gross)}</b><span class="tsub">הכנסות פחות עלות ישירה לפרויקטים</span></div>
+    <div class="dash-tile ${T.profit<0?'neg':'pos'}"><small>רווח נקי</small><b id="pf-tile-net">${fmtS(T.profit)}</b><span class="tsub">אחרי כל ההוצאות והקבועות · ${fmtPct(T.profit, T.inc)}</span></div>
+    <div class="dash-tile ${perDay<0?'neg':'pos'}"><small>רווח נקי ליום צוות</small><b id="pf-tile-day">${T.days?fmtS(perDay):'—'}</b><span class="tsub">${T.days?String(round2(T.days))+' ימי צוות':'אין ימי צוות'}</span></div></div>`;
+  const rateBox = `<div class="pf-rate" id="pf-rate"><span>הוצאות קבועות לחודש: <b>${fmtS(stdMonth)}</b></span><span>÷ ${String(fcDays())} ימי צוות בחודש = <b>${fmtS(rate)}</b> עלות קבועה ליום צוות</span><button type="button" class="pf-link" onclick="goFixedCostsSettings()">עריכה בהגדרות</button></div>`;
+  const tMonth = `<div class="dash-sec" id="pf-month"><h3><span>רווח נקי חודשי ומצטבר</span></h3>
+    ${fs.rows.length ? `<div class="dash-tw"><table class="dash-table" id="pf-month-table"><thead><tr>
+      <th>חודש</th><th class="n">הכנסות</th><th class="n">עלות ישירה</th><th class="n">רווח גולמי</th><th class="n">הוצאות כלליות</th><th class="n">הוצאות קבועות</th><th class="n">רווח נקי</th><th class="n">ימי צוות</th><th class="n">נקי ליום</th><th class="n">נקי מצטבר</th></tr></thead><tbody>
+      ${fs.rows.map(r => `<tr><td>${esc(r.label)}${r.ym===cur?' <span class="pf-miss" title="החודש עוד לא הסתיים">חודש נוכחי</span>':''}</td>${sc(r.inc)}${sc(r.direct)}${sc(r.gross)}${sc(r.gen)}${sc(r.fix)}${pc(r.profit)}${dc(r.days)}${sc(r.days>0?round2(r.profit/r.days):0)}${pc(r.cProfit)}</tr>`).join('')}
+      </tbody><tfoot><tr><td>סה"כ</td>${sc(T.inc)}${sc(T.direct)}${sc(T.gross)}${sc(T.gen)}${sc(T.fix)}${pc(T.profit)}${dc(T.days)}${sc(perDay)}${pc(T.cProfit)}</tr></tfoot></table></div>
+      <p class="dash-note">עלות ישירה: חשבוניות שהוקצו לפרויקט. הוצאות כלליות: שאר החשבוניות (ציוד, רכב, מימון וכו'). הוצאות קבועות: מההגדרות (שכר, שכירות, ביטוחים…); סעיף שהגיעה עליו חשבונית באותו חודש נספר פעם אחת. ימי צוות: של הפרויקטים שבוצעו באותו חודש.</p>`
+    : '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>'}</div>`;
+  const P = projectProfitRows(year);
+  const missing = P.rows.filter(r => !(r.days > 0)).length;
+  const tProj = `<div class="dash-sec" id="pf-projects"><h3><span>רווחיות לפי פרויקט</span><span class="dash-sub">פרויקטים שבוצעו · ${P.rows.length}${missing?` · <span class="pf-miss">${missing} בלי ימי צוות</span>`:''}</span></h3>
+    ${P.rows.length ? `<div class="dash-tw"><table class="dash-table" id="pf-proj-table"><thead><tr>
+      <th>פרויקט</th><th>חודש</th><th class="n">הכנסות</th><th class="n">עלות ישירה</th><th class="n">רווח גולמי</th><th class="n">ימי צוות</th><th class="n">עלות קבועה</th><th class="n">רווח נקי</th><th class="n">נקי ליום</th><th class="n">%</th></tr></thead><tbody>
+      ${P.rows.map(r => `<tr data-route="/preview/${r.q.id}/auto" title="פתיחת הפרויקט" onclick="openPreview('${r.q.id}','order')" style="cursor:pointer"><td class="who"><b>${esc(payClientName(r.q))}</b><small>${esc(r.q.number||'')}${payProjectName(r.q)?' · '+esc(payProjectName(r.q)):''}</small></td><td>${esc(r.ym?expMonthLabel(r.ym):'')}</td>${sc(r.inc)}${sc(r.direct)}${sc(r.gross)}<td class="n">${r.days>0?String(r.days):'<span class="pf-miss">חסר</span>'}</td>${sc(r.alloc)}${pc(r.net)}${sc(r.perDay||0)}<td class="n">${fmtPct(r.net, r.inc)}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td>סה"כ</td><td></td>${sc(P.tot.inc)}${sc(P.tot.direct)}${sc(P.tot.gross)}${dc(P.tot.days)}${sc(P.tot.alloc)}${pc(P.tot.net)}${sc(P.tot.perDay||0)}<td class="n">${fmtPct(P.tot.net, P.tot.inc)}</td></tr></tfoot></table></div>
+      <p class="dash-note">רווח נקי לפרויקט = הכנסות − עלות ישירה − (ימי צוות × עלות קבועה ליום צוות של חודש הביצוע). ימי הצוות נלקחים מניתוח הרווחיות של ההזמנה (או ממשך העבודה). הוצאות כלליות לא מתחלקות לפרויקטים, ולכן סכום הפרויקטים לא שווה בדיוק לרווח הנקי החודשי.</p>`
+    : '<p class="dash-empty">אין פרויקטים שבוצעו בשנה שנבחרה</p>'}</div>`;
+  return tiles + rateBox + tMonth + tProj;
 }
 
 // ---- סיכומי הוצאות (לשונית הוצאות ← סיכומים): חודשי / לפי ספק / לפי קטגוריה. הכול לפני מע"מ, מאותו מקור כמו לוח הבקרה ----
@@ -4343,7 +4448,7 @@ function renderExpSummary() {
   const year = expSumYearSel();
   const fs = financeSummary(year);
   const months = fs.rows.map(r => r.ym);
-  const kinds = [['month','סיכום חודשי'],['supplier','לפי ספק'],['category','לפי קטגוריה']];
+  const kinds = [['month','סיכום חודשי'],['supplier','לפי ספק'],['category','לפי קטגוריה'],['fixed','הוצאות קבועות']];
   document.getElementById('exp-sum-tools').innerHTML =
     `<div class="exp-sum-kinds" role="tablist">${kinds.map(([k,l]) => `<button type="button" class="exp-sum-kind${k===expSumKind?' active':''}" id="exp-sum-k-${k}" onclick="setExpSumKind('${k}')">${l}</button>`).join('')}</div>
      <label for="exp-sum-year">שנה:</label>${yearSelectHtml('exp-sum-year', year, 'setExpSumYear(this.value)')}
@@ -4353,9 +4458,23 @@ function renderExpSummary() {
   const note = '<p class="dash-note">סכומים לפני מע"מ (מע"מ לפי החשבונית כשידוע, אחרת ÷1.18; ללא מע"מ בעמלות, ריבית, אגרה והיטל). לפי תאריך החשבונית; «התעלם» לא נספר. סה"כ כל חודש זהה לעמודת ההוצאות בלוח הבקרה.</p>';
   if (!fs.rows.length) { box.innerHTML = '<p class="dash-empty">אין הוצאות בשנה שנבחרה</p>'; return; }
   if (expSumKind === 'month') {
-    box.innerHTML = `<div class="dash-tw"><table class="dash-table exp-sum-table" id="exp-sum-month-table"><thead><tr><th>חודש</th><th class="n">הוצאות לפני מע"מ</th><th class="n">מצטבר מתחילת השנה</th></tr></thead><tbody>
-      ${fs.rows.map(r => `<tr><td>${esc(r.label)}</td>${cell(r.exp)}${cell(r.cExp)}</tr>`).join('')}
-      </tbody><tfoot><tr><td>סה"כ</td>${cell(fs.tot.exp)}${cell(fs.tot.cExp)}</tr></tfoot></table></div>` + note;
+    box.innerHTML = `<div class="dash-tw"><table class="dash-table exp-sum-table" id="exp-sum-month-table"><thead><tr><th>חודש</th><th class="n">חשבוניות</th><th class="n">הוצאות קבועות</th><th class="n">סה"כ הוצאות</th><th class="n">מצטבר מתחילת השנה</th></tr></thead><tbody>
+      ${fs.rows.map(r => `<tr><td>${esc(r.label)}</td>${cell(r.exp)}${cell(r.fix)}${cell(r.cost)}${cell(r.cCost)}</tr>`).join('')}
+      </tbody><tfoot><tr><td>סה"כ</td>${cell(fs.tot.exp)}${cell(fs.tot.fix)}${cell(fs.tot.cost)}${cell(fs.tot.cCost)}</tr></tfoot></table></div>` + note.replace('סה"כ כל חודש זהה לעמודת ההוצאות בלוח הבקרה.', 'הוצאות קבועות: מההגדרות. «סה"כ הוצאות» זהה לעמודת ההוצאות בלוח הבקרה.');
+    return;
+  }
+  if (expSumKind === 'fixed') {
+    const items = fcItems();
+    if (!items.length) { box.innerHTML = '<p class="dash-empty">עדיין לא הוגדרו הוצאות קבועות. <button type="button" class="pf-link" onclick="goFixedCostsSettings()">להגדרות</button></p>'; return; }
+    const fm = months.filter(ym => fcMonthsRange().indexOf(ym) >= 0);
+    const per = {}; fm.forEach(ym => { per[ym] = fcForMonth(ym); });
+    const cellOf = (it, ym) => { const r = per[ym].rows.find(x => x.item.id ? x.item.id === it.id : x.item.label === it.label); if (!r) return '<td class="n">—</td>'; return r.replaced ? `<td class="n fc-repl" title="נספר בחשבונית ${esc(r.replaced.supplier||'')}">בחשבונית</td>` : cell(r.net); };
+    const totIt = it => round2(fm.reduce((t,ym) => { const r = per[ym].rows.find(x => x.item.id ? x.item.id === it.id : x.item.label === it.label); return t + (r ? r.counted : 0); }, 0));
+    const fheads = fm.map(ym => `<th class="n">${esc(expMonthLabel(ym))}</th>`).join('');
+    box.innerHTML = `<div class="dash-tw"><table class="dash-table exp-sum-table" id="exp-sum-fixed-table"><thead><tr><th class="sup">סעיף</th><th>קטגוריה</th>${fheads}<th class="n">סה"כ</th></tr></thead><tbody>
+      ${items.map(it => `<tr><td class="sup">${esc(it.label)}</td><td>${esc(it.cat||'')}</td>${fm.map(ym => cellOf(it, ym)).join('')}${cell(totIt(it))}</tr>`).join('')}
+      </tbody><tfoot><tr><td class="sup">סה"כ</td><td></td>${fm.map(ym => cell(per[ym].total)).join('')}${cell(round2(fm.reduce((t,ym) => t + per[ym].total, 0)))}</tr></tfoot></table></div>
+      <p class="dash-note">לפני מע"מ. «בחשבונית» – באותו חודש נקלטה חשבונית מהספק, והיא נספרת בהוצאות במקום הסעיף. לעריכת הסעיפים: <button type="button" class="pf-link" onclick="goFixedCostsSettings()">הגדרות ← הוצאות קבועות</button>.</p>`;
     return;
   }
   if (expSumKind === 'category') {
@@ -5030,28 +5149,63 @@ let MATERIALS = (_rawMat && typeof _rawMat === 'object' && !Array.isArray(_rawMa
   ? _rawMat
   : { aluminum: DEFAULT_MATERIALS.aluminum.map(m=>({...m})), wood: DEFAULT_MATERIALS.wood.map(m=>({...m})), misc: DEFAULT_MATERIALS.misc.map(m=>({...m})) };
 
-const DEFAULT_FIXED_COSTS = {
-  workingDaysPerMonth: 22,
-  items: [
-    { label: 'שכר עבודה עלות מעביד', monthly: 0 },
-    { label: 'שכר דירה',             monthly: 0 },
-    { label: 'רכבים',                monthly: 0 },
-    { label: 'ביטוחים',              monthly: 0 },
-    { label: 'רישיונות',             monthly: 0 },
-    { label: 'רואה חשבון',           monthly: 0 },
-    { label: 'עמלות בנקים',          monthly: 0 },
-  ]
-};
+const DEFAULT_FIXED_COSTS = { workingDaysPerMonth: 22, items: [] };
 let FIXED_COSTS = JSON.parse(localStorage.getItem('tw_fixed_costs') || 'null') || JSON.parse(JSON.stringify(DEFAULT_FIXED_COSTS));
 
-function calcDailyCost() {
-  const total = (FIXED_COSTS.items||[]).reduce((s,i) => s + (parseFloat(i.monthly)||0), 0);
-  return total / (parseInt(FIXED_COSTS.workingDaysPerMonth)||22);
+// ---- הוצאות קבועות (7.3.8) ----
+// סעיף: { id, label, cat, amount, per:'month'|'year', inclVat, from:'YYYY-MM', to:'YYYY-MM'|'', match:'שם ספק', monthly (לפני מע"מ לחודש, לתאימות) }
+// סעיף ישן { label, monthly } נקרא כסכום חודשי לפני מע"מ שחל תמיד.
+function fcNormItem(i) {
+  i = i || {};
+  const hasAmt = i.amount !== undefined && i.amount !== null && i.amount !== '';
+  return { id: i.id || '', label: String(i.label||''), cat: String(i.cat||''), amount: hasAmt ? (Number(i.amount)||0) : (Number(i.monthly)||0),
+    per: i.per === 'year' ? 'year' : 'month', inclVat: !!i.inclVat, from: /^\d{4}-\d{2}$/.test(i.from||'') ? i.from : '', to: /^\d{4}-\d{2}$/.test(i.to||'') ? i.to : '', match: String(i.match||'') };
+}
+function fcItems() { return (FIXED_COSTS.items||[]).map(fcNormItem).filter(i => i.label.trim()); }
+function fcDays() { const d = parseFloat(FIXED_COSTS.workingDaysPerMonth); return d > 0 ? d : 22; }
+function fcNetMonthly(i) {
+  i = fcNormItem(i);
+  let a = Number(i.amount)||0;
+  if (i.per === 'year') a = a / 12;
+  if (i.inclVat) a = a / 1.18;
+  return round2(a);
+}
+function fcActiveIn(i, ym) { return (!i.from || ym >= i.from) && (!i.to || ym <= i.to); }
+function fcMatchTokens(i) { return String(i.match||'').split(/[,،;]/).map(t => expNorm(t)).filter(Boolean); }
+// סעיף "מוחלף בחשבונית": אם באותו חודש יש חשבונית (לא «התעלם») מהספק – החשבונית כבר בהוצאות והסעיף לא נספר
+function fcReplacedIn(i, ym) {
+  const toks = fcMatchTokens(i); if (!toks.length) return null;
+  const hit = expCounted().find(e => (e.date||'').slice(0,7) === ym && toks.some(t => expNorm(e.supplier||'').includes(t)));
+  return hit || null;
+}
+function fcForMonth(ym) {
+  const rows = fcItems().filter(i => fcActiveIn(i, ym)).map(i => { const rep = fcReplacedIn(i, ym); return { item: i, net: fcNetMonthly(i), replaced: rep, counted: rep ? 0 : fcNetMonthly(i) }; });
+  return { rows, total: round2(rows.reduce((t,r) => t + r.counted, 0)), standard: round2(rows.reduce((t,r) => t + r.net, 0)) };
+}
+// חודשים שבהם נספרות הוצאות קבועות: מתחילת הסעיף הראשון ועד החודש הנוכחי (לא חודשים עתידיים)
+function fcMonthsRange() {
+  const its = fcItems(); if (!its.length) return [];
+  const cur = today().slice(0,7);
+  const starts = its.map(i => i.from || '').filter(Boolean).sort();
+  const start = starts[0] || cur;
+  return monthsBetween(start, cur);
+}
+// עלות קבועה ליום צוות (תעריף תקני): סה"כ הסעיפים שחלים בחודש ÷ ימי צוות בחודש (מההגדרות)
+function calcDailyCost(ym) {
+  ym = ym || today().slice(0,7);
+  const total = fcItems().filter(i => fcActiveIn(i, ym)).reduce((s,i) => s + fcNetMonthly(i), 0);
+  return round2(total / fcDays());
 }
 
 function parseDays(str) {
-  const n = parseInt(str);
+  const n = parseFloat(String(str||'').replace(',', '.'));
   return isNaN(n) ? 0 : n;
+}
+// ימי צוות בפרויקט: מה שנשמר בניתוח הרווחיות, אחרת לפי משך העבודה בהצעה
+function projectDaysOf(q) {
+  const p = q && q.profit;
+  if (p && p.projectDays !== undefined && p.projectDays !== null && p.projectDays !== '' && isFinite(+p.projectDays)) return +p.projectDays;
+  return parseDays(q && q.tlDuration);
 }
 
 let currentProfitId = null;
@@ -5079,8 +5233,8 @@ function openProfit(id) {
 
   // הוצאות קבועות — הקצאה אוטומטית
   const daily = calcDailyCost();
-  document.getElementById('fix-daily-display').textContent = fmt(daily);
-  const savedDays = p.projectDays != null ? p.projectDays : parseDays(q.tlDuration||'');
+  document.getElementById('fix-daily-display').textContent = fmt(calcDailyCost(incomeMonthOf(q) || today().slice(0,7)));
+  const savedDays = projectDaysOf(q);
   document.getElementById('fix-project-days').value = savedDays;
   document.getElementById('fix-tbody').innerHTML = '';
   (p.fixedExtra||[]).forEach(r => addCostRow('fix-tbody','fix-extra-total', r));
@@ -5092,8 +5246,9 @@ function openProfit(id) {
 }
 
 function calcFixAllocation() {
-  const daily = calcDailyCost();
-  const days = parseInt(document.getElementById('fix-project-days')?.value)||0;
+  const _q = quotes.find(x => x.id === currentProfitId);
+  const daily = calcDailyCost(_q ? (incomeMonthOf(_q) || today().slice(0,7)) : undefined);
+  const days = parseFloat(document.getElementById('fix-project-days')?.value)||0;
   const allocation = daily * days;
   document.getElementById('fix-allocation').textContent = fmt(allocation);
   calcProfitSummary();
@@ -5185,8 +5340,9 @@ function getSectionSum(tbodyId) {
 }
 
 function getFixTotal() {
-  const daily = calcDailyCost();
-  const days = parseInt(document.getElementById('fix-project-days')?.value)||0;
+  const _q = quotes.find(x => x.id === currentProfitId);
+  const daily = calcDailyCost(_q ? (incomeMonthOf(_q) || today().slice(0,7)) : undefined);
+  const days = parseFloat(document.getElementById('fix-project-days')?.value)||0;
   const allocation = daily * days;
   const extra = getSectionSum('fix-tbody');
   const total = allocation + extra;
@@ -5253,7 +5409,7 @@ function saveProfit() {
     subcontractors: readCostRows('sub-tbody'),
     variable: readCostRows('var-tbody'),
     fixedExtra: readCostRows('fix-tbody'),
-    projectDays: parseInt(document.getElementById('fix-project-days')?.value)||0,
+    projectDays: parseFloat(document.getElementById('fix-project-days')?.value)||0,
   };
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   toast('נשמר ✓');
