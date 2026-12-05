@@ -491,6 +491,42 @@ a.btn { text-decoration:none; }
 .fc-table td.fc-net { font-weight:700; color:#1a3a2a; white-space:nowrap; direction:ltr; text-align:left; }
 .fc-table tfoot td { background:#f0fdf4; font-weight:700; color:#1a3a2a; padding:8px 6px; }
 .fc-repl { color:#64748b; font-size:12px; }
+
+/* 7.3.11: סכומים לחיצים לפירוט */
+.dash-drill { cursor: pointer; }
+td.dash-drill, .dash-tile.dash-drill b, b.dash-drill, span.dash-drill {
+  border-bottom: 1px dotted #94a3b8;
+}
+td.dash-drill:hover, .dash-tile.dash-drill:hover, b.dash-drill:hover, .dash-grand.dash-drill:hover {
+  background: #f0fdf4;
+}
+td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
+  border-bottom-color: #1a3a2a;
+}
+.dash-tile.dash-drill { cursor: pointer; }
+.dash-row-focus td:first-child { box-shadow: inset -3px 0 0 #1a3a2a; }
+.dash-m-lab { cursor: pointer; }
+#modal-dash-drill .modal { max-width: 800px; width: 94%; max-height: 88vh; padding: 22px 22px 16px; display: flex; flex-direction: column; box-sizing: border-box; }
+#dash-drill-body { overflow: auto; flex: 1; min-height: 0; }
+.drill-table { width: 100%; }
+.drill-sec + .drill-sec { margin-top: 16px; }
+.drill-sec h4 { margin: 0 0 8px; font-size: 14px; color: #1a3a2a; }
+.drill-badge { display: inline-block; background: #e2e8f0; color: #334155; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
+.drill-badge.repl { background: #fef3c7; color: #92400e; }
+#dash-drill-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 15px; font-weight: 700; color: #1a3a2a; }
+#dash-drill-total b { font-size: 18px; }
+.pf-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.pf-tools input[type=search] { flex: 1 1 220px; min-width: 180px; max-width: 360px; padding: 7px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 14px; }
+.pf-months { display: flex; gap: 6px; flex-wrap: wrap; }
+.pf-chip { border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 5px 10px; font-family: inherit; font-size: 13px; font-weight: 600; color: #475569; cursor: pointer; }
+.pf-chip.active { background: #1a3a2a; color: #fff; border-color: #1a3a2a; }
+#pf-proj-table th.pf-sort { cursor: pointer; white-space: nowrap; user-select: none; }
+#pf-proj-table th.pf-sort.sorted { color: #1a3a2a; }
+.exp-proj-combo { position: relative; flex: 1 1 280px; min-width: 220px; max-width: 520px; }
+.exp-proj-combo input[type=search] { width: 100%; padding: 7px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 14px; box-sizing: border-box; }
+.exp-proj-menu { position: absolute; inset-inline-start: 0; inset-inline-end: 0; top: 100%; z-index: 40; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 260px; overflow: auto; margin-top: 4px; }
+.exp-proj-menu button { display: block; width: 100%; text-align: right; background: none; border: 0; padding: 8px 12px; font-family: inherit; font-size: 13.5px; cursor: pointer; }
+.exp-proj-menu button:hover, .exp-proj-menu button.active { background: #f0fdf4; }
 #dash-debts-table .debt-gross { display:block; }
 #dash-debts-table .debt-net { display:block; font-size:11px; font-weight:500; color:#64748b; margin-top:2px; }
 #dash-debts .dash-grand { background:#f8fafc; color:#1a3a2a; margin-top:12px; padding:12px 14px; border:1px solid #e2e8f0; }
@@ -950,8 +986,13 @@ a.btn { text-decoration:none; }
     </div>
     <div class="exp-sec">
       <h3><span>✅ הוצאות ששויכו</span></h3>
-      <div class="exp-filters">
-        <select id="exp-f-proj" onchange="renderExpenses()"></select>
+      <div class="exp-filters" id="exp-proj-filter">
+        <label for="exp-f-proj-q">פרויקט:</label>
+        <div class="exp-proj-combo" id="exp-proj-combo">
+          <input type="search" id="exp-f-proj-q" placeholder="כל הפרויקטים — חיפוש לפי לקוח או מספר…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="exp-proj-menu" aria-autocomplete="list" oninput="expProjComboFilter()" onfocus="expProjComboOpen()" onkeydown="expProjComboKey(event)">
+          <input type="hidden" id="exp-f-proj" value="">
+          <div class="exp-proj-menu" id="exp-proj-menu" role="listbox" hidden></div>
+        </div>
       </div>
       <div id="exp-assigned-list"></div>
       <div class="exp-tot" id="exp-assigned-tot" style="display:none"></div>
@@ -1478,6 +1519,20 @@ a.btn { text-decoration:none; }
   </div>
 </div>
 
+
+<!-- פירוט סכום מלוח הבקרה / רווחיות (7.3.11) -->
+<div class="modal-overlay" id="modal-dash-drill" onclick="if(event.target===this)closeModal('modal-dash-drill')">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dash-drill-title">
+    <h3 id="dash-drill-title">פירוט</h3>
+    <p id="dash-drill-sub" style="margin-bottom:10px"></p>
+    <div id="dash-drill-body"></div>
+    <div id="dash-drill-total"></div>
+    <div class="modal-actions" style="margin-top:14px">
+      <button type="button" class="btn btn-outline" onclick="closeModal('modal-dash-drill')">סגור</button>
+    </div>
+  </div>
+</div>
+
 <!-- Expense add/edit Modal (v7.1) -->
 <div class="modal-overlay" id="modal-exp">
   <div class="modal" style="max-width:520px;max-height:92vh;overflow:auto">
@@ -1557,7 +1612,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.10';
+  window.TW_APP_VERSION = '7.3.11';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -1989,10 +2044,10 @@ function listSumQuotesHtml(items) {
 }
 function listSumOrdersHtml(items, id) {
   const n = items.length, tot = round2(items.reduce((s,q)=>s+incomeNetOf(q),0));
-  const rec = round2(items.reduce((s,q)=>s+recNetOf(q),0));
-  const bal = round2(items.reduce((s,q)=>s+balNetOf(q),0));
+  const rec = round2(items.reduce((s,q)=>s+payInfo(q).rec,0));
+  const bal = round2(items.reduce((s,q)=>s+balanceOf(q),0));
   const noun = n===1 ? 'הזמנה' : 'הזמנות';
-  return `<tr class="sum-row" id="${id||'sum-open-orders'}"><td colspan="7"><div class="sum-inner">סה"כ ${n} ${noun} · <span class="sum-amt">${fmtS(tot)}</span> <span class="sum-note">לפני מע"מ</span> · <span class="sum-amt">שולם ${fmtS(rec)}</span> · <span class="sum-amt">יתרה ${fmtS(bal)}</span></div></td></tr>`;
+  return `<tr class="sum-row" id="${id||'sum-open-orders'}"><td colspan="7"><div class="sum-inner">סה"כ ${n} ${noun} · <span class="sum-amt">${fmtS(tot)}</span> <span class="sum-note">לפני מע"מ</span> · <span class="sum-amt">שולם ${fmtS(rec)}</span> <span class="sum-note">(כולל מע"מ)</span> · <span class="sum-amt">יתרה לתשלום ${fmtS(bal)}</span> <span class="sum-note">(כולל מע"מ)</span></div></td></tr>`;
 }
 // הזמנה ששולמה במלואה (בוצעה והיתרה אפס). בלי כתיבה לנתון.
 function isOrdersArchiveItem(q) { return isOrderLike(q.status) && orderStage(q)!=='open' && balNetOf(q)<=0; }
@@ -2825,8 +2880,8 @@ function listStatusBadge(q) {
   }
   const st = orderStage(q);
   if (st==='done' && !isOrdersArchiveItem(q)) {
-    const bal = balNetOf(q);
-    return `<span class="badge badge-stage static badge-stage-done" title="יתרה לפני מע&quot;מ (כולל מע&quot;מ ${fmtS(balanceOf(q))})">בוצע · יתרה ${fmtS(bal)}</span>`;
+    const bal = balanceOf(q); // כולל מע"מ, כמו בפאנל התשלומים ובשורת הסכום
+    return `<span class="badge badge-stage static badge-stage-done">בוצע · יתרה ${fmtS(bal)}</span>`;
   }
   return `<span class="badge badge-stage static badge-stage-${st}">${STAGE_LABEL[st]}</span>`;
 }
@@ -4346,13 +4401,543 @@ function yearSelectHtml(id, sel, onchange) {
   const ys = financeYears();
   return `<select id="${id}" onchange="${onchange}">${ys.map(y => `<option value="${y}"${String(y)===String(sel)?' selected':''}>${y}</option>`).join('')}<option value="all"${sel==='all'?' selected':''}>כל השנים</option></select>`;
 }
-function setDashYear(v) { dashYear = v; renderPayments(); }
+function setDashYear(v) { dashYear = v; dashFocusYm = ''; pfProj.month = 'all'; pfProj.from = ''; pfProj.to = ''; renderPayments(); }
 let dashView = 'sum';
 function setDashView(v) { dashView = v; renderPayments(); }
 function goFixedCostsSettings() {
   showSettings();
   setTimeout(() => { const c = document.getElementById('fc-card'); if (c && c.scrollIntoView) c.scrollIntoView({ block:'start' }); }, 120);
 }
+
+// ===== 7.3.11: פירוט סכום בלוח הבקרה וברווחיות (רכיב אחד) =====
+let dashFocusYm = '';
+let pfProj = { q: '', sort: 'net', dir: 'desc', month: 'all', from: '', to: '' };
+
+function incomeDateOf(q) { return (q && (q.executedAt || laterIncomeDateOf(q) || q.date)) || ''; }
+function dashKeyIsYm(key) { return /^\d{4}-\d{2}$/.test(key || ''); }
+function dashPeriodLabel(key) {
+  if (!key || key === 'all') return 'כל השנים';
+  if (dashKeyIsYm(key)) return expMonthLabel(key);
+  if (/^\d{4}$/.test(key)) return key;
+  if ((key || '').startsWith('ytd:')) return 'מתחילת ' + key.slice(4, 8) + ' עד ' + expMonthLabel(key.slice(4));
+  if (key === 'pf') return 'הפרויקטים המוצגים';
+  if ((key || '').startsWith('proj:')) {
+    const q = quotes.find(x => x.id === key.slice(5));
+    return q ? ((q.number || '') + ' · ' + (payClientName(q) || q.clientName || '')) : 'פרויקט';
+  }
+  if ((key || '').startsWith('debt:')) {
+    const q = quotes.find(x => x.id === key.slice(5));
+    return q ? (payClientName(q) || q.clientName || q.number || '') : 'הזמנה';
+  }
+  return key;
+}
+function dashYmMatches(ym, key) {
+  if (!ym) return false;
+  if (!key || key === 'all') return true;
+  if (dashKeyIsYm(key)) return ym === key;
+  if (/^\d{4}$/.test(key)) return ym.slice(0, 4) === key;
+  if ((key || '').startsWith('ytd:')) {
+    const end = key.slice(4), y = end.slice(0, 4);
+    return ym.slice(0, 4) === y && ym <= end;
+  }
+  return ym === key;
+}
+function dashYearMonths(year) {
+  const fs = financeSummary(year || dashYearSel());
+  return fs.rows.map(r => r.ym);
+}
+function incomeJobsOfKey(key) {
+  if (key === 'pf') return pfVisibleRows().map(r => r.q);
+  if ((key || '').startsWith('proj:')) {
+    const q = quotes.find(x => x.id === key.slice(5));
+    return (q && q.status === 'done') ? [q] : [];
+  }
+  return (quotes || []).filter(q => q.status === 'done' && dashYmMatches(incomeMonthOf(q), key))
+    .sort((a, b) => (incomeDateOf(a) || '').localeCompare(incomeDateOf(b) || '') || (a.number || '').localeCompare(b.number || '', 'he'));
+}
+function invoicesOfKey(key, pred) {
+  return expCounted().filter(e => dashYmMatches(expFinanceMonthOf(e), key) && (!pred || pred(e)))
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+}
+function isDirectExp(e) { return !!(e && e.status === 'assigned' && e.assign && e.assign.kind === 'project'); }
+function fixedLinesOfKey(key, mode) {
+  const allowed = fcMonthsRange();
+  const months = (dashKeyIsYm(key) ? [key]
+    : (key || '').startsWith('ytd:') ? dashYearMonths(key.slice(4, 8)).filter(ym => ym <= key.slice(4))
+    : /^\d{4}$/.test(key || '') ? dashYearMonths(key)
+    : allowed.filter(ym => dashYmMatches(ym, key))).filter(ym => allowed.indexOf(ym) >= 0);
+  const out = [];
+  months.forEach(ym => {
+    (fcForMonth(ym).rows || []).forEach(r => {
+      const counted = mode === 'standard' ? r.net : r.counted;
+      out.push({ ym, item: r.item, net: r.net, counted, replaced: r.replaced, amount: counted });
+    });
+  });
+  return out;
+}
+function pfVisibleRows() {
+  const year = dashYearSel();
+  return pfFilterSort(projectProfitRows(year).rows);
+}
+function pfNorm(s) { return String(s || '').toLowerCase().replace(/['"״׳]/g, '').replace(/\s+/g, ' ').trim(); }
+function pfFilterSort(rows) {
+  let out = (rows || []).slice();
+  const q = pfNorm(pfProj.q);
+  if (q) out = out.filter(r => pfNorm((payClientName(r.q) || '') + ' ' + (r.q.number || '') + ' ' + (payProjectName(r.q) || '') + ' ' + (r.q.clientName || '')).includes(q));
+  if (pfProj.month && pfProj.month !== 'all' && pfProj.month !== 'range') out = out.filter(r => r.ym === pfProj.month);
+  if (pfProj.from) out = out.filter(r => (r.ym || '') >= pfProj.from);
+  if (pfProj.to) out = out.filter(r => (r.ym || '') <= pfProj.to);
+  const k = pfProj.sort || 'net';
+  const dir = pfProj.dir === 'asc' ? 1 : -1;
+  out.sort((a, b) => {
+    if (k === 'name') return (payClientName(a.q) || '').localeCompare(payClientName(b.q) || '', 'he') * dir;
+    const va = (k === 'perDay' ? (a.perDay || 0) : (a[k] || 0));
+    const vb = (k === 'perDay' ? (b.perDay || 0) : (b[k] || 0));
+    const d = (va - vb) * dir;
+    return d || (a.q.number || '').localeCompare(b.q.number || '', 'he');
+  });
+  return out;
+}
+function drillCell(n, kind, key, opt) {
+  opt = opt || {};
+  const nOk = typeof n === 'number' ? n : (+n || 0);
+  let shown;
+  if (opt.fmt === 'days') shown = nOk ? String(round2(nOk)).replace(/\.0+$/, '') : '—';
+  else if (opt.fmt === 'pct') shown = fmtPct(opt.num != null ? opt.num : nOk, opt.den || 0);
+  else shown = nOk ? fmtS(nOk) : '—';
+  const cls = ['n', 'dash-drill', opt.strong ? 'strong' : '', nOk < 0 ? 'neg' : '', opt.pos && nOk > 0 ? 'pos' : '', opt.cls || ''].filter(Boolean).join(' ');
+  const title = opt.title || 'לחצו לפירוט';
+  return `<td class="${cls}" data-drill="${esc(kind)}" data-key="${esc(key || '')}" data-amt="${nOk}" onclick="event.stopPropagation();openDashDrill(this)" title="${esc(title)}">${shown}</td>`;
+}
+function drillTile(kind, key, n, label, extra, id, cls) {
+  const nOk = +n || 0;
+  return `<div class="dash-tile dash-drill${cls ? ' ' + cls : ''}${nOk < 0 ? ' neg' : (cls && cls.indexOf('pos') >= 0 && nOk >= 0 ? ' pos' : '')}" data-drill="${esc(kind)}" data-key="${esc(key || '')}" data-amt="${nOk}" onclick="openDashDrill(this)" title="לחצו לפירוט" id="${id || ''}"><small>${label}</small><b>${fmtS(nOk)}</b>${extra || ''}</div>`;
+}
+
+function dashDrillOpenQuote(id) { closeModal('modal-dash-drill'); if (id) openPreview(id, 'order'); }
+function dashDrillOpenExp(id) { closeModal('modal-dash-drill'); showExpenses(); setTimeout(function () { if (id) expOpenEdit(id); }, 0); }
+function selectDashMonth(ym) {
+  dashFocusYm = (dashFocusYm === ym) ? '' : ym;
+  const sa = document.getElementById('scroll-area'); const top = sa ? sa.scrollTop : 0;
+  renderPayments();
+  if (sa) sa.scrollTop = top;
+}
+
+function openDashDrill(el) {
+  if (!el || !el.getAttribute) return;
+  const kind = el.getAttribute('data-drill');
+  const key = el.getAttribute('data-key') || '';
+  const expect = parseFloat(el.getAttribute('data-amt'));
+  const spec = buildDashDrill(kind, key);
+  renderDashDrillModal(spec, isFinite(expect) ? expect : spec.total);
+  openModal('modal-dash-drill');
+}
+
+function dRow(amt, cells, action) { return { amt: round2(+amt || 0), cells: cells, action: action || '' }; }
+function jobTable(jobs) {
+  return {
+    title: '',
+    cols: ['מספר', 'לקוח', 'תאריך ביצוע', 'סכום'],
+    rows: jobs.map(q => dRow(incomeNetOf(q), [esc(q.number || '—'), esc(payClientName(q) || q.clientName || '—'), incomeDateOf(q) ? fmtDate(incomeDateOf(q)) : '—', fmtS(incomeNetOf(q))],
+      q.id ? `<button type="button" class="btn btn-primary btn-sm" onclick="dashDrillOpenQuote('${q.id}')">פתח</button>` : ''))
+  };
+}
+function invProjectLabel(e) {
+  if (!e.assign) return 'ללא שיוך';
+  if (e.assign.kind === 'general') return 'כללית · ' + (e.assign.cat || 'אחר');
+  const parts = e.assign.parts || [];
+  return parts.map(p => expProjLabel(p.number) + (p.amount ? ' (' + fmtS(p.amount) + ')' : '')).join(' · ') || 'פרויקט';
+}
+function invTable(list, amtFn) {
+  const fn = amtFn || (e => expNet(e));
+  return {
+    title: '',
+    cols: ['תאריך', 'ספק', 'חשבונית', 'שיוך', 'סכום'],
+    rows: list.map(e => dRow(fn(e), [e.date ? fmtDate(e.date) : '—', esc(e.supplier || '—'), esc(e.number || '—'), esc(invProjectLabel(e)), fmtS(fn(e))],
+      e.id ? `<button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenExp('${e.id}')">פתח</button>` : ''))
+  };
+}
+function fixTable(lines, mode) {
+  return {
+    title: '',
+    cols: ['סעיף', 'חודש', 'סכום', ''],
+    rows: lines.map(r => {
+      const repl = r.replaced;
+      const badge = repl ? `<span class="drill-badge repl">בחשבונית${repl.supplier ? ' · ' + esc(repl.supplier) : ''}</span>` : '';
+      const amt = mode === 'standard' ? r.net : r.amount;
+      return dRow(amt, [esc((r.item && r.item.label) || '—'), esc(r.ym ? expMonthLabel(r.ym) : '—'), fmtS(amt), badge], '');
+    })
+  };
+}
+function labelAmtTable(title, items) {
+  return { title: title, cols: ['', 'סכום'], rows: items.map(it => dRow(it.amt, [esc(it.label), fmtS(it.amt)], it.action || '')) };
+}
+
+function buildDashDrill(kind, key) {
+  const period = dashPeriodLabel(key);
+  const sum = (arr, f) => round2((arr || []).reduce((s, x) => s + (f ? f(x) : (x.amt || 0)), 0));
+  const jobs = () => incomeJobsOfKey(key);
+  const invAll = () => invoicesOfKey(key);
+  const invDir = () => invoicesOfKey(key, isDirectExp);
+  const invGen = () => invoicesOfKey(key, e => !isDirectExp(e));
+  const fsRow = () => {
+    if (dashKeyIsYm(key) || (key || '').startsWith('ytd:')) {
+      const ym = dashKeyIsYm(key) ? key : key.slice(4);
+      return financeSummary(ym.slice(0, 4)).rows.find(r => r.ym === ym) || null;
+    }
+    return null;
+  };
+
+  if (kind === 'inc') {
+    const list = jobs();
+    const tot = sum(list, incomeNetOf);
+    return { title: 'הכנסות ' + period, sub: list.length + ' הזמנות שבוצעו · סכומים לפני מע"מ', mode: 'list', sections: [jobTable(list)], total: tot, totalLabel: 'סה"כ הכנסות (לפני מע"מ)' };
+  }
+  if (kind === 'direct') {
+    const list = (key === 'pf' || (key || '').startsWith('proj:')) ? projectDirectInvoices(key) : invDir();
+    const tot = (key === 'pf' || (key || '').startsWith('proj:')) ? sum(list, x => x._net) : sum(list, expNet);
+    const sec = (key === 'pf' || (key || '').startsWith('proj:')) ? projectInvTable(list) : invTable(list);
+    return { title: 'עלות ישירה ' + period, sub: 'חשבוניות שהוקצו לפרויקט · לפני מע"מ', mode: 'list', sections: [sec], total: tot, totalLabel: 'סה"כ עלות ישירה' };
+  }
+  if (kind === 'gen') {
+    const list = invGen();
+    return { title: 'הוצאות כלליות ' + period, sub: 'חשבוניות שלא הוקצו לפרויקט · לפני מע"מ', mode: 'list', sections: [invTable(list)], total: sum(list, expNet), totalLabel: 'סה"כ הוצאות כלליות' };
+  }
+  if (kind === 'fix' || kind === 'fixstd') {
+    const mode = kind === 'fixstd' ? 'standard' : 'counted';
+    const lines = fixedLinesOfKey(key, mode);
+    const tot = sum(lines, r => r.amount);
+    return { title: 'הוצאות קבועות ' + period, sub: mode === 'standard' ? 'כל הסעיפים החלים בחודש (תעריף תקני)' : 'סעיפים שנספרים ברווח (סעיף שהוחלף בחשבונית מסומן «בחשבונית» ולא נספר)', mode: 'list', sections: [fixTable(lines, mode)], total: tot, totalLabel: 'סה"כ הוצאות קבועות' };
+  }
+  if (kind === 'exp') {
+    const list = invAll();
+    return { title: 'חשבוניות ' + period, sub: 'לפני מע"מ (התעלם לא נספר)', mode: 'list', sections: [invTable(list)], total: sum(list, expNet), totalLabel: 'סה"כ חשבוניות' };
+  }
+  if (kind === 'cost') {
+    const list = invAll();
+    const lines = fixedLinesOfKey(key, 'counted');
+    const tot = round2(sum(list, expNet) + sum(lines, r => r.amount));
+    return { title: 'הוצאות ' + period, sub: 'חשבוניות + הוצאות קבועות שנספרות · לפני מע"מ', mode: 'list', sections: [{ ...invTable(list), title: 'חשבוניות' }, { ...fixTable(lines, 'counted'), title: 'הוצאות קבועות' }], total: tot, totalLabel: 'סה"כ הוצאות' };
+  }
+  if (kind === 'gross') {
+    if (key === 'pf' || (key || '').startsWith('proj:')) {
+      const rows = (key === 'pf') ? pfVisibleRows() : projectProfitRows(dashYearSel()).rows.filter(r => r.q.id === key.slice(5));
+      const sec = { title: '', cols: ['פרויקט', 'הכנסות', 'עלות ישירה', 'רווח גולמי'], rows: rows.map(r => dRow(r.gross, [esc((r.q.number || '') + ' · ' + (payClientName(r.q) || '')), fmtS(r.inc), fmtS(r.direct), fmtS(r.gross)], r.q.id ? `<button type="button" class="btn btn-primary btn-sm" onclick="dashDrillOpenQuote('${r.q.id}')">פתח</button>` : '')) };
+      return { title: 'רווח גולמי ' + period, sub: 'לכל פרויקט: הכנסות − עלות ישירה · לפני מע"מ', mode: 'list', sections: [sec], total: sum(rows, r => r.gross), totalLabel: 'סה"כ רווח גולמי' };
+    }
+    const incL = jobs();
+    const dirL = invDir();
+    const tot = round2(sum(incL, incomeNetOf) - sum(dirL, expNet));
+    return { title: 'רווח גולמי ' + period, sub: 'הכנסות פחות עלות ישירה · לפני מע"מ', mode: 'list', sections: [{ ...jobTable(incL), title: 'הכנסות' }, { ...invTable(dirL), title: 'עלות ישירה (מופחתת)' , rows: invTable(dirL).rows.map(r => ({ ...r, amt: -r.amt, cells: r.cells.slice(0, 4).concat([fmtS(-r.amt)]) })) }], total: tot, totalLabel: 'רווח גולמי' };
+  }
+  if (kind === 'profit') {
+    let inc, direct, gen, fix, profit;
+    if (key === 'pf') {
+      const rows = pfVisibleRows();
+      inc = sum(rows, r => r.inc); direct = sum(rows, r => r.direct); gen = 0; fix = sum(rows, r => r.alloc); profit = sum(rows, r => r.net);
+      return { title: 'רווח נקי ' + period, sub: 'לפי הפרויקטים המוצגים: הכנסות − עלות ישירה − (ימי צוות × תעריף). הוצאות כלליות לא מחולקות לפרויקט.', mode: 'list', sections: [labelAmtTable('', [{ label: 'הכנסות', amt: inc }, { label: 'עלות ישירה', amt: -direct }, { label: 'עלות קבועה מוקצית (ימים × תעריף)', amt: -fix }])], total: profit, totalLabel: 'רווח נקי' };
+    }
+    if ((key || '').startsWith('proj:')) {
+      const r = projectProfitRows('all').rows.find(x => x.q.id === key.slice(5)) || projectProfitRows(dashYearSel()).rows.find(x => x.q.id === key.slice(5));
+      if (!r) return emptyDrill('רווח נקי', key);
+      return { title: 'רווח נקי ' + period, sub: 'הכנסות − עלות ישירה − (ימי צוות × עלות קבועה ליום של חודש הביצוע)', mode: 'list', sections: [labelAmtTable('', [
+        { label: 'הכנסות', amt: r.inc },
+        { label: 'עלות ישירה', amt: -r.direct },
+        { label: 'ימי צוות × ' + fmtS(r.rate) + ' (' + (r.days || 0) + ' ימים)', amt: -r.alloc }
+      ])], total: r.net, totalLabel: 'רווח נקי' };
+    }
+    inc = sum(jobs(), incomeNetOf);
+    direct = sum(invDir(), expNet);
+    gen = sum(invGen(), expNet);
+    fix = sum(fixedLinesOfKey(key, 'counted'), r => r.amount);
+    profit = round2(inc - direct - gen - fix);
+    return { title: 'רווח נקי ' + period, sub: 'הכנסות − עלות ישירה − הוצאות כלליות − הוצאות קבועות · לפני מע"מ', mode: 'list', sections: [labelAmtTable('', [{ label: 'הכנסות', amt: inc }, { label: 'עלות ישירה', amt: -direct }, { label: 'הוצאות כלליות', amt: -gen }, { label: 'הוצאות קבועות', amt: -fix }])], total: profit, totalLabel: 'רווח נקי', note: 'לחצו על הכנסות / עלות ישירה / הוצאות בטבלה לפירוט החשבוניות וההזמנות.' };
+  }
+  if (kind === 'days') {
+    const rows = (key === 'pf' || (key || '').startsWith('proj:'))
+      ? ((key === 'pf') ? pfVisibleRows() : projectProfitRows(dashYearSel()).rows.filter(r => r.q.id === key.slice(5)))
+      : jobs().map(q => ({ q, days: projectDaysOf(q) }));
+    const sec = { title: '', cols: ['פרויקט', 'ימי צוות'], rows: rows.map(r => dRow(r.days || 0, [esc(((r.q && r.q.number) || '') + ' · ' + (payClientName(r.q) || '')), String(r.days || 0)], r.q && r.q.id ? `<button type="button" class="btn btn-primary btn-sm" onclick="dashDrillOpenQuote('${r.q.id}')">פתח</button>` : '')) };
+    return { title: 'ימי צוות ' + period, sub: 'ימי הצוות של הפרויקטים שבוצעו', mode: 'list', sections: [sec], total: sum(rows, r => r.days || 0), totalLabel: 'סה"כ ימי צוות' };
+  }
+  if (kind === 'perday' || kind === 'rate' || kind === 'pct') {
+    return buildDashFormula(kind, key, period);
+  }
+  if (kind === 'alloc') {
+    const rows = (key === 'pf') ? pfVisibleRows() : (key || '').startsWith('proj:') ? projectProfitRows(dashYearSel()).rows.filter(r => r.q.id === key.slice(5)) : [];
+    const sec = { title: '', cols: ['פרויקט', 'ימים', 'תעריף ליום', 'עלות קבועה'], rows: rows.map(r => dRow(r.alloc, [esc((r.q.number || '') + ' · ' + (payClientName(r.q) || '')), String(r.days || 0), fmtS(r.rate), fmtS(r.alloc)], '')) };
+    return { title: 'עלות קבועה מוקצית ' + period, sub: 'ימי צוות × עלות קבועה ליום צוות של חודש הביצוע', mode: 'list', sections: [sec], total: sum(rows, r => r.alloc), totalLabel: 'סה"כ עלות קבועה' };
+  }
+  if (/^c(inc|cost|profit|exp|fix|direct|gross|gen)$/.test(kind)) {
+    return buildDashCumulative(kind, key);
+  }
+  if (kind === 'debt-due' || kind === 'debt-rec' || kind === 'debt-bal' || kind === 'debts-due' || kind === 'debts-rec' || kind === 'debts-bal' || kind === 'debts-grand') {
+    return buildDashDebts(kind, key);
+  }
+  return emptyDrill(kind, key);
+}
+function emptyDrill(kind, key) {
+  return { title: dashPeriodLabel(key), sub: '', mode: 'list', sections: [{ title: '', cols: ['', 'סכום'], rows: [] }], total: 0, totalLabel: 'סה"כ' };
+}
+function projectDirectInvoices(key) {
+  const nums = (key === 'pf') ? pfVisibleRows().map(r => r.q.number) : [((quotes.find(x => x.id === (key || '').slice(5)) || {}).number)];
+  const out = [];
+  nums.filter(Boolean).forEach(num => {
+    expForProject(num).rows.forEach(r => out.push({ e: r.e, _net: r.net, _num: num, _cat: r.cat }));
+  });
+  out.sort((a, b) => (a.e.date || '').localeCompare(b.e.date || ''));
+  return out;
+}
+function projectInvTable(list) {
+  return {
+    title: '',
+    cols: ['תאריך', 'ספק', 'חשבונית', 'פרויקט', 'סכום'],
+    rows: list.map(r => dRow(r._net, [r.e.date ? fmtDate(r.e.date) : '—', esc(r.e.supplier || '—'), esc(r.e.number || '—'), esc(expProjLabel(r._num) + (r._cat ? ' · ' + r._cat : '')), fmtS(r._net)],
+      r.e.id ? `<button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenExp('${r.e.id}')">פתח</button>` : ''))
+  };
+}
+function buildDashFormula(kind, key, period) {
+  if (kind === 'rate') {
+    const ym = dashKeyIsYm(key) ? key : today().slice(0, 7);
+    const std = fcForMonth(ym).standard, days = fcDays(), rate = calcDailyCost(ym);
+    return { title: 'עלות קבועה ליום צוות', sub: 'תעריף תקני: סעיפים החלים ב' + expMonthLabel(ym) + ' ÷ ימי צוות בחודש (מההגדרות)', mode: 'formula', sections: [labelAmtTable('', [{ label: 'הוצאות קבועות לחודש (תעריף תקני)', amt: std }, { label: '÷ ' + days + ' ימי צוות בחודש', amt: days }])], total: rate, totalLabel: 'עלות קבועה ליום צוות', note: 'זהו מנה, לא סכום שורות.' };
+  }
+  if (kind === 'pct') {
+    const rows = (key === 'pf') ? pfVisibleRows() : projectProfitRows(dashYearSel()).rows.filter(r => (key || '').startsWith('proj:') ? r.q.id === key.slice(5) : false);
+    const inc = sumArr(rows, r => r.inc), net = sumArr(rows, r => r.net);
+    const pct = inc ? net / inc : 0;
+    return { title: '% רווח נקי ' + period, sub: 'רווח נקי ÷ הכנסות', mode: 'formula', sections: [labelAmtTable('', [{ label: 'רווח נקי', amt: net }, { label: 'הכנסות', amt: inc }])], total: pct, totalLabel: 'שיעור רווח', note: 'מוצג באחוזים בטבלה. כאן: רווח נקי ÷ הכנסות = ' + fmtPct(net, inc) };
+  }
+  // perday
+  let profit = 0, days = 0;
+  if (key === 'pf' || (key || '').startsWith('proj:')) {
+    const rows = (key === 'pf') ? pfVisibleRows() : projectProfitRows(dashYearSel()).rows.filter(r => r.q.id === key.slice(5));
+    profit = sumArr(rows, r => r.net); days = sumArr(rows, r => r.days || 0);
+  } else {
+    profit = sumArr(incomeJobsOfKey(key), incomeNetOf) - sumArr(invoicesOfKey(key, isDirectExp), expNet) - sumArr(invoicesOfKey(key, e => !isDirectExp(e)), expNet) - sumArr(fixedLinesOfKey(key, 'counted'), r => r.amount);
+    days = sumArr(incomeJobsOfKey(key), projectDaysOf);
+  }
+  const per = days > 0 ? round2(profit / days) : 0;
+  return { title: 'רווח נקי ליום צוות ' + period, sub: 'רווח נקי ÷ ימי צוות', mode: 'formula', sections: [labelAmtTable('', [{ label: 'רווח נקי', amt: profit }, { label: 'ימי צוות', amt: days }])], total: per, totalLabel: 'נקי ליום', note: 'זהו מנה (רווח נקי ÷ ימי צוות), לא סכום שורות.' };
+}
+function sumArr(arr, f) { return round2((arr || []).reduce((s, x) => s + (f(x) || 0), 0)); }
+function buildDashCumulative(kind, key) {
+  const mapKind = { cinc: 'inc', ccost: 'cost', cprofit: 'profit', cexp: 'exp', cfix: 'fix', cdirect: 'direct', cgross: 'gross', cgen: 'gen' };
+  const src = mapKind[kind] || 'inc';
+  const end = dashKeyIsYm(key) ? key : (key || '').startsWith('ytd:') ? key.slice(4) : '';
+  const year = (end || dashYearSel() || '').toString().slice(0, 4);
+  const fs = financeSummary(year === 'all' ? 'all' : year);
+  const months = fs.rows.filter(r => !end || (r.ym.slice(0, 4) === end.slice(0, 4) && r.ym <= end));
+  const labels = { inc: 'הכנסות', cost: 'הוצאות', profit: 'רווח נקי', exp: 'חשבוניות', fix: 'הוצאות קבועות', direct: 'עלות ישירה', gross: 'רווח גולמי', gen: 'הוצאות כלליות' };
+  const sec = { title: '', cols: ['חודש', 'סכום'], rows: months.map(r => dRow(r[src] || 0, [esc(r.label), (r[src] ? fmtS(r[src]) : '—')], '')) };
+  const tot = sumArr(months, r => r[src] || 0);
+  return { title: (labels[src] || src) + ' מצטבר' + (end ? ' עד ' + expMonthLabel(end) : ''), sub: 'חודש אחר חודש מתחילת השנה · לפני מע"מ', mode: 'list', sections: [sec], total: tot, totalLabel: 'סה"כ מצטבר' };
+}
+function dashDebtLists() {
+  const openOrders = quotes.filter(q => orderStage(q) === 'open');
+  const partialOpen = openOrders.filter(q => receiptsTotal(q) > 0 && balanceOf(q) > 0.005);
+  const doneDebts = quotes.filter(q => q.status === 'done' && balanceOf(q) > 0.005).sort((a, b) => (a.executedAt || '').localeCompare(b.executedAt || ''));
+  const debts = partialOpen.concat(doneDebts);
+  const openBal = openOrders.filter(q => balanceOf(q) > 0.005);
+  const grand = openBal.concat(doneDebts.filter(q => !openBal.some(o => o.id === q.id)));
+  return { debts, grand, openBal, doneDebts };
+}
+function buildDashDebts(kind, key) {
+  const { debts, grand } = dashDebtLists();
+  const one = (key || '').startsWith('debt:') ? quotes.find(x => x.id === key.slice(5)) : null;
+  const field = kind.endsWith('due') ? 'due' : kind.endsWith('rec') ? 'rec' : 'bal';
+  const label = field === 'due' ? 'סה"כ' : field === 'rec' ? 'שולם' : 'יתרה';
+  if (one) {
+    const i = payInfo(one);
+    if (field === 'rec') {
+      const recs = receiptsOf(one);
+      const sec = { title: '', cols: ['תאריך', 'סכום', 'הערה'], rows: recs.map(r => dRow(r.amount || 0, [r.date ? fmtDate(r.date) : '—', fmtS(r.amount || 0), esc(r.note || r.method || '')], '')) };
+      return { title: 'שולם · ' + dashPeriodLabel(key), sub: 'קבלות כולל מע"מ, כמו בפאנל התשלומים', mode: 'list', sections: [sec], total: i.rec, totalLabel: 'סה"כ שולם (כולל מע"מ)' };
+    }
+    const amt = field === 'due' ? i.due : i.bal;
+    return { title: label + ' · ' + dashPeriodLabel(key), sub: 'כולל מע"מ, כמו בפאנל התשלומים', mode: 'list', sections: [labelAmtTable('', [{ label: (payClientName(one) || '') + ' · ' + (one.number || ''), amt: amt }])], total: amt, totalLabel: label + ' (כולל מע"מ)' };
+  }
+  const list = (kind === 'debts-grand') ? grand : debts;
+  const amtFn = q => field === 'due' ? payInfo(q).due : field === 'rec' ? payInfo(q).rec : balanceOf(q);
+  const filtered = list.filter(q => (kind === 'debts-rec' ? receiptsTotal(q) > 0 : true));
+  const sec = { title: '', cols: ['לקוח / פרויקט', 'סכום'], rows: (kind === 'debts-rec' ? filtered : list).map(q => dRow(amtFn(q), [esc((payClientName(q) || '') + (q.number ? ' · ' + q.number : '')), fmtS(amtFn(q))], `<button type="button" class="btn btn-primary btn-sm" onclick="dashDrillOpenQuote('${q.id}')">פתח</button>`)) };
+  const tot = sumArr(kind === 'debts-rec' ? filtered : list, amtFn);
+  return { title: (kind === 'debts-grand' ? 'צפוי להיכנס' : label) + ' · יתרות לתשלום', sub: 'כולל מע"מ, כמו בפאנל התשלומים', mode: 'list', sections: [sec], total: tot, totalLabel: (kind === 'debts-grand' ? 'סה"כ צפוי להיכנס (כולל מע"מ)' : 'סה"כ ' + label + ' (כולל מע"מ)') };
+}
+
+function dashFormatDrillTotal(spec, total) {
+  const lab = (spec && spec.totalLabel) || '';
+  if (/שיעור/.test(lab)) return (spec && spec.note && spec.note.indexOf('=') >= 0) ? spec.note.split('=').pop().trim() : String(total);
+  if (lab === 'סה"כ ימי צוות') return String(round2(total)).replace(/\.0+$/, '');
+  return fmtS(total);
+}
+function renderDashDrillModal(spec, expect) {
+  const title = document.getElementById('dash-drill-title');
+  const sub = document.getElementById('dash-drill-sub');
+  const body = document.getElementById('dash-drill-body');
+  const foot = document.getElementById('dash-drill-total');
+  if (!title || !body || !foot) return;
+  title.textContent = (spec && spec.title) || 'פירוט';
+  sub.textContent = (spec && spec.sub) || '';
+  const secs = (spec && spec.sections) || [];
+  body.innerHTML = secs.map(sec => drillSecHtml(sec)).join('') + (spec && spec.note ? `<p class="dash-note">${esc(spec.note)}</p>` : '');
+  const total = spec ? spec.total : 0;
+  const mode = (spec && spec.mode) || 'list';
+  foot.setAttribute('data-total', String(total));
+  foot.setAttribute('data-mode', mode);
+  foot.setAttribute('data-expect', isFinite(expect) ? String(expect) : '');
+  foot.innerHTML = `<span>${esc((spec && spec.totalLabel) || 'סה"כ')}</span><b>${dashFormatDrillTotal(spec, total)}</b>`;
+}
+function drillSecHtml(sec) {
+  const cols = sec.cols || [];
+  const rows = sec.rows || [];
+  const hasAct = rows.some(r => r.action);
+  const amtIdx = cols.reduce((ix, c, i) => (c === 'סכום' || c === 'רווח גולמי' || c === 'עלות קבועה' || c === 'ימי צוות' || c === 'רווח נקי' ? i : ix), cols.length ? cols.length - 1 : -1);
+  const head = cols.map((c, i) => `<th${i === amtIdx ? ' class="n"' : ''}>${esc(c)}</th>`).join('') + (hasAct ? '<th></th>' : '');
+  const body = rows.length ? rows.map(r => {
+    const tds = (r.cells || []).map((c, i) => `<td${i === amtIdx ? ` class="n" data-drill-amt="${r.amt}"` : ''}>${c}</td>`).join('');
+    return `<tr>${tds}${hasAct ? `<td>${r.action || ''}</td>` : ''}</tr>`;
+  }).join('') : `<tr><td colspan="${cols.length + (hasAct ? 1 : 0)}">אין פריטים</td></tr>`;
+  const st = round2(rows.reduce((s, r) => s + (r.amt || 0), 0));
+  const foot = rows.length ? `<tfoot><tr><td${amtIdx > 0 ? ` colspan="${amtIdx}"` : ''}>סה"כ</td>${amtIdx > 0 ? '' : ''}<td class="n" data-drill-sub="${st}">${fmtS(st)}</td>${amtIdx < cols.length - 1 ? `<td colspan="${cols.length - 1 - amtIdx}"></td>` : ''}${hasAct ? '<td></td>' : ''}</tr></tfoot>` : '';
+  // footer colspan is tricky; keep simple: last numeric already in amtIdx. If amtIdx is last or mid, this might be messy.
+  return `<div class="drill-sec">${sec.title ? `<h4>${esc(sec.title)}</h4>` : ''}<div class="dash-tw"><table class="dash-table drill-table"><thead>${head}</thead><tbody>${body}</tbody></table></div></div>`;
+}
+
+// ===== 7.3.11: סינון/מיון טבלת פרויקטים ברווחיות + בוחר פרויקט בהוצאות ששויכו =====
+function setPfProjFilter(partial) {
+  Object.assign(pfProj, partial || {});
+  const qEl = document.getElementById('pf-proj-q');
+  const keep = qEl && document.activeElement === qEl;
+  const pos = keep ? qEl.selectionStart : null;
+  renderPfProjBody();
+  updatePfChipState();
+  if (keep) { const n = document.getElementById('pf-proj-q'); if (n) { n.focus(); try { if (pos != null) n.setSelectionRange(pos, pos); } catch (e) {} } }
+}
+function setPfProjSort(k) {
+  if (pfProj.sort === k) pfProj.dir = pfProj.dir === 'desc' ? 'asc' : 'desc';
+  else { pfProj.sort = k; pfProj.dir = (k === 'name') ? 'asc' : 'desc'; }
+  renderPfProjBody();
+}
+function updatePfChipState() {
+  const bar = document.getElementById('pf-proj-months'); if (!bar) return;
+  const ranged = !!(pfProj.from || pfProj.to);
+  bar.querySelectorAll('.pf-chip').forEach(b => {
+    const id = b.getAttribute('data-month');
+    const on = ranged ? false : ((id === 'all' && (!pfProj.month || pfProj.month === 'all')) || id === pfProj.month);
+    b.classList.toggle('active', on);
+  });
+}
+function pfToolsHtml(allRows) {
+  const months = [...new Set((allRows || []).map(r => r.ym).filter(Boolean))].sort();
+  const chip = (id, lab, on) => `<button type="button" class="pf-chip${on ? ' active' : ''}" data-month="${id}" onclick="setPfProjFilter({month:'${id}',from:'',to:''})">${lab}</button>`;
+  const opt = (v, l, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`;
+  const monOpts = (sel) => opt('', 'הכל', sel || '') + months.map(ym => opt(ym, expMonthLabel(ym), sel)).join('');
+  const ranged = !!(pfProj.from || pfProj.to);
+  return `<div class="pf-tools" id="pf-proj-tools">
+    <input type="search" id="pf-proj-q" placeholder="חיפוש לפי לקוח או מספר הזמנה…" value="${esc(pfProj.q || '')}" oninput="setPfProjFilter({q:this.value})" autocomplete="off">
+    <div class="pf-months" id="pf-proj-months">${chip('all', 'כל החודשים', !ranged && (!pfProj.month || pfProj.month === 'all'))}${months.map(ym => chip(ym, expMonthLabel(ym), !ranged && pfProj.month === ym)).join('')}</div>
+    <label for="pf-from">מ־</label><select id="pf-from" onchange="setPfProjFilter({from:this.value,month:(this.value||document.getElementById('pf-to').value)?'range':'all'})">${monOpts(pfProj.from)}</select>
+    <label for="pf-to">עד</label><select id="pf-to" onchange="setPfProjFilter({to:this.value,month:(this.value||document.getElementById('pf-from').value)?'range':'all'})">${monOpts(pfProj.to)}</select>
+  </div>`;
+}
+function renderPfProjBody() {
+  const holder = document.getElementById('pf-proj-table-holder'); if (!holder) return;
+  const year = dashYearSel();
+  const all = projectProfitRows(year).rows;
+  const rows = pfFilterSort(all);
+  const sumk = k => round2(rows.reduce((t, r) => t + (r[k] || 0), 0));
+  const tot = { inc: sumk('inc'), direct: sumk('direct'), gross: sumk('gross'), days: sumk('days'), alloc: sumk('alloc'), net: sumk('net') };
+  tot.perDay = tot.days > 0 ? round2(tot.net / tot.days) : 0;
+  const arrow = k => pfProj.sort === k ? (pfProj.dir === 'asc' ? ' ▲' : ' ▼') : '';
+  const th = (k, lab) => `<th class="n pf-sort${pfProj.sort === k ? ' sorted' : ''}" onclick="setPfProjSort('${k}')">${lab}${arrow(k)}</th>`;
+  const missing = all.filter(r => !(r.days > 0)).length;
+  const head = `<thead><tr>
+    <th class="pf-sort${pfProj.sort === 'name' ? ' sorted' : ''}" onclick="setPfProjSort('name')">פרויקט${arrow('name')}</th>
+    <th>חודש</th>${th('inc', 'הכנסות')}${th('direct', 'עלות ישירה')}${th('gross', 'רווח גולמי')}${th('days', 'ימי צוות')}${th('alloc', 'עלות קבועה')}${th('net', 'רווח נקי')}${th('perDay', 'נקי ליום')}<th class="n">%</th></tr></thead>`;
+  const body = rows.length ? rows.map(r => `<tr>
+    <td class="who" data-route="/preview/${r.q.id}/auto" title="פתיחת הפרויקט" onclick="openPreview('${r.q.id}','order')" style="cursor:pointer"><b>${esc(payClientName(r.q))}</b><small>${esc(r.q.number || '')}${payProjectName(r.q) ? ' · ' + esc(payProjectName(r.q)) : ''}</small></td>
+    <td>${esc(r.ym ? expMonthLabel(r.ym) : '')}</td>
+    ${drillCell(r.inc, 'inc', 'proj:' + r.q.id)}${drillCell(r.direct, 'direct', 'proj:' + r.q.id)}${drillCell(r.gross, 'gross', 'proj:' + r.q.id)}
+    ${drillCell(r.days, 'days', 'proj:' + r.q.id, { fmt: 'days' })}
+    ${drillCell(r.alloc, 'alloc', 'proj:' + r.q.id)}${drillCell(r.net, 'profit', 'proj:' + r.q.id, { strong: true, pos: true })}
+    ${drillCell(r.perDay || 0, 'perday', 'proj:' + r.q.id)}
+    ${drillCell(r.inc ? r.net / r.inc : 0, 'pct', 'proj:' + r.q.id, { fmt: 'pct', num: r.net, den: r.inc })}
+  </tr>`).join('') : `<tr><td colspan="10">אין פרויקטים בסינון הזה</td></tr>`;
+  const foot = `<tfoot><tr><td>סה"כ${rows.length !== all.length ? ' · ' + rows.length + ' מתוך ' + all.length : ''}</td><td></td>
+    ${drillCell(tot.inc, 'inc', 'pf')}${drillCell(tot.direct, 'direct', 'pf')}${drillCell(tot.gross, 'gross', 'pf')}
+    ${drillCell(tot.days, 'days', 'pf', { fmt: 'days' })}
+    ${drillCell(tot.alloc, 'alloc', 'pf')}${drillCell(tot.net, 'profit', 'pf', { strong: true, pos: true })}
+    ${drillCell(tot.perDay || 0, 'perday', 'pf')}
+    ${drillCell(tot.inc ? tot.net / tot.inc : 0, 'pct', 'pf', { fmt: 'pct', num: tot.net, den: tot.inc })}
+  </tr></tfoot>`;
+  holder.innerHTML = `<div class="dash-tw"><table class="dash-table" id="pf-proj-table">${head}<tbody>${body}</tbody>${foot}</table></div>`;
+  const sub = document.getElementById('pf-proj-sub');
+  if (sub) sub.innerHTML = 'פרויקטים שבוצעו · ' + rows.length + (rows.length !== all.length ? ' מתוך ' + all.length : '') + (missing ? ` · <span class="pf-miss">${missing} בלי ימי צוות</span>` : '');
+}
+
+let expAssignedProj = '';
+function expShareNet(e, num) {
+  if (!(e.assign && e.assign.kind === 'project')) return 0;
+  const ratio = e.total ? (expNet(e) / e.total) : 1;
+  return round2((e.assign.parts || []).filter(p => p.number === num).reduce((s, p) => s + (+p.amount || 0) * ratio, 0));
+}
+function expProjOptionList(assigned) {
+  const nums = new Set();
+  (assigned || []).forEach(e => { if (e.assign && e.assign.kind === 'project') (e.assign.parts || []).forEach(p => nums.add(p.number)); });
+  const items = [...nums].map(n => {
+    const q = quotes.find(x => x.number === n);
+    const label = expProjLabel(n);
+    const hay = pfNorm(label + ' ' + ((q && q.clientName) || '') + ' ' + ((q && payProjectName(q)) || ''));
+    return { value: 'p:' + n, label: label, hay: hay };
+  }).sort((a, b) => a.label.localeCompare(b.label, 'he'));
+  return [{ value: '', label: 'כל הפרויקטים', hay: pfNorm('כל הפרויקטים') }, { value: 'g', label: 'הוצאות כלליות בלבד', hay: pfNorm('הוצאות כלליות בלבד') }].concat(items);
+}
+function expProjComboSet(val, rerender) {
+  expAssignedProj = val || '';
+  const hid = document.getElementById('exp-f-proj'); if (hid) hid.value = expAssignedProj;
+  const inp = document.getElementById('exp-f-proj-q');
+  const opts = window._expProjOpts || [];
+  const o = opts.find(x => x.value === expAssignedProj);
+  if (inp && document.activeElement !== inp) inp.value = o ? (o.value ? o.label : '') : '';
+  if (inp) inp.placeholder = 'כל הפרויקטים — חיפוש לפי לקוח או מספר…';
+  expProjComboClose();
+  if (rerender) renderExpenses();
+}
+function expProjComboOpen() {
+  const menu = document.getElementById('exp-proj-menu'), inp = document.getElementById('exp-f-proj-q');
+  if (!menu || !inp) return;
+  const q = pfNorm(inp.value);
+  const opts = window._expProjOpts || [];
+  const shown = !q ? opts : opts.filter(o => !o.value || o.hay.indexOf(q) >= 0 || pfNorm(o.label).indexOf(q) >= 0);
+  menu.innerHTML = shown.length ? shown.map(o => `<button type="button" role="option" class="${o.value === expAssignedProj ? 'active' : ''}" data-val="${esc(o.value)}" onclick="expProjComboSet('${esc(o.value)}',true)">${esc(o.label)}</button>`).join('') : '<div class="exp-empty" style="padding:10px">אין פרויקט מתאים</div>';
+  menu.hidden = false;
+  inp.setAttribute('aria-expanded', 'true');
+}
+function expProjComboFilter() { expProjComboOpen(); }
+function expProjComboClose() {
+  const menu = document.getElementById('exp-proj-menu'), inp = document.getElementById('exp-f-proj-q');
+  if (menu) menu.hidden = true;
+  if (inp) inp.setAttribute('aria-expanded', 'false');
+}
+function expProjComboKey(ev) {
+  if (ev.key === 'Escape') { expProjComboClose(); ev.preventDefault(); return; }
+  if (ev.key === 'Enter') {
+    const menu = document.getElementById('exp-proj-menu');
+    const first = menu && menu.querySelector('button[data-val]');
+    if (first) { expProjComboSet(first.getAttribute('data-val'), true); ev.preventDefault(); }
+    return;
+  }
+  if (ev.key === 'Backspace' || ev.key === 'Delete') {
+    const inp = ev.target;
+    if (inp && !inp.value && expAssignedProj) { expAssignedProj = ''; const hid = document.getElementById('exp-f-proj'); if (hid) hid.value = ''; }
+  }
+}
+document.addEventListener('click', function (ev) {
+  const wrap = document.getElementById('exp-proj-combo');
+  if (wrap && !wrap.contains(ev.target)) expProjComboClose();
+});
+
 function renderPayments() {
   const body = document.getElementById('payments-body'); if (!body) return;
   const year = dashYearSel();
@@ -4362,42 +4947,42 @@ function renderPayments() {
   const doneDebts = quotes.filter(q => q.status==='done' && balanceOf(q) > 0.005).sort((a,b) => (a.executedAt||'').localeCompare(b.executedAt||''));
   const debts = partialOpen.concat(doneDebts);
   const sum = (list, f) => round2(list.reduce((t,q) => t + f(q), 0));
-  const recX = q => toExVat(payInfo(q).rec, q), dueX = q => toExVat(dueTotal(q), q);
-  const balX = q => Math.max(0, round2(dueX(q) - recX(q)));
-  // יתרות לתשלום: אותם סכומים כמו בפאנל התשלומים (כולל מע"מ). לפני מע"מ מוצג בשורה המשנית.
+  // יתרות לתשלום: אותם סכומים כמו בפאנל התשלומים (כולל מע"מ) — סכום אחד, בלי שורת לפני מע"מ
   const dueG = q => payInfo(q).due, recG = q => payInfo(q).rec, balG = q => payInfo(q).bal;
-  const openBal = sum(openOrders, q => balanceOf(q) > 0.005 ? balX(q) : 0), doneBal = sum(doneDebts, balX);
+  const openBal = sum(openOrders, q => balanceOf(q) > 0.005 ? balanceOf(q) : 0), doneBal = sum(doneDebts, balG);
   const dueSum = sum(debts, dueG), paidSum = sum(debts, recG), balSum = sum(debts, balG);
-  const dueSumX = sum(debts, dueX), paidSumX = sum(debts, recX), balSumX = sum(debts, balX);
-  const dual = (g, n, dashIfZero) => (dashIfZero && !(g > 0.005)) ? `<td class="n">—</td>` : `<td class="n"><span class="debt-gross">${fmtS(g)}</span><small class="debt-net">לפני מע"מ ${n?fmtS(n):'—'}</small></td>`;
+  const cellG = (g, kind, key, dashIfZero) => (dashIfZero && !(g > 0.005)) ? `<td class="n">—</td>` : `<td class="n dash-drill" data-drill="${kind}" data-key="${esc(key||'')}" data-amt="${g||0}" onclick="event.stopPropagation();openDashDrill(this)" title="לחצו לפירוט"><span class="debt-gross">${fmtS(g)}</span></td>`;
   const who = q => `<b>${esc(payClientName(q))}</b>${payProjectName(q)?`<small>${esc(payProjectName(q))}</small>`:''}`;
   const fs = financeSummary(year);
   const cell = (n, cls) => `<td class="n${cls?' '+cls:''}">${n?fmtS(n):'—'}</td>`;
   const pcell = n => `<td class="n" style="font-weight:700;color:${n<0?'#b91c1c':'#166534'}">${n?fmtS(n):'—'}</td>`;
   const yearLbl = year==='all' ? 'כל השנים' : year;
   const views = `<div class="exp-viewbar" role="tablist" id="dash-views"><button type="button" class="exp-vtab${dashView!=='profit'?' active':''}" id="dash-vt-sum" onclick="setDashView('sum')">סיכום</button><button type="button" class="exp-vtab${dashView==='profit'?' active':''}" id="dash-vt-profit" onclick="setDashView('profit')">📈 רווחיות</button></div>`;
-  const bar = views + `<div class="dash-yearbar"><label for="dash-year">שנה:</label>${yearSelectHtml('dash-year', year, 'setDashYear(this.value)')}<span class="dash-vatnote">בסיכום החודשי: לפני מע"מ. ביתרות לתשלום: כולל מע"מ (כמו בהזמנה), ולפני מע"מ בשורה המשנית</span></div>`;
-  if (dashView === 'profit') { body.innerHTML = bar + renderProfitView(year, fs); return; }
+  const bar = views + `<div class="dash-yearbar"><label for="dash-year">שנה:</label>${yearSelectHtml('dash-year', year, 'setDashYear(this.value)')}<span class="dash-vatnote">בסיכום החודשי: לפני מע"מ. ביתרות לתשלום: כולל מע"מ (כמו בהזמנה)</span></div>`;
+  if (dashView === 'profit') { body.innerHTML = bar + renderProfitView(year, fs); renderPfProjBody(); return; }
+  const focus = dashFocusYm && fs.rows.find(r => r.ym === dashFocusYm);
+  const tileKey = focus ? focus.ym : (year === 'all' ? 'all' : String(year));
+  const tileLbl = focus ? focus.label : yearLbl;
   const tiles = `<div class="dash-tiles" id="dash-tiles">
-    <div class="dash-tile"><small>הכנסות ${yearLbl}</small><b id="dash-tile-inc">${fmtS(fs.tot.inc)}</b></div>
-    <div class="dash-tile"><small>הוצאות ${yearLbl}</small><b id="dash-tile-exp">${fmtS(fs.tot.cost)}</b><span class="tsub">מתוכן קבועות ${fmtS(fs.tot.fix)}</span></div>
-    <div class="dash-tile ${fs.tot.profit<0?'neg':'pos'}"><small>רווח נקי ${yearLbl}</small><b id="dash-tile-profit">${fmtS(fs.tot.profit)}</b></div></div>`;
+    <div class="dash-tile dash-drill" data-drill="inc" data-key="${tileKey}" data-amt="${focus?focus.inc:fs.tot.inc}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>הכנסות ${tileLbl}</small><b id="dash-tile-inc">${fmtS(focus?focus.inc:fs.tot.inc)}</b></div>
+    <div class="dash-tile dash-drill" data-drill="cost" data-key="${tileKey}" data-amt="${focus?focus.cost:fs.tot.cost}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>הוצאות ${tileLbl}</small><b id="dash-tile-exp">${fmtS(focus?focus.cost:fs.tot.cost)}</b><span class="tsub">מתוכן קבועות ${fmtS(focus?focus.fix:fs.tot.fix)}</span></div>
+    <div class="dash-tile dash-drill ${((focus?focus.profit:fs.tot.profit)<0)?'neg':'pos'}" data-drill="profit" data-key="${tileKey}" data-amt="${focus?focus.profit:fs.tot.profit}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>רווח נקי ${tileLbl}</small><b id="dash-tile-profit">${fmtS(focus?focus.profit:fs.tot.profit)}</b></div></div>`;
   const tMonth = `<div class="dash-sec" id="dash-month"><h3><span>חודשי ומצטבר</span></h3>
     ${fs.rows.length ? `<div class="dash-tw"><table class="dash-table" id="dash-month-table"><thead>
       <tr><th rowspan="2">חודש</th><th colspan="3" class="grp">באותו חודש</th><th colspan="3" class="grp">מצטבר מתחילת השנה</th></tr>
       <tr><th class="n">הכנסות</th><th class="n">הוצאות</th><th class="n">רווח</th><th class="n">הכנסות</th><th class="n">הוצאות</th><th class="n">רווח</th></tr>
       </thead><tbody>
-      ${fs.rows.map(r => `<tr><td>${esc(r.label)}</td>${cell(r.inc)}${cell(r.cost)}${pcell(r.profit)}${cell(r.cInc)}${cell(r.cCost)}${pcell(r.cProfit)}</tr>`).join('')}
-      </tbody><tfoot><tr><td>סה"כ</td>${cell(fs.tot.inc)}${cell(fs.tot.cost)}${pcell(fs.tot.profit)}${cell(fs.tot.cInc)}${cell(fs.tot.cCost)}${pcell(fs.tot.cProfit)}</tr></tfoot></table></div>
-      <p class="dash-note">הכנסות: פרויקטים שבוצעו, בחודש הביצוע. הוצאות: חשבוניות לפי תאריך החשבונית (התעלם לא נספר) + הוצאות קבועות מההגדרות. רווח = רווח נקי. פירוט לפי פרויקט ויום צוות: «📈 רווחיות» למעלה; פירוט ההוצאות: בלשונית הוצאות ← סיכומים.</p>`
+      ${fs.rows.map(r => `<tr data-ym="${r.ym}" class="${dashFocusYm===r.ym?'dash-row-focus':''}"><td class="dash-m-lab" onclick="selectDashMonth('${r.ym}')" title="בחירת החודש — הסכומים למעלה יציגו אותו">${esc(r.label)}</td>${drillCell(r.inc,'inc',r.ym)}${drillCell(r.cost,'cost',r.ym)}${drillCell(r.profit,'profit',r.ym,{strong:true,pos:true})}${drillCell(r.cInc,'cinc',r.ym)}${drillCell(r.cCost,'ccost',r.ym)}${drillCell(r.cProfit,'cprofit',r.ym,{strong:true,pos:true})}</tr>`).join('')}
+      </tbody><tfoot><tr><td>סה"כ</td>${drillCell(fs.tot.inc,'inc',year=== 'all'?'all':String(year))}${drillCell(fs.tot.cost,'cost',year==='all'?'all':String(year))}${drillCell(fs.tot.profit,'profit',year==='all'?'all':String(year),{strong:true,pos:true})}${drillCell(fs.tot.cInc,'cinc',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year))}${drillCell(fs.tot.cCost,'ccost',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year))}${drillCell(fs.tot.cProfit,'cprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{strong:true,pos:true})}</tr></tfoot></table></div>
+      <p class="dash-note">הכנסות: פרויקטים שבוצעו, בחודש הביצוע. הוצאות: חשבוניות לפי תאריך החשבונית (התעלם לא נספר) + הוצאות קבועות מההגדרות. רווח = רווח נקי. לחצו על סכום כדי לראות ממה הוא מורכב. פירוט לפי פרויקט ויום צוות: «📈 רווחיות» למעלה; פירוט ההוצאות: בלשונית הוצאות ← סיכומים.</p>`
     : '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>'}</div>`;
   const t2 = `<div class="dash-sec" id="dash-debts"><h3><span>יתרות לתשלום</span><span class="dash-sub">בוצעו וטרם שולמו במלואן, או שכבר שולמה בהן מקדמה · ${debts.length}</span></h3>
     ${debts.length ? `<div class="dash-tw"><table class="dash-table" id="dash-debts-table"><thead><tr><th>לקוח / פרויקט</th><th class="n">סה"כ</th><th class="n">שולם</th><th class="n">יתרה</th></tr></thead><tbody>
-      ${debts.map(q => `<tr data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}${q.status!=='done'?' <span class="pstate partial" style="font-size:11px">פתוחה</span>':''}</td>${dual(dueG(q),dueX(q))}${receiptsTotal(q)>0?dual(recG(q),recX(q)):`<td class="n">—</td>`}${dual(balG(q),balX(q))}</tr>`).join('')}
-      </tbody><tfoot><tr><td>סה"כ</td>${dual(dueSum,dueSumX)}${dual(paidSum,paidSumX)}${dual(balSum,balSumX)}</tr></tfoot></table></div>
-      <p class="dash-note">הסכומים העליונים כולל מע"מ — אותם מספרים כמו בפאנל התשלומים בהזמנה. מתחת: לפני מע"מ.</p>` : '<p class="dash-empty">אין יתרות פתוחות 🎉</p>'}
-    <div class="dash-grand"><small>סה"כ צפוי להיכנס (לפני מע"מ)</small><b>${fmtS(round2(openBal + doneBal))}</b>
-    <span>יתרה בהזמנות פתוחות ${fmtS(openBal)} + יתרות שבוצעו ${fmtS(doneBal)} · כולל מע"מ ${fmtS(balSum)}</span></div></div>`;
+      ${debts.map(q => `<tr data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}${q.status!=='done'?' <span class="pstate partial" style="font-size:11px">פתוחה</span>':''}</td>${cellG(dueG(q),'debt-due','debt:'+q.id)}${receiptsTotal(q)>0?cellG(recG(q),'debt-rec','debt:'+q.id):`<td class="n">—</td>`}${cellG(balG(q),'debt-bal','debt:'+q.id)}</tr>`).join('')}
+      </tbody><tfoot><tr><td>סה"כ</td>${cellG(dueSum,'debts-due','')}${cellG(paidSum,'debts-rec','')}${cellG(balSum,'debts-bal','')}</tr></tfoot></table></div>
+      <p class="dash-note">כל הסכומים כולל מע"מ — אותם מספרים כמו בפאנל התשלומים בהזמנה. לחצו על סכום לפירוט.</p>` : '<p class="dash-empty">אין יתרות פתוחות 🎉</p>'}
+    <div class="dash-grand dash-drill" data-drill="debts-grand" data-key="" data-amt="${round2(openBal + doneBal)}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>סה"כ צפוי להיכנס (כולל מע"מ)</small><b>${fmtS(round2(openBal + doneBal))}</b>
+    <span>יתרה בהזמנות פתוחות ${fmtS(openBal)} + יתרות שבוצעו ${fmtS(doneBal)}</span></div></div>`;
   body.innerHTML = bar + tiles + tMonth + t2;
 }
 
@@ -4411,27 +4996,25 @@ function renderProfitView(year, fs) {
   const perDay = T.days > 0 ? round2(T.profit / T.days) : 0;
   const cur = today().slice(0,7);
   const rate = calcDailyCost(cur), stdMonth = fcForMonth(cur).standard;
+  const pfKey = year==='all'?'all':String(year);
   const tiles = `<div class="dash-tiles four" id="pf-tiles">
-    <div class="dash-tile"><small>הכנסות ${yearLbl}</small><b id="pf-tile-inc">${fmtS(T.inc)}</b></div>
-    <div class="dash-tile ${T.gross<0?'neg':'pos'}"><small>רווח גולמי</small><b id="pf-tile-gross">${fmtS(T.gross)}</b><span class="tsub">הכנסות פחות עלות ישירה לפרויקטים</span></div>
-    <div class="dash-tile ${T.profit<0?'neg':'pos'}"><small>רווח נקי</small><b id="pf-tile-net">${fmtS(T.profit)}</b><span class="tsub">אחרי כל ההוצאות והקבועות · ${fmtPct(T.profit, T.inc)}</span></div>
-    <div class="dash-tile ${perDay<0?'neg':'pos'}"><small>רווח נקי ליום צוות</small><b id="pf-tile-day">${T.days?fmtS(perDay):'—'}</b><span class="tsub">${T.days?String(round2(T.days))+' ימי צוות':'אין ימי צוות'}</span></div></div>`;
-  const rateBox = `<div class="pf-rate" id="pf-rate"><span>הוצאות קבועות לחודש: <b>${fmtS(stdMonth)}</b></span><span>÷ ${String(fcDays())} ימי צוות בחודש = <b>${fmtS(rate)}</b> עלות קבועה ליום צוות</span><button type="button" class="pf-link" onclick="goFixedCostsSettings()">עריכה בהגדרות</button></div>`;
+    <div class="dash-tile dash-drill" data-drill="inc" data-key="${pfKey}" data-amt="${T.inc}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>הכנסות ${yearLbl}</small><b id="pf-tile-inc">${fmtS(T.inc)}</b></div>
+    <div class="dash-tile dash-drill ${T.gross<0?'neg':'pos'}" data-drill="gross" data-key="${pfKey}" data-amt="${T.gross}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>רווח גולמי</small><b id="pf-tile-gross">${fmtS(T.gross)}</b><span class="tsub">הכנסות פחות עלות ישירה לפרויקטים</span></div>
+    <div class="dash-tile dash-drill ${T.profit<0?'neg':'pos'}" data-drill="profit" data-key="${pfKey}" data-amt="${T.profit}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>רווח נקי</small><b id="pf-tile-net">${fmtS(T.profit)}</b><span class="tsub">אחרי כל ההוצאות והקבועות · ${fmtPct(T.profit, T.inc)}</span></div>
+    <div class="dash-tile dash-drill ${perDay<0?'neg':'pos'}" data-drill="perday" data-key="${pfKey}" data-amt="${perDay}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>רווח נקי ליום צוות</small><b id="pf-tile-day">${T.days?fmtS(perDay):'—'}</b><span class="tsub">${T.days?String(round2(T.days))+' ימי צוות':'אין ימי צוות'}</span></div></div>`;
+  const rateBox = `<div class="pf-rate" id="pf-rate"><span>הוצאות קבועות לחודש: <b class="dash-drill" data-drill="fixstd" data-key="${cur}" data-amt="${stdMonth}" onclick="openDashDrill(this)" title="לחצו לפירוט">${fmtS(stdMonth)}</b></span><span>÷ ${String(fcDays())} ימי צוות בחודש = <b class="dash-drill" data-drill="rate" data-key="${cur}" data-amt="${rate}" onclick="openDashDrill(this)" title="לחצו לפירוט">${fmtS(rate)}</b> עלות קבועה ליום צוות</span><button type="button" class="pf-link" onclick="goFixedCostsSettings()">עריכה בהגדרות</button></div>`;
   const tMonth = `<div class="dash-sec" id="pf-month"><h3><span>רווח נקי חודשי ומצטבר</span></h3>
     ${fs.rows.length ? `<div class="dash-tw"><table class="dash-table" id="pf-month-table"><thead><tr>
       <th>חודש</th><th class="n">הכנסות</th><th class="n">עלות ישירה</th><th class="n">רווח גולמי</th><th class="n">הוצאות כלליות</th><th class="n">הוצאות קבועות</th><th class="n">רווח נקי</th><th class="n">ימי צוות</th><th class="n">נקי ליום</th><th class="n">נקי מצטבר</th></tr></thead><tbody>
-      ${fs.rows.map(r => `<tr><td>${esc(r.label)}${r.ym===cur?' <span class="pf-miss" title="החודש עוד לא הסתיים">חודש נוכחי</span>':''}</td>${sc(r.inc)}${sc(r.direct)}${sc(r.gross)}${sc(r.gen)}${sc(r.fix)}${pc(r.profit)}${dc(r.days)}${sc(r.days>0?round2(r.profit/r.days):0)}${pc(r.cProfit)}</tr>`).join('')}
-      </tbody><tfoot><tr><td>סה"כ</td>${sc(T.inc)}${sc(T.direct)}${sc(T.gross)}${sc(T.gen)}${sc(T.fix)}${pc(T.profit)}${dc(T.days)}${sc(perDay)}${pc(T.cProfit)}</tr></tfoot></table></div>
+      ${fs.rows.map(r => `<tr data-ym="${r.ym}"><td>${esc(r.label)}${r.ym===cur?' <span class="pf-miss" title="החודש עוד לא הסתיים">חודש נוכחי</span>':''}</td>${drillCell(r.inc,'inc',r.ym)}${drillCell(r.direct,'direct',r.ym)}${drillCell(r.gross,'gross',r.ym)}${drillCell(r.gen,'gen',r.ym)}${drillCell(r.fix,'fix',r.ym)}${drillCell(r.profit,'profit',r.ym,{strong:true,pos:true})}${drillCell(r.days,'days',r.ym,{fmt:'days'})}${drillCell(r.days>0?round2(r.profit/r.days):0,'perday',r.ym)}${drillCell(r.cProfit,'cprofit',r.ym,{strong:true,pos:true})}</tr>`).join('')}
+      </tbody><tfoot><tr><td>סה"כ</td>${drillCell(T.inc,'inc',year==='all'?'all':String(year))}${drillCell(T.direct,'direct',year==='all'?'all':String(year))}${drillCell(T.gross,'gross',year==='all'?'all':String(year))}${drillCell(T.gen,'gen',year==='all'?'all':String(year))}${drillCell(T.fix,'fix',year==='all'?'all':String(year))}${drillCell(T.profit,'profit',year==='all'?'all':String(year),{strong:true,pos:true})}${drillCell(T.days,'days',year==='all'?'all':String(year),{fmt:'days'})}${drillCell(perDay,'perday',year==='all'?'all':String(year))}${drillCell(T.cProfit,'cprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{strong:true,pos:true})}</tr></tfoot></table></div>
       <p class="dash-note">עלות ישירה: חשבוניות שהוקצו לפרויקט. הוצאות כלליות: שאר החשבוניות (ציוד, רכב, מימון וכו'). הוצאות קבועות: מההגדרות (שכר, שכירות, ביטוחים…); סעיף שהגיעה עליו חשבונית לחודש הזה נספר פעם אחת. חשבונית שסומנה «חודש קודם» (כמו וויזן) נספרת בחודש שלפני תאריך החשבונית; התאריך עצמו לא משתנה. ימי צוות: של הפרויקטים שבוצעו באותו חודש.</p>`
     : '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>'}</div>`;
   const P = projectProfitRows(year);
   const missing = P.rows.filter(r => !(r.days > 0)).length;
-  const tProj = `<div class="dash-sec" id="pf-projects"><h3><span>רווחיות לפי פרויקט</span><span class="dash-sub">פרויקטים שבוצעו · ${P.rows.length}${missing?` · <span class="pf-miss">${missing} בלי ימי צוות</span>`:''}</span></h3>
-    ${P.rows.length ? `<div class="dash-tw"><table class="dash-table" id="pf-proj-table"><thead><tr>
-      <th>פרויקט</th><th>חודש</th><th class="n">הכנסות</th><th class="n">עלות ישירה</th><th class="n">רווח גולמי</th><th class="n">ימי צוות</th><th class="n">עלות קבועה</th><th class="n">רווח נקי</th><th class="n">נקי ליום</th><th class="n">%</th></tr></thead><tbody>
-      ${P.rows.map(r => `<tr data-route="/preview/${r.q.id}/auto" title="פתיחת הפרויקט" onclick="openPreview('${r.q.id}','order')" style="cursor:pointer"><td class="who"><b>${esc(payClientName(r.q))}</b><small>${esc(r.q.number||'')}${payProjectName(r.q)?' · '+esc(payProjectName(r.q)):''}</small></td><td>${esc(r.ym?expMonthLabel(r.ym):'')}</td>${sc(r.inc)}${sc(r.direct)}${sc(r.gross)}<td class="n">${r.days>0?String(r.days):'<span class="pf-miss">חסר</span>'}</td>${sc(r.alloc)}${pc(r.net)}${sc(r.perDay||0)}<td class="n">${fmtPct(r.net, r.inc)}</td></tr>`).join('')}
-      </tbody><tfoot><tr><td>סה"כ</td><td></td>${sc(P.tot.inc)}${sc(P.tot.direct)}${sc(P.tot.gross)}${dc(P.tot.days)}${sc(P.tot.alloc)}${pc(P.tot.net)}${sc(P.tot.perDay||0)}<td class="n">${fmtPct(P.tot.net, P.tot.inc)}</td></tr></tfoot></table></div>
-      <p class="dash-note">רווח נקי לפרויקט = הכנסות − עלות ישירה − (ימי צוות × עלות קבועה ליום צוות של חודש הביצוע). ימי הצוות נלקחים מניתוח הרווחיות של ההזמנה (או ממשך העבודה). הוצאות כלליות לא מתחלקות לפרויקטים, ולכן סכום הפרויקטים לא שווה בדיוק לרווח הנקי החודשי.</p>`
+  const tProj = `<div class="dash-sec" id="pf-projects"><h3><span>רווחיות לפי פרויקט</span><span class="dash-sub" id="pf-proj-sub">פרויקטים שבוצעו · ${P.rows.length}${missing?` · <span class="pf-miss">${missing} בלי ימי צוות</span>`:''}</span></h3>
+    ${P.rows.length ? pfToolsHtml(P.rows) + '<div id="pf-proj-table-holder"></div>' +
+      `<p class="dash-note">רווח נקי לפרויקט = הכנסות − עלות ישירה − (ימי צוות × עלות קבועה ליום צוות של חודש הביצוע). ימי הצוות נלקחים מניתוח הרווחיות של ההזמנה (או ממשך העבודה). הוצאות כלליות לא מתחלקות לפרויקטים, ולכן סכום הפרויקטים לא שווה בדיוק לרווח הנקי החודשי. לחצו על כותרת למיון, ועל סכום לפירוט.</p>`
     : '<p class="dash-empty">אין פרויקטים שבוצעו בשנה שנבחרה</p>'}</div>`;
   return tiles + rateBox + tMonth + tProj;
 }
@@ -6000,7 +6583,8 @@ function showExpenses() {
 }
 function expShowProject(num) {
   showExpenses();
-  const sel = document.getElementById('exp-f-proj'); sel.value = 'p:' + num; document.getElementById('exp-f-month').value = ''; const fyEl = document.getElementById('exp-f-year'); if (fyEl) { fyEl.value = ''; fyEl.dataset.init = '1'; } expShowView('assign'); renderExpenses();
+  expAssignedProj = 'p:' + num;
+  const sel = document.getElementById('exp-f-proj'); if (sel) sel.value = 'p:' + num; document.getElementById('exp-f-month').value = ''; const fyEl = document.getElementById('exp-f-year'); if (fyEl) { fyEl.value = ''; fyEl.dataset.init = '1'; } expShowView('assign'); renderExpenses();
 }
 function expRefresh() {
   if (window.twCloudPull) { window.twCloudPull().then(() => { expMergeInbox(true); renderExpenses(); toast('עודכן'); }).catch(() => { expMergeInbox(true); renderExpenses(); toast('אין חיבור לענן, מוצג מה שיש במכשיר'); }); }
@@ -6092,11 +6676,13 @@ function renderExpenses() {
   // משויכות: מסנן פרויקט (החודש כבר מסונן למעלה)
   const assigned = live.filter(e => e.status === 'assigned').sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1);
   const pSel = document.getElementById('exp-f-proj');
-  const curP = pSel.value;
-  const nums = new Set(); assigned.forEach(e => { if (e.assign && e.assign.kind==='project') (e.assign.parts||[]).forEach(p => nums.add(p.number)); });
-  pSel.innerHTML = '<option value="">כל הפרויקטים</option><option value="g">הוצאות כלליות בלבד</option>' + [...nums].sort().reverse().map(n => `<option value="p:${esc(n)}">${esc(expProjLabel(n))}</option>`).join('');
-  if (curP === 'g' || [...nums].some(n => 'p:'+n === curP)) pSel.value = curP;
-  const fp = pSel.value;
+  window._expProjOpts = expProjOptionList(assigned);
+  if (expAssignedProj && expAssignedProj !== 'g' && !window._expProjOpts.some(o => o.value === expAssignedProj)) expAssignedProj = '';
+  if (pSel) pSel.value = expAssignedProj || '';
+  const inp = document.getElementById('exp-f-proj-q');
+  const curOpt = window._expProjOpts.find(o => o.value === (expAssignedProj || ''));
+  if (inp && document.activeElement !== inp) inp.value = (curOpt && curOpt.value) ? curOpt.label : '';
+  const fp = expAssignedProj || (pSel ? pSel.value : '');
   const list = assigned.filter(e => vis(e) && (!fp || (fp==='g' ? e.assign.kind==='general' : (e.assign.kind==='project' && (e.assign.parts||[]).some(p => 'p:'+p.number === fp)))));
   const box = document.getElementById('exp-assigned-list'), tot = document.getElementById('exp-assigned-tot');
   if (!list.length) { box.innerHTML = '<div class="exp-empty">' + (assigned.length ? 'אין הוצאות בסינון הזה' : 'עוד אין הוצאות ששויכו') + '</div>'; tot.style.display = 'none'; }
@@ -6110,11 +6696,15 @@ function renderExpenses() {
         ${e.photoUrl ? `<a class="btn btn-outline btn-sm btn-icon" title="קבלה מצולמת" href="${esc(e.photoUrl)}" target="_blank" rel="noopener">📷</a>` : ''}
         <button class="btn btn-outline btn-sm btn-icon" title="שנה שיוך / עריכה" onclick="expOpenEdit('${e.id}')">✏</button>
       </div></div>`).join('')).join('');
-    const gross = list.reduce((s,e)=>s+(+e.total||0),0), net = list.reduce((s,e)=>s+expNet(e),0);
+    const one = (fp || '').startsWith('p:') ? fp.slice(2) : '';
+    const net = one ? list.reduce((s,e)=>s+expShareNet(e, one),0) : list.reduce((s,e)=>s+expNet(e),0);
+    const gross = one ? null : list.reduce((s,e)=>s+(+e.total||0),0);
     const byCat = {};
     list.filter(e => e.assign && e.assign.kind==='general').forEach(e => { const c=e.assign.cat||'אחר'; byCat[c]=(byCat[c]||0)+expNet(e); });
     const catHtml = Object.keys(byCat).sort((a,b)=>byCat[b]-byCat[a]).map(c => `<span><b>${esc(c)}</b> ${expFmt(byCat[c])} <small>לפני מע"מ</small></span>`).join('');
-    tot.style.display = ''; tot.innerHTML = `<span>${list.length} הוצאות</span><span>סה"כ ${expFmt(net)} לפני מע"מ</span><span class="exp-tot-gross">כולל מע"מ ${expFmt(gross)}</span>` + (catHtml?`<div class="exp-cat-breaks">${catHtml}</div>`:'');
+    const who = one ? (' · ' + esc(expProjLabel(one))) : (fp==='g' ? ' · הוצאות כלליות' : '');
+    tot.style.display = ''; tot.innerHTML = `<span>${list.length} הוצאות${who}</span><span>סה"כ ${expFmt(net)} לפני מע"מ</span>` + (gross!=null?`<span class="exp-tot-gross">כולל מע"מ ${expFmt(gross)}</span>`:'') + (catHtml?`<div class="exp-cat-breaks">${catHtml}</div>`:'');
+    tot.setAttribute('data-proj', fp || ''); tot.setAttribute('data-net', String(net));
   }
   // התעלמתי: קטע מכווץ בתחתית, אפשר לשחזר
   const ignAll = live.filter(e => e.status === 'ignored');
