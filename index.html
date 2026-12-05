@@ -274,7 +274,6 @@ textarea { resize: vertical; min-height: 80px; }
 /* PREVIEW */
 .preview-actions { display: flex; gap: 8px; margin-bottom: 0; align-items: center; flex-wrap: wrap; }
 .preview-actions h2 { font-size: 20px; font-weight: 700; flex: 1 1 auto; color: #1a3a2a; white-space: nowrap; margin-inline-end: 8px; }
-#preview-chrome .pc-in { max-width: 1280px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; }
 #preview-quote-bar { margin-bottom: 10px; }
 #preview-quote-bar .pq-link { color: #1d4ed8; font-weight: 700; cursor: pointer; text-decoration: underline; margin-inline-start: 6px; white-space: nowrap; }
 .preview-actions .btn { font-size: 13.5px; }
@@ -286,37 +285,41 @@ textarea { resize: vertical; min-height: 80px; }
 .tw-menu-pop button:hover { background: #f1f5f9; }
 .tw-menu-pop button.danger { color: #b91c1c; }
 .tw-menu-pop hr { border: 0; border-top: 1px solid #e2e8f0; margin: 4px 2px; }
-#additions-panel, #payments-panel, #expenses-panel { scroll-margin-top: calc(var(--tw-stack-h, 0px) + 12px); }
-/* שורת העליונה קבועה (fixed, לא sticky): לא תלויה בשרשרת האבות/גלילה. הגובה נמדד ב-JS (ResizeObserver) ומשוריין ב-padding של ה-body */
+/* ===== גלילה: בדסקטופ האזור הנגלל הוא #scroll-area בלבד (7.3.7) =====
+   הכותרת, הנתיב ושורת הפעולות של התצוגה המקדימה הם אחים של אזור הגלילה בעמוד שגובהו נעול ל-viewport,
+   לכן אין להם שום תלות ב-sticky/fixed, בשרשרת האבות או במיקום הגלילה: הם פשוט לא חלק ממה שנגלל. */
+#preview-chrome { display: none; }
+body.preview-mode #preview-chrome { display: block; }
+#preview-chrome .pc-in { max-width: 1280px; margin: 0 auto; padding: 0 32px; box-sizing: border-box; }
+#additions-panel, #payments-panel, #expenses-panel { scroll-margin-top: 12px; }
 @media (min-width: 561px) {
-  body.preview-mode { padding-top: var(--tw-stack-h, 0px); }
-  body.preview-mode header { position: fixed; top: 0; inset-inline: 0; z-index: 50; }
-  body.preview-mode .breadcrumb { position: fixed; top: var(--tw-hdr-h, 64px); inset-inline: 0; z-index: 49; background: #fff; }
-  body.preview-mode #preview-chrome {
-    position: fixed; top: var(--tw-preview-chrome-top, 108px); inset-inline: 0; z-index: 48;
-    background: #f1f5f9; box-shadow: 0 6px 14px -6px rgba(0,0,0,.2); padding: 8px 0 10px;
-  }
+  html.tw-lock, html.tw-lock body { height: 100%; overflow: hidden; overflow: clip; }
+  html.tw-lock .app { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+  html.tw-lock .app > header, html.tw-lock .app > .breadcrumb { flex: none; position: relative; z-index: 50; }
+  html.tw-lock .app > .breadcrumb { z-index: 49; }
+  html.tw-lock #scroll-area { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: auto; outline: none; overscroll-behavior: contain; position: relative; z-index: 1; }
+  html.tw-lock body.preview-mode #preview-chrome { flex: none; position: relative; z-index: 48; background: #f1f5f9; box-shadow: 0 6px 14px -6px rgba(0,0,0,.2); padding: 8px 0 10px; }
+  html.tw-lock body.preview-mode #preview-chrome #preview-quote-bar { margin-bottom: 8px; }
 }
 @media (min-width: 561px) and (max-height: 640px) {
   body.preview-mode #preview-chrome .preview-actions h2,
   body.preview-mode #preview-quote-bar { display: none !important; }
 }
 @media (max-width: 560px) {
+  /* טלפון: גלילת החלון הרגילה, שורת הכפתורים נדבקת למעלה */
   body.preview-mode #preview-chrome, body.preview-mode #preview-chrome .pc-in { display: contents; }
+  body.preview-mode #preview-quote-bar { margin: 0 12px 8px; }
   body.preview-mode .preview-actions {
     position: sticky; top: 0; z-index: 38; background: #f1f5f9; box-shadow: 0 6px 14px -6px rgba(0,0,0,.18);
-    margin: 0 -32px 12px; padding: 8px 32px 10px; gap: 6px;
+    margin: 0; padding: 8px 12px 10px; gap: 6px;
   }
   body.preview-mode .preview-actions h2 { display: none; }
   body.preview-mode .preview-actions .btn-sm { padding: 5px 10px; font-size: 12px; }
   #additions-panel, #payments-panel, #expenses-panel { scroll-margin-top: 80px; }
 }
 @media print {
-  body.preview-mode { padding-top: 0 !important; }
-  body.preview-mode header,
-  body.preview-mode .breadcrumb,
-  body.preview-mode #preview-chrome,
-  body.preview-mode .preview-actions { position: static !important; box-shadow: none !important; margin-inline: 0 !important; }
+  html.tw-lock, html.tw-lock body, html.tw-lock .app, html.tw-lock #scroll-area { height: auto !important; overflow: visible !important; }
+  body.preview-mode #preview-chrome, body.preview-mode .preview-actions { position: static !important; box-shadow: none !important; }
 }
 
 /* QUOTE DOCUMENT */
@@ -578,6 +581,24 @@ a.btn { text-decoration:none; }
     <span id="breadcrumb-trail"></span>
   </nav>
 
+  <!-- שורת הפעולות של התצוגה המקדימה: מחוץ לאזור הגלילה, כך שלא יכולה לגלול -->
+    <div id="preview-chrome"><div class="pc-in">
+  <div id="preview-quote-bar" class="folder-status" style="display:none"></div>
+  <div class="preview-actions">
+    <h2>תצוגה מקדימה</h2>
+    <button class="btn btn-primary btn-sm" id="btn-preview-edit" onclick="previewEdit()">עריכה</button>
+    <button class="btn btn-outline btn-sm" id="btn-preview-additions" onclick="previewGoAdditions()" style="display:none">תוספות</button>
+    <button class="btn btn-outline btn-sm" id="btn-preview-payment" onclick="previewRecordPayment()" style="display:none">רישום תשלום</button>
+    <div class="tw-menu" id="pa-status-menu" style="display:none"><button class="btn btn-outline btn-sm" id="btn-preview-stage" onclick="twMenuToggle(this,event)">סטטוס ▾</button><div class="tw-menu-pop" id="pa-status-pop"></div></div>
+    <button class="btn btn-outline btn-sm" id="btn-preview-convert" onclick="convertToOrder(currentPreviewId)" style="display:none">המר להזמנת עבודה</button>
+    <button class="btn btn-outline btn-sm" id="btn-preview-reject" onclick="rejectQuote(currentPreviewId)" style="display:none;color:#b91c1c;border-color:#fca5a5">לא אושר</button>
+    <button class="btn btn-gold btn-sm" id="btn-preview-pdf" onclick="exportPDF()">הורד PDF</button>
+    <div class="tw-menu" id="pa-send-menu"><button class="btn btn-outline btn-sm" onclick="twMenuToggle(this,event)">שלח ▾</button><div class="tw-menu-pop"><button onclick="twMenuClose();shareWhatsApp()">שלח בוואטסאפ</button><button onclick="twMenuClose();shareEmail()">שלח במייל</button></div></div>
+    <div class="tw-menu end" id="pa-more-menu"><button class="btn btn-outline btn-sm" id="btn-preview-more" onclick="twMenuToggle(this,event)">⋯ עוד</button><div class="tw-menu-pop" id="pa-more-pop"></div></div>
+  </div>
+  </div></div>
+
+  <div id="scroll-area" tabindex="-1">
   <!-- ===== LIST ===== -->
   <div class="screen active main" id="screen-list">
     <div class="period-bar" id="period-bar">
@@ -866,21 +887,6 @@ a.btn { text-decoration:none; }
 
   <!-- ===== PREVIEW ===== -->
   <div class="screen main" id="screen-preview">
-    <div id="preview-chrome"><div class="pc-in">
-    <div id="preview-quote-bar" class="folder-status" style="display:none"></div>
-    <div class="preview-actions">
-      <h2>תצוגה מקדימה</h2>
-      <button class="btn btn-primary btn-sm" id="btn-preview-edit" onclick="previewEdit()">עריכה</button>
-      <button class="btn btn-outline btn-sm" id="btn-preview-additions" onclick="previewGoAdditions()" style="display:none">תוספות</button>
-      <button class="btn btn-outline btn-sm" id="btn-preview-payment" onclick="previewRecordPayment()" style="display:none">רישום תשלום</button>
-      <div class="tw-menu" id="pa-status-menu" style="display:none"><button class="btn btn-outline btn-sm" id="btn-preview-stage" onclick="twMenuToggle(this,event)">סטטוס ▾</button><div class="tw-menu-pop" id="pa-status-pop"></div></div>
-      <button class="btn btn-outline btn-sm" id="btn-preview-convert" onclick="convertToOrder(currentPreviewId)" style="display:none">המר להזמנת עבודה</button>
-      <button class="btn btn-outline btn-sm" id="btn-preview-reject" onclick="rejectQuote(currentPreviewId)" style="display:none;color:#b91c1c;border-color:#fca5a5">לא אושר</button>
-      <button class="btn btn-gold btn-sm" id="btn-preview-pdf" onclick="exportPDF()">הורד PDF</button>
-      <div class="tw-menu" id="pa-send-menu"><button class="btn btn-outline btn-sm" onclick="twMenuToggle(this,event)">שלח ▾</button><div class="tw-menu-pop"><button onclick="twMenuClose();shareWhatsApp()">שלח בוואטסאפ</button><button onclick="twMenuClose();shareEmail()">שלח במייל</button></div></div>
-      <div class="tw-menu end" id="pa-more-menu"><button class="btn btn-outline btn-sm" id="btn-preview-more" onclick="twMenuToggle(this,event)">⋯ עוד</button><div class="tw-menu-pop" id="pa-more-pop"></div></div>
-    </div>
-    </div></div>
     <div id="quote-doc-wrap"><div id="quote-doc"></div></div>
     <div class="card" id="additions-panel" style="display:none"></div>
     <div class="card" id="payments-panel" style="display:none;max-width:860px;margin:16px auto 0"></div>
@@ -1290,6 +1296,7 @@ a.btn { text-decoration:none; }
       <button class="btn btn-gold" onclick="saveSettings()">💾 שמור הגדרות</button>
     </div>
   </div>
+  </div><!-- /scroll-area -->
 </div>
 
 <!-- Autocomplete Portal -->
@@ -1527,7 +1534,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.6';
+  window.TW_APP_VERSION = '7.3.7';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2123,11 +2130,26 @@ let _navPopping = false; // true בזמן שחזור מסך מההיסטוריה
 function showScreen(id, label, pushHistory) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-  window.scrollTo(0, 0);
+  twScrollTop();
   updateBreadcrumb(id, label);
   syncPreviewSticky();
+  const sa0 = document.getElementById('scroll-area'); // מקשי מקלדת (PageDown/Space/End) גוללים את התוכן מיד
+  if (sa0 && (!document.activeElement || document.activeElement === document.body)) { try { sa0.focus({ preventScroll: true }); } catch (e) {} }
   if (window.twNav) window.twNav.commit();
 }
+function twScrollTop() { // גולל לראש העמוד: גם החלון (טלפון) וגם אזור הגלילה (דסקטופ)
+  try { window.scrollTo(0, 0); } catch (e) {}
+  const a = document.getElementById('scroll-area'); if (a) a.scrollTop = 0;
+}
+(function () { // נעילת העמוד ל-viewport בדסקטופ (לא במצב שיתוף ללקוח); גלגלת מעל הכותרת גוללת את התוכן
+  if (window.TW_SHARE_ID) return;
+  document.documentElement.classList.add('tw-lock');
+  const sa = document.getElementById('scroll-area');
+  ['.app > header', '#breadcrumb', '#preview-chrome'].forEach(sel => {
+    const e = document.querySelector(sel); if (!e || !sa) return;
+    e.addEventListener('wheel', ev => { if (window.innerWidth >= 561 && !ev.ctrlKey) { sa.scrollTop += ev.deltaY; } }, { passive: true });
+  });
+})();
 function syncPreviewSticky() {
   const sp = document.getElementById('screen-preview');
   const on = !!(sp && sp.classList.contains('active'));
@@ -2145,9 +2167,11 @@ function syncPreviewSticky() {
   root.setProperty('--tw-stack-h', (h + c + ch) + 'px');
 }
 window.addEventListener('resize', syncPreviewSticky);
-(function () { // תאריך מדומה: שבב אזהרה בכותרת (בלי כתיבה לאחסון)
-  const t = twTodayOverride(); if (!t) return;
+(function () { // שבב גרסה (כדי לדעת איזו גרסה רצה) ושבב תאריך מדומה: בלי כתיבה לאחסון
   const h = document.querySelector('.header-logo'); if (!h) return;
+  const v = document.createElement('span'); v.id = 'tw-ver-chip'; v.textContent = 'v' + (window.TW_APP_VERSION || '');
+  v.style.cssText = 'color:#94a3b8;font-size:11px;font-weight:600'; h.appendChild(v);
+  const t = twTodayOverride(); if (!t) return;
   const c = document.createElement('span'); c.id = 'tw-sim-chip'; c.textContent = 'מצב בדיקה · תאריך מדומה ' + t;
   c.style.cssText = 'background:#fde68a;color:#7c2d12;border-radius:12px;padding:3px 10px;font-size:12px;font-weight:700'; h.appendChild(c);
 })();
@@ -4003,7 +4027,7 @@ function openDocSend(id, mode) {
   }
   previewView = mode;
   buildPreviewDoc(q); updatePreviewActions(q);
-  window.scrollTo({ top: 0 });
+  twScrollTop();
   document.getElementById('add-send-title').textContent = mode==='summary' ? 'שליחת סיכום פרויקט ללקוח' : 'שליחת הזמנה + תוספות ללקוח לאישור';
   document.getElementById('add-send-sub').textContent = mode==='summary' ? 'מסמך PDF אחד עם ההזמנה המקורית, כל התוספות והסכום הסופי. איך לשלוח?' : 'מסמך PDF אחד עם ההזמנה המקורית, כל התוספות עד עכשיו והסכום המעודכן. איך לשלוח?';
   openModal('modal-add-send');
