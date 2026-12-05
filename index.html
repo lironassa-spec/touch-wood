@@ -1336,7 +1336,8 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
     <div class="card" id="fc-card">
       <div class="card-title">🏛 הוצאות קבועות (תפעול)</div>
       <p style="font-size:12.5px;color:#64748b;margin-bottom:12px;line-height:1.6">הוצאות שחוזרות כל חודש גם בלי פרויקט: שכר, שכירות, ביטוחים, רו"ח וכו'. הן נכנסות לרווח הנקי בלוח הבקרה (לפני מע"מ) ומתחלקות בין הפרויקטים לפי ימי צוות.<br>
-      סכום שנתי מתחלק ל-12. «כולל מע"מ» – הסכום שהקלדת כולל מע"מ והמערכת מורידה אותו (÷1.18). «מוחלף בחשבונית של» – אם לחודש הזה משויכת חשבונית מהספק, היא מחליפה את ההערכה בסעיף הקבוע (ומופיעה שם כ«בחשבונית»). החשבונית לא נספרת גם בהוצאות הכלליות.<br>
+      סכום שנתי מתחלק ל-12. «כולל מע"מ» – הסכום שהקלדת כולל מע"מ והמערכת מורידה אותו (÷1.18).<br>
+      «מוחלף על ידי חשבוניות מספקים» – שמות ספקים (מופרדים בפסיק). אם בחודש יש חשבונית מאחד מהם, היא מחליפה את ההערכה בסעיף הקבוע («בחשבונית») ולא נספרת גם בהוצאות הכלליות. בסעיף שנתי (ביטוח, אגרה, רו"ח): החשבונית מתחלקת ל-12 חודשים מתאריך הפעילות שלה, במקום ההערכה.<br>
       «חודש קודם» – החשבונית היא על פעילות החודש שלפני תאריך החשבונית (למשל וויזן: חשבונית מ-1.11 נספרת באוקטובר). תאריך החשבונית עצמו לא משתנה.</p>
       <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:8px">
@@ -1350,7 +1351,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
       <div class="fc-tw"><table class="fc-table" id="fc-table">
         <thead><tr>
           <th style="min-width:170px">סעיף</th><th style="width:130px">קטגוריה</th><th style="width:105px">סכום (₪)</th><th style="width:85px">לתקופה</th>
-          <th style="width:62px">כולל מע"מ</th><th style="width:130px">מחודש</th><th style="width:130px">עד חודש</th><th style="width:140px">מוחלף בחשבונית של</th>
+          <th style="width:62px">כולל מע"מ</th><th style="width:130px">מחודש</th><th style="width:130px">עד חודש</th><th style="width:180px" title="שמות ספקים מופרדים בפסיק. חשבונית שלהם מחליפה את ההערכה בסעיף">מוחלף על ידי חשבוניות מספקים</th>
           <th style="width:72px" title="החשבונית היא על פעילות החודש שלפני תאריך החשבונית">חודש קודם</th>
           <th style="width:100px">לחודש, לפני מע"מ</th><th style="width:30px"></th>
         </tr></thead>
@@ -1358,6 +1359,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
         <tfoot><tr><td colspan="9">סה"כ לחודש הנוכחי (לפני מע"מ)</td><td class="fc-net" id="fc-monthly-total">₪0.00</td><td></td></tr></tfoot>
       </table></div>
       <datalist id="fc-cats"><option value="שכר"><option value="שכירות ומשרד"><option value="ביטוח"><option value="אגרות"><option value="הנהלת חשבונות"><option value="תקשורת ותוכנות"><option value="פרסום"><option value="רכב"><option value="אחר"></datalist>
+      <datalist id="fc-suppliers"></datalist>
       <button class="btn btn-outline btn-sm" onclick="addFcRow()">+ הוסף סעיף</button>
     </div>
 
@@ -2474,6 +2476,11 @@ function saveMaterialsFromTable() {
 }
 function renderFixedCostsSettings() {
   document.getElementById('fc-days-per-month').value = fcDays();
+  const dl = document.getElementById('fc-suppliers');
+  if (dl) {
+    const names = [...new Set((typeof expLive==='function'?expLive():[]).map(e => String(e.supplier||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'he'));
+    dl.innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+  }
   const tbody = document.getElementById('fc-tbody');
   tbody.innerHTML = '';
   (FIXED_COSTS.items||[]).forEach(item => addFcRow(item));
@@ -2492,7 +2499,7 @@ function addFcRow(item) {
     <td style="text-align:center"><input type="checkbox" class="fc-vat"${it.inclVat?' checked':''} onchange="calcFcSummary()" title="הסכום שהקלדת כולל מע&quot;מ"></td>
     <td><input type="month" class="fc-from" value="${esc(it.from||'')}" onchange="calcFcSummary()"></td>
     <td><input type="month" class="fc-to" value="${esc(it.to||'')}" onchange="calcFcSummary()" title="ריק = ממשיך"></td>
-    <td><input type="text" class="fc-match" value="${esc(it.match||'')}" placeholder="שם ספק (לא חובה)"></td>
+    <td><input type="text" class="fc-match" list="fc-suppliers" value="${esc(it.match||'')}" placeholder="ספק, או כמה שמות בפסיק"></td>
     <td style="text-align:center"><input type="checkbox" class="fc-lag"${it.lagMonth?' checked':''} onchange="calcFcSummary()" title="החשבונית היא על החודש הקודם"></td>
     <td class="fc-net">₪0</td>
     <td style="text-align:center"><button type="button" onclick="this.closest('tr').remove();calcFcSummary()" title="מחיקה" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:18px">×</button></td>`;
@@ -4713,7 +4720,7 @@ function fixTable(lines, mode) {
     cols: ['סעיף', 'חודש', 'סכום', ''],
     rows: lines.map(r => {
       const invs = (r.invoices && r.invoices.length) ? r.invoices : (r.replaced ? [r.replaced] : []);
-      const badge = (mode !== 'standard' && invs.length) ? `<span class="drill-badge repl">בחשבונית · ${esc(invs.map(fcInvoiceRef).join(' | '))}</span>` : '';
+      const spread = mode !== 'standard' && r.spread; const badge = (mode !== 'standard' && invs.length) ? `<span class="drill-badge repl">בחשבונית${spread?' (1/12)':''} · ${esc(invs.map(fcInvoiceRef).join(' | '))}</span>` : '';
       const amt = mode === 'standard' ? r.net : r.amount;
       const open = (mode !== 'standard' && invs[0] && invs[0].id) ? `<button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenExp('${invs[0].id}')">פתח חשבונית</button>` : '';
       return dRow(amt, [esc((r.item && r.item.label) || '—'), esc(r.ym ? expMonthLabel(r.ym) : '—'), fmtS(amt), badge], open);
@@ -5369,8 +5376,9 @@ function renderExpSummary() {
       if (!r) return '<td class="n">—</td>';
       if (r.replaced) {
         const ref = fcInvoiceRef(r.replaced);
+        const spr = r.spread ? ' (1/12)' : '';
         const nOk = r.counted;
-        return `<td class="n dash-drill fc-repl" data-drill="fixitem" data-key="${esc(expDrillKey(it.id||it.label, ym))}" data-amt="${nOk}" onclick="event.stopPropagation();openDashDrill(this)" title="נספר לפי חשבונית ${esc(ref)}">${fmtS(nOk)} <span class="drill-badge repl">בחשבונית${r.replaced.number?' · '+esc(r.replaced.number):''}</span></td>`;
+        return `<td class="n dash-drill fc-repl" data-drill="fixitem" data-key="${esc(expDrillKey(it.id||it.label, ym))}" data-amt="${nOk}" onclick="event.stopPropagation();openDashDrill(this)" title="נספר לפי חשבונית${spr} ${esc(ref)}">${fmtS(nOk)} <span class="drill-badge repl">בחשבונית${spr}${r.replaced.number?' · '+esc(r.replaced.number):''}</span></td>`;
       }
       return drillCell(r.net, 'fixitem', expDrillKey(it.id||it.label, ym));
     };
@@ -5379,7 +5387,7 @@ function renderExpSummary() {
     box.innerHTML = `<div class="dash-tw"><table class="dash-table exp-sum-table" id="exp-sum-fixed-table"><thead><tr><th class="sup">סעיף</th><th>קטגוריה</th>${fheads}<th class="n">סה"כ</th></tr></thead><tbody>
       ${items.map(it => `<tr><td class="sup">${esc(it.label)}</td><td>${esc(it.cat||'')}</td>${fm.map(ym => cellOf(it, ym)).join('')}${drillCell(totIt(it), 'fixitem', expDrillKey(it.id||it.label, 'tot'))}</tr>`).join('')}
       </tbody><tfoot><tr><td class="sup">סה"כ</td><td></td>${fm.map(ym => drillCell(per[ym].total, 'fix', ym)).join('')}${drillCell(round2(fm.reduce((t,ym) => t + per[ym].total, 0)), 'fix', year)}</tr></tfoot></table></div>
-      <p class="dash-note">לפני מע"מ. «בחשבונית» – החשבונית מחליפה את ההערכה בסעיף הזה (לפי חודש הפעילות) ונספרת כאן פעם אחת, לא גם בהוצאות הכלליות. לעריכת הסעיפים: <button type="button" class="pf-link" onclick="goFixedCostsSettings()">הגדרות ← הוצאות קבועות</button>.</p>`;
+      <p class="dash-note">לפני מע"מ. «בחשבונית» – החשבונית מחליפה את ההערכה ונספרת כאן פעם אחת, לא גם בהוצאות הכלליות. בסעיף שנתי: הסכום הוא 1/12 מהחשבונית, לאורך 12 חודשים מתאריך הפעילות. לעריכת הסעיפים: <button type="button" class="pf-link" onclick="goFixedCostsSettings()">הגדרות ← הוצאות קבועות</button>.</p>`;
     return;
   }
   if (expSumKind === 'category') {
@@ -6058,13 +6066,17 @@ const DEFAULT_FIXED_COSTS = { workingDaysPerMonth: 26, items: [] };
 let FIXED_COSTS = JSON.parse(localStorage.getItem('tw_fixed_costs') || 'null') || JSON.parse(JSON.stringify(DEFAULT_FIXED_COSTS));
 
 // ---- הוצאות קבועות (7.3.8) ----
-// סעיף: { id, label, cat, amount, per:'month'|'year', inclVat, from:'YYYY-MM', to:'YYYY-MM'|'', match:'שם ספק', lagMonth, monthly (לפני מע"מ לחודש, לתאימות) }
+// סעיף: { id, label, cat, amount, per:'month'|'year', inclVat, from, to, match / suppliers, lagMonth, monthly }
 // סעיף ישן { label, monthly } נקרא כסכום חודשי לפני מע"מ שחל תמיד.
 function fcNormItem(i) {
   i = i || {};
   const hasAmt = i.amount !== undefined && i.amount !== null && i.amount !== '';
+  const suppliers = Array.isArray(i.suppliers)
+    ? i.suppliers.map(s => String(s||'').trim()).filter(Boolean)
+    : String(i.match||'').split(/[,،;|\n]/).map(s => s.trim()).filter(Boolean);
   return { id: i.id || '', label: String(i.label||''), cat: String(i.cat||''), amount: hasAmt ? (Number(i.amount)||0) : (Number(i.monthly)||0),
-    per: i.per === 'year' ? 'year' : 'month', inclVat: !!i.inclVat, from: /^\d{4}-\d{2}$/.test(i.from||'') ? i.from : '', to: /^\d{4}-\d{2}$/.test(i.to||'') ? i.to : '', match: String(i.match||''), lagMonth: !!i.lagMonth };
+    per: i.per === 'year' ? 'year' : 'month', inclVat: !!i.inclVat, from: /^\d{4}-\d{2}$/.test(i.from||'') ? i.from : '', to: /^\d{4}-\d{2}$/.test(i.to||'') ? i.to : '',
+    match: suppliers.join(', '), suppliers, lagMonth: !!i.lagMonth };
 }
 function fcItems() { return (FIXED_COSTS.items||[]).map(fcNormItem).filter(i => i.label.trim()); }
 function fcDays() { const d = parseFloat(FIXED_COSTS.workingDaysPerMonth); return d > 0 ? d : 26; }
@@ -6076,12 +6088,17 @@ function fcNetMonthly(i) {
   return round2(a);
 }
 function fcActiveIn(i, ym) { return (!i.from || ym >= i.from) && (!i.to || ym <= i.to); }
-function fcMatchTokens(i) { return String(i.match||'').split(/[,،;]/).map(t => expNorm(t)).filter(Boolean); }
-// סעיף "מוחלף בחשבונית": אם באותו חודש יש חשבונית (לא «התעלם») מהספק – החשבונית כבר בהוצאות והסעיף לא נספר
-function prevYm(ym) {
+function fcMatchTokens(i) {
+  i = i || {};
+  const raw = (i.suppliers && i.suppliers.length) ? i.suppliers.join(',') : (i.match || '');
+  return String(raw).split(/[,،;|\n]/).map(t => expNorm(t)).filter(Boolean);
+}
+function prevYm(ym) { return addYm(ym, -1); }
+function addYm(ym, n) {
   if (!/^\d{4}-\d{2}$/.test(ym||'')) return '';
-  let y = +ym.slice(0,4), m = +ym.slice(5,7) - 1;
-  if (m < 1) { m = 12; y--; }
+  let y = +ym.slice(0,4), m = +ym.slice(5,7) + (Number(n)||0);
+  while (m > 12) { m -= 12; y++; }
+  while (m < 1) { m += 12; y--; }
   return y + '-' + String(m).padStart(2,'0');
 }
 // חודש לסיכומי רווחיות והוצאות: אם לסעיף הקבוע של הספק מסומן «חודש קודם», החשבונית נספרת בחודש שלפני תאריכה. תאריך החשבונית עצמו לא משתנה (לשונית השיוך נשארת לפי התאריך).
@@ -6092,26 +6109,44 @@ function expFinanceMonthOf(e) {
   if (name && fcItems().some(i => i.lagMonth && fcMatchTokens(i).some(t => name.includes(t)))) return prevYm(ym);
   return ym;
 }
-function fcMatchingInvoices(i, ym) {
-  const toks = fcMatchTokens(i); if (!toks.length) return [];
-  return expCounted().filter(e => expFinanceMonthOf(e) === ym && toks.some(t => expNorm(e.supplier||'').includes(t)))
+function fcSupplierMatch(i, e) {
+  const toks = fcMatchTokens(i); if (!toks.length) return false;
+  const name = expNorm((e && e.supplier) || '');
+  return !!name && toks.some(t => name.includes(t));
+}
+function fcLinkedInvoices(i) {
+  return expCounted().filter(e => fcSupplierMatch(i, e))
     .sort((a,b) => (a.date||'').localeCompare(b.date||'') || String(a.number||'').localeCompare(String(b.number||''),'he'));
+}
+// סעיף שנתי: החשבונית מכסה 12 חודשים מתאריך הפעילות (או מהחודש הקודם אם סומן). סעיף חודשי: רק את חודש הפעילות.
+function fcCoverageMonths(i, e) {
+  const start = expFinanceMonthOf(e);
+  if (!start) return [];
+  if ((i && i.per) === 'year') {
+    const out = [];
+    for (let k = 0; k < 12; k++) out.push(addYm(start, k));
+    return out;
+  }
+  return [start];
+}
+function fcMatchingInvoices(i, ym) {
+  return fcLinkedInvoices(i).filter(e => fcCoverageMonths(i, e).indexOf(ym) >= 0);
 }
 function fcReplacedIn(i, ym) { return fcMatchingInvoices(i, ym)[0] || null; }
 function fcInvoiceNet(invs) { return round2((invs||[]).reduce((s,e) => s + expNet(e), 0)); }
-// חשבונית שמחליפה סעיף קבוע נספרת רק בסעיף (לא גם בהוצאות הכלליות / לפי ספק)
+function fcSpreadMonthly(invs) { return round2((invs||[]).reduce((s,e) => s + expNet(e)/12, 0)); }
+// חשבונית שמחליפה סעיף קבוע נספרת רק בסעיף (לא גם בהוצאות הכלליות / לפי ספק), גם אם היא מפוזרת על 12 חודשים
 function expAbsorbedByFixed(e) {
-  const ym = expFinanceMonthOf(e);
-  if (!ym) return false;
   const name = expNorm((e && e.supplier) || '');
   if (!name) return false;
-  return fcItems().some(i => fcActiveIn(i, ym) && fcMatchTokens(i).some(t => name.includes(t)));
+  return fcItems().some(i => fcMatchTokens(i).some(t => name.includes(t)));
 }
 function fcForMonth(ym) {
   const rows = fcItems().filter(i => fcActiveIn(i, ym)).map(i => {
     const invs = fcMatchingInvoices(i, ym);
-    const counted = invs.length ? fcInvoiceNet(invs) : fcNetMonthly(i);
-    return { item: i, net: fcNetMonthly(i), replaced: invs[0] || null, invoices: invs, counted };
+    const spread = (i.per === 'year' && invs.length > 0);
+    const counted = !invs.length ? fcNetMonthly(i) : (spread ? fcSpreadMonthly(invs) : fcInvoiceNet(invs));
+    return { item: i, net: fcNetMonthly(i), replaced: invs[0] || null, invoices: invs, counted, spread };
   });
   return { rows, total: round2(rows.reduce((t,r) => t + r.counted, 0)), standard: round2(rows.reduce((t,r) => t + r.net, 0)) };
 }
