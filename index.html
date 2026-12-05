@@ -421,6 +421,10 @@ body.preview-mode #preview-chrome .preview-actions { margin-bottom: 0; }
 .exp-amt.neg { color:#b91c1c; }
 .exp-amt-wrap { text-align:left; }
 .exp-amt-sub { display:block; font-size:11.5px; font-weight:500; color:#94a3b8; margin-top:1px; }
+.exp-row .amt { text-align:left; }
+.exp-mhead .mt small, .exp-tot-gross { font-weight:500; color:#64748b; font-size:12px; }
+#exp-f-net-preview, #exp-split-net { font-size:13.5px; color:#1a3a2a; margin-top:6px; }
+#exp-f-net-preview b, #exp-split-net b { font-weight:700; }
 a.btn { text-decoration:none; }
 .exp-sugg { margin:10px 0 8px; padding:8px 10px; border-radius:8px; background:#f0f9f4; font-size:13.5px; color:#14532d; }
 .exp-sugg.none { background:#fef3c7; color:#92400e; }
@@ -438,6 +442,17 @@ a.btn { text-decoration:none; }
 .exp-tot { margin-top:10px; padding:10px 12px; border-radius:8px; background:#f8fafc; font-size:14px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; font-weight:600; color:#1a3a2a; }
 .exp-topfilter { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; font-size:14px; color:#475569; font-weight:600; }
 .exp-topfilter select { width:auto; min-width:200px; max-width:100%; padding:8px 10px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:14px; background:white; }
+.exp-topfilter input[type=search] { flex:1 1 220px; min-width:180px; max-width:360px; padding:8px 10px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:14px; font-weight:500; background:white; }
+.exp-reassign { width:100%; max-width:100%; min-width:0; margin-top:4px; padding:5px 6px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:13px; background:white; }
+#dash-suppliers .dash-sup-tools { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+#dash-suppliers .dash-sup-tools input { flex:1 1 220px; min-width:180px; max-width:360px; padding:7px 10px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:14px; }
+#dash-sup-table th.sortable { cursor:pointer; }
+#dash-sup-table th.sorted { color:#1a3a2a; }
+#dash-sup-table td.sup, #dash-sup-table th.sup { position:sticky; inset-inline-start:0; background:white; z-index:1; }
+#dash-sup-table tfoot td.sup { background:#f8fafc; }
+.dash-jump { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+.dash-jump a { font-size:13px; font-weight:600; color:#1a3a2a; background:#f1f5f9; border-radius:999px; padding:6px 12px; text-decoration:none; }
+.dash-jump a:hover { background:#e2e8f0; }
 .exp-mhead { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:#f1f5f9; border-radius:8px; padding:7px 12px; margin:14px 0 8px; font-size:13.5px; color:#1a3a2a; }
 .exp-mhead:first-child { margin-top:0; }
 .exp-mhead .mn { font-weight:800; font-size:14.5px; } .exp-mhead .mc { color:#64748b; font-weight:500; } .exp-mhead .mt { font-weight:700; margin-inline-start:auto; }
@@ -843,7 +858,12 @@ a.btn { text-decoration:none; }
         <input type="file" id="exp-import-file" accept=".json,application/json" style="display:none" onchange="expImportFile(this)">
       </div>
     </div>
-    <div class="exp-topfilter"><label for="exp-f-month">📅 חודש (לפי תאריך החשבונית):</label><select id="exp-f-month" onchange="renderExpenses()"></select></div>
+    <div class="exp-topfilter">
+      <label for="exp-f-month">📅 חודש (לפי תאריך החשבונית):</label>
+      <select id="exp-f-month" onchange="renderExpenses()"></select>
+      <label for="exp-f-search">🔎 ספק:</label>
+      <input type="search" id="exp-f-search" placeholder="חיפוש לפי שם ספק, למשל א. ליבר" oninput="renderExpenses()" autocomplete="off">
+    </div>
     <div class="exp-sec pending" id="exp-pending-sec">
       <h3><span>⏳ ממתינות לשיוך <span id="exp-pending-count"></span></span><small id="exp-pending-sum"></small></h3>
       <div id="exp-pending-list"></div>
@@ -1395,19 +1415,20 @@ a.btn { text-decoration:none; }
     <h3 id="exp-modal-title">הוצאה חדשה</h3>
     <div id="exp-invoice-link"></div>
     <div class="form-grid" style="margin-bottom:10px">
-      <div class="form-group full"><label>ספק</label><input type="text" id="exp-f-supplier" list="exp-suppliers" placeholder="למשל: פולג סחר עץ"><datalist id="exp-suppliers"></datalist></div>
+      <div class="form-group full"><label>ספק</label><input type="text" id="exp-f-supplier" list="exp-suppliers" placeholder="למשל: פולג סחר עץ" oninput="expFormNetPreview()"><datalist id="exp-suppliers"></datalist></div>
       <div class="form-group"><label>תאריך</label><input type="date" id="exp-f-date"></div>
       <div class="form-group"><label>מספר חשבונית / קבלה</label><input type="text" id="exp-f-number" placeholder="אפשר להשאיר ריק"></div>
-      <div class="form-group"><label>סכום כולל מע"מ (₪)</label><input type="number" step="0.01" id="exp-f-total" oninput="expAutoVat()"></div>
-      <div class="form-group"><label>מזה מע"מ (₪)</label><input type="number" step="0.01" id="exp-f-vat"></div>
-      <div class="form-group full"><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input type="checkbox" id="exp-f-credit" style="width:auto"> חשבונית זיכוי (הסכום יירשם כשלילי)</label></div>
+      <div class="form-group"><label>סכום כולל מע"מ כפי שבחשבונית (₪)</label><input type="number" step="0.01" id="exp-f-total" oninput="expAutoVat();expFormNetPreview()"></div>
+      <div class="form-group"><label>מזה מע"מ (₪)</label><input type="number" step="0.01" id="exp-f-vat" oninput="expFormNetPreview()"></div>
+      <div class="form-group full" id="exp-f-net-preview"></div>
+      <div class="form-group full"><label style="display:flex;align-items:center;gap:8px;font-weight:500"><input type="checkbox" id="exp-f-credit" style="width:auto" onchange="expFormNetPreview()"> חשבונית זיכוי (הסכום יירשם כשלילי)</label></div>
       <div class="form-group full"><label>שיוך</label><select id="exp-f-assign" onchange="expAssignChanged()"></select></div>
       <div class="form-group full" id="exp-pcat-wrap" style="display:none"><label>סוג ההוצאה בפרויקט</label><select id="exp-f-pcat"></select></div>
       <div class="form-group full"><label>קבלה מצולמת (לא חובה)</label>
         <input type="file" id="exp-f-photo" accept="image/*" capture="environment" onchange="expPhotoPicked(this)">
         <img id="exp-photo-prev" class="exp-photo-prev" alt="">
       </div>
-      <div class="form-group full"><label>הערה</label><input type="text" id="exp-f-note"></div>
+      <div class="form-group full"><label>הערה</label><input type="text" id="exp-f-note" oninput="expFormNetPreview()"></div>
     </div>
     <div class="modal-actions" style="justify-content:space-between">
       <button class="btn btn-outline" id="exp-btn-del" style="color:#ef4444;border-color:#fca5a5" onclick="expDeleteCurrent()">🗑 מחק</button>
@@ -1425,8 +1446,9 @@ a.btn { text-decoration:none; }
     <p id="exp-split-sub"></p>
     <div class="form-grid" style="margin-bottom:12px">
       <div class="form-group full"><label>פרויקט ראשון</label><select id="exp-sp-a"></select></div>
-      <div class="form-group"><label>סכום (כולל מע"מ)</label><input type="number" step="0.01" id="exp-sp-amt" oninput="expSplitCalc()"></div>
-      <div class="form-group"><label>נשאר לפרויקט השני</label><input type="text" id="exp-sp-rest" disabled></div>
+      <div class="form-group"><label>סכום כולל מע"מ כפי שבחשבונית</label><input type="number" step="0.01" id="exp-sp-amt" oninput="expSplitCalc()"></div>
+      <div class="form-group"><label>נשאר לפרויקט השני (כולל מע"מ)</label><input type="text" id="exp-sp-rest" disabled></div>
+      <div class="form-group full" id="exp-split-net"></div>
       <div class="form-group full"><label>פרויקט שני</label><select id="exp-sp-b"></select></div>
       <div class="form-group full"><label>סוג</label><select id="exp-sp-cat"></select></div>
     </div>
@@ -1466,7 +1488,7 @@ a.btn { text-decoration:none; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.4';
+  window.TW_APP_VERSION = '7.3.5';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -4047,8 +4069,74 @@ function renderPayments() {
       </tbody><tfoot><tr><td>סה"כ</td><td class="n">${fmtS(dueSum)}</td><td class="n">${fmtS(paidSum)}</td><td class="n">${fmtS(balSum)}</td></tr></tfoot></table></div>` : '<p class="dash-empty">אין יתרות פתוחות 🎉</p>'}</div>`;
   const grand = `<div class="dash-grand"><small>סה"כ צפוי להיכנס (לפני מע"מ)</small><b>${fmtS(round2(openBal + doneBal))}</b>
     <span>יתרה בהזמנות פתוחות ${fmtS(openBal)} + יתרות שבוצעו ${fmtS(doneBal)}</span></div>`;
-  body.innerHTML = tMonth + tProj + t1 + t2 + grand;
+  const tSup = supplierFinanceHtml(fs);
+  const jump = `<nav class="dash-jump" aria-label="מעבר בלוח הבקרה">
+    <a href="#dash-month" onclick="event.preventDefault();document.getElementById('dash-month').scrollIntoView({behavior:'smooth',block:'start'})">חודשי ומצטבר</a>
+    <a href="#dash-suppliers" onclick="event.preventDefault();document.getElementById('dash-suppliers').scrollIntoView({behavior:'smooth',block:'start'})">ניתוח רווחיות לפי ספק</a>
+    <a href="#dash-projects" onclick="event.preventDefault();document.getElementById('dash-projects').scrollIntoView({behavior:'smooth',block:'start'})">רווח לפי פרויקט</a>
+  </nav>`;
+  body.innerHTML = jump + tMonth + tSup + tProj + t1 + t2 + grand;
   syncPeriodUI();
+  const qel = document.getElementById('dash-sup-q'); if (qel) qel.value = (window._dashSup && window._dashSup.q) || '';
+  filterSupplierTable();
+}
+function supplierFinance(months) {
+  const by = {};
+  (months||[]).forEach(()=>{});
+  expCounted().forEach(e => {
+    const ym = (e.date||'').slice(0,7);
+    if (months && months.length && ym && months.indexOf(ym) < 0) return;
+    const name = String(e.supplier||'').trim() || 'ללא ספק';
+    const k = expNorm(name) || name;
+    if (!by[k]) by[k] = { name, months:{}, tot:0 };
+    if (name.length > by[k].name.length) by[k].name = name;
+    const amt = expNet(e);
+    by[k].months[ym] = round2((by[k].months[ym]||0) + amt);
+    by[k].tot = round2(by[k].tot + amt);
+  });
+  const rows = Object.values(by);
+  const totMonths = {};
+  (months||[]).forEach(ym => { totMonths[ym] = round2(rows.reduce((s,r)=>s+(r.months[ym]||0),0)); });
+  const grand = round2(rows.reduce((s,r)=>s+r.tot,0));
+  return { months: months||[], rows, totMonths, grand };
+}
+function supplierFinanceHtml(fs) {
+  const months = (fs.rows||[]).map(r => r.ym);
+  const st = window._dashSup || (window._dashSup = { q:'', sort:'tot-desc' });
+  const data = supplierFinance(months);
+  const sort = st.sort || 'tot-desc';
+  data.rows.sort((a,b) => sort==='name' ? a.name.localeCompare(b.name,'he') : (sort==='tot-asc' ? a.tot-b.tot : b.tot-a.tot));
+  const cell = n => `<td class="n">${n?fmtS(n):'—'}</td>`;
+  const thSort = sort==='name' ? 'name' : 'tot';
+  const heads = data.months.map((ym,i) => `<th class="n">${esc((fs.rows[i]&&fs.rows[i].label)||expMonthLabel(ym))}</th>`).join('');
+  const body = data.rows.map(r => `<tr data-sup="${esc(expNorm(r.name))}"><td class="sup">${esc(r.name)}</td>${data.months.map(ym=>cell(r.months[ym]||0)).join('')}${cell(r.tot)}</tr>`).join('');
+  const foot = `<tr><td class="sup">סה"כ</td>${data.months.map(ym=>cell(data.totMonths[ym]||0)).join('')}${cell(data.grand)}</tr>`;
+  return `<div class="dash-sec" id="dash-suppliers"><h3><span>📈 ניתוח רווחיות — הוצאות לפי ספק</span><span style="font-size:13px;color:#64748b;font-weight:400">לפני מע"מ · ${data.rows.length} ספקים</span></h3>
+    <div class="dash-sup-tools">
+      <input type="search" id="dash-sup-q" placeholder="חיפוש ספק…" oninput="window._dashSup=window._dashSup||{};window._dashSup.q=this.value;filterSupplierTable()" autocomplete="off">
+      <span style="font-size:13px;color:#64748b">מיון לפי סה"כ או שם — לחצו על הכותרת</span>
+    </div>
+    ${data.rows.length ? `<div class="dash-tw"><table class="dash-table" id="dash-sup-table"><thead><tr>
+      <th class="sup sortable${thSort==='name'?' sorted':''}" onclick="sortSupplierTable('name')">ספק</th>
+      ${heads}
+      <th class="n sortable${thSort!=='name'?' sorted':''}" onclick="sortSupplierTable('tot')">סה"כ</th>
+    </tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>
+    <p class="dash-note">סכומים לפני מע"מ, לפי אותה כלל כמו בסיכום החודשי (הוצאות לפי תאריך החשבונית; «התעלם» לא נספר). שורת הסה"כ בכל חודש זהה לעמודת ההוצאות בטבלה החודשית. לחיצה על סה"כ ממיינת מהגדול לקטן (ושוב להפך).</p>`
+    : '<p class="dash-empty">אין הוצאות בתקופה שנבחרה</p>'}</div>`;
+}
+function filterSupplierTable() {
+  const q = expNorm(((window._dashSup||{}).q)||'');
+  const toks = q.split(' ').filter(Boolean);
+  document.querySelectorAll('#dash-sup-table tbody tr').forEach(tr => {
+    const hay = tr.getAttribute('data-sup') || '';
+    tr.style.display = !toks.length || toks.every(t => hay.includes(t)) ? '' : 'none';
+  });
+}
+function sortSupplierTable(which) {
+  const st = window._dashSup || (window._dashSup = { q:'', sort:'tot-desc' });
+  if (which === 'name') st.sort = 'name';
+  else st.sort = (st.sort === 'tot-desc') ? 'tot-asc' : 'tot-desc';
+  renderPayments();
 }
 
 // ---------- שלב הזמנה: פתוחה / בוצע / שולם במלואו ----------
@@ -5248,6 +5336,27 @@ function expNet(e) {
   if (e.vat === undefined || e.vat === null || e.vat === '' || isNaN(+e.vat)) return round2(t / 1.18);
   return round2(t - (+e.vat||0));
 }
+function expAmtCell(e) {
+  const net = expNet(e), gross = +e.total||0;
+  const neg = (net<0 || gross<0) ? ' neg' : '';
+  return `<div class="exp-amt-wrap"><div class="exp-amt${neg}">${expFmt(net)}</div><span class="exp-amt-sub">לפני מע"מ · כולל מע"מ ${expFmt(gross)}</span></div>`;
+}
+function expFormNetPreview() {
+  const el = document.getElementById('exp-f-net-preview'); if (!el) return;
+  const raw = parseFloat((document.getElementById('exp-f-total')||{}).value);
+  if (!isFinite(raw) || raw===0) { el.innerHTML = ''; return; }
+  const vatEl = document.getElementById('exp-f-vat');
+  const vatRaw = vatEl ? parseFloat(vatEl.value) : NaN;
+  const credit = !!(document.getElementById('exp-f-credit')||{}).checked;
+  const sign = credit ? -1 : 1;
+  const fake = {
+    total: sign * Math.abs(raw),
+    vat: isFinite(vatRaw) ? sign * Math.abs(vatRaw) : '',
+    supplier: (document.getElementById('exp-f-supplier')||{}).value || '',
+    note: (document.getElementById('exp-f-note')||{}).value || ''
+  };
+  el.innerHTML = 'לפני מע"מ (לחישוב מול ההכנסות): <b>' + expFmt(expNet(fake)) + '</b>';
+}
 // הוצאות שנספרות בסיכומים: לא נמחקו ולא סומנו "התעלם"
 function expCounted() { return expLive().filter(e => e.status !== 'ignored'); }
 // ---------- פרויקטים ----------
@@ -5268,7 +5377,7 @@ function expAssignOptions(selected, placeholder) {
   const p = expProjects();
   const opt = (v, t) => `<option value="${esc(v)}"${v===selected?' selected':''}>${esc(t)}</option>`;
   let h = placeholder ? `<option value="">${esc(placeholder)}</option>` : '';
-  if (p.orders.length) h += '<optgroup label="פרויקטים (הזמנות עבודה)">' + p.orders.map(q => opt('p:'+q.number, expProjLabel(q.number) + (orderStage(q)!=='open' ? ' (בוצע)' : ''))).join('') + '</optgroup>';
+  if (p.orders.length) h += '<optgroup label="פרויקטים (הזמנות עבודה)">' + p.orders.map(q => opt('p:'+q.number, expProjLabel(q.number) + (orderStage(q)==='open' ? '' : (orderStage(q)==='paid' ? ' (שולם)' : ' (בוצע)')))).join('') + '</optgroup>';
   // רק הזמנות עבודה: לא קונים חומרים להצעה שלא הפכה להזמנה. שיוך קיים להצעה (אם יש) עדיין מוצג
   if (selected && selected.startsWith('p:') && !p.orders.some(q => 'p:'+q.number === selected)) h += '<optgroup label="שיוך קיים (לא הזמנת עבודה)">' + opt(selected, expProjLabel(selected.slice(2))) + '</optgroup>';
   const keep = (selected && selected.startsWith('g:')) ? selected.slice(2) : '';
@@ -5332,7 +5441,7 @@ function expSuggText(s) {
 // ---------- שיוך ----------
 function expSetAssign(id, assign) {
   const e = expenses.find(x => x.id === id); if (!e) return;
-  e.assign = assign; e.status = 'assigned'; e.assignedAt = Date.now(); delete e.auto;
+  e.assign = assign; e.status = 'assigned'; e.assignedAt = Date.now(); delete e.auto; delete e.ignoredAt;
   if (assign.kind === 'general') expLearnRule(e); // רק הוצאה כללית לומדת כלל. שיוך לפרויקט לא
   expSave(); renderExpenses(); refreshExpPanelIfPreview();
 }
@@ -5348,6 +5457,7 @@ function expPick(id, val) {
   const e = expenses.find(x => x.id === id); if (!e) return;
   if (val === 'newcat') { expCatPrompt({ type:'assign', id }); return; }
   if (val === 'split') { expOpenSplit(id); return; }
+  if (val === 'unassign') { expUnassign(id); toast('חזרה לממתינות לשיוך'); return; }
   if (val.startsWith('g:')) { expSetAssign(id, { kind:'general', cat: val.slice(2) }); toast('שויך ✓'); return; }
   if (val.startsWith('p:')) {
     const s = expSuggest(e);
@@ -5377,7 +5487,8 @@ function expAssignLabel(e) {
   const autoChip = e.auto ? ' <span class="exp-chip auto" title="שויכה לפי כלל הספק. אפשר לשנות בעריכה">שויך אוטומטית</span>' : '';
   if (a.kind === 'general') return `<span class="exp-chip gen">כללית</span> ${esc(a.cat||'')}${autoChip}`;
   const parts = (a.parts||[]);
-  return parts.map(p => `<span class="exp-chip">${esc(p.number)}</span> ${esc((quotes.find(q=>q.number===p.number)||{}).clientName||'')}${parts.length>1?` <small>(${expFmt(p.amount)})</small>`:''}`).join('<br>') + `<small>${esc(a.cat||'')}${parts.length>1?' · פוצל':''}</small>`;
+  const ratio = e.total ? (expNet(e) / e.total) : 1;
+  return parts.map(p => `<span class="exp-chip">${esc(p.number)}</span> ${esc((quotes.find(q=>q.number===p.number)||{}).clientName||'')}${parts.length>1?` <small>(${expFmt(round2((+p.amount||0)*ratio))} לפני מע"מ)</small>`:''}`).join('<br>') + `<small>${esc(a.cat||'')}${parts.length>1?' · פוצל':''}</small>`;
 }
 // ---------- סכום הוצאות להזמנה ----------
 function expForProject(num) {
@@ -5404,7 +5515,7 @@ function renderExpensesPanel(q) {
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:8px">
       <div><div class="big">${expFmt(t.net)}</div><small style="color:#64748b">לפני מע"מ · כולל מע"מ: ${expFmt(t.gross)}</small></div>
       <button class="btn btn-outline btn-sm" onclick="expShowProject('${esc(q.number)}')">פתח במסך הוצאות</button>
-    </div>` + (t.rows.length ? t.rows.map(r => `<div class="row"><span>${fmtDate(r.e.date)} · ${esc(r.e.supplier)} <small style="color:#94a3b8">${esc(r.cat||'')}</small></span><span>${expFmt(r.gross)}</span></div>`).join('')
+    </div>` + (t.rows.length ? t.rows.map(r => `<div class="row"><span>${fmtDate(r.e.date)} · ${esc(r.e.supplier)} <small style="color:#94a3b8">${esc(r.cat||'')}</small></span><span>${expFmt(r.net)} <small style="color:#94a3b8">לפני מע"מ · כולל ${expFmt(r.gross)}</small></span></div>`).join('')
       : '<div class="exp-empty" style="padding:8px">עוד לא שויכו הוצאות להזמנה הזו</div>');
 }
 function refreshExpPanelIfPreview() {
@@ -5414,7 +5525,7 @@ function refreshExpPanelIfPreview() {
 function expLineForList(q) {
   if (!isOrderLike(q.status)) return '';
   const t = expForProject(q.number); if (!t.rows.length) return '';
-  return `<small class="exp-line">הוצאות: ${expFmt(t.net)}</small>`;
+  return `<small class="exp-line">הוצאות: ${expFmt(t.net)} לפני מע"מ</small>`;
 }
 // ---------- מסך הוצאות ----------
 function showExpenses() {
@@ -5439,8 +5550,26 @@ function expGroupByMonth(list) {
     .map(m => ({ m, label: m ? expMonthLabel(m) : 'ללא תאריך', items: g[m].slice().sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1) }));
 }
 function expMonthHead(g) {
-  const sum = g.items.reduce((t,e) => t + (+e.total||0), 0);
-  return `<div class="exp-mhead" data-month="${g.m}"><span class="mn">${g.label}</span><span class="mc">${g.items.length} ${g.items.length===1?'הוצאה':'הוצאות'}</span><span class="mt">${expFmt(sum)}</span></div>`;
+  const gross = g.items.reduce((t,e) => t + (+e.total||0), 0);
+  const net = g.items.reduce((t,e) => t + expNet(e), 0);
+  return `<div class="exp-mhead" data-month="${g.m}"><span class="mn">${g.label}</span><span class="mc">${g.items.length} ${g.items.length===1?'הוצאה':'הוצאות'}</span><span class="mt">${expFmt(net)} <small>לפני מע"מ · כולל מע"מ ${expFmt(gross)}</small></span></div>`;
+}
+function expCurrentAssignVal(e) {
+  if (!e || !e.assign) return '';
+  if (e.assign.kind === 'general') return 'g:' + (e.assign.cat||'');
+  if (e.assign.kind === 'project' && (e.assign.parts||[]).length === 1) return 'p:' + e.assign.parts[0].number;
+  return '';
+}
+function expAssignSelect(e, placeholder) {
+  const sel = expCurrentAssignVal(e);
+  const ph = sel ? '' : (placeholder || 'בחר שיוך…');
+  const un = e.status === 'assigned' ? '<option value="unassign">↩ בטל שיוך (ממתין)</option>' : '';
+  return `<select class="exp-reassign" aria-label="שיוך" onchange="expPick('${e.id}',this.value)">${expAssignOptions(sel, ph)}<option value="split">✂ פיצול בין שני פרויקטים…</option>${un}</select>`;
+}
+function expMatchesSupplierQ(e, q) {
+  if (!q) return true;
+  const hay = expNorm((e.supplier||'') + ' ' + (e.number||''));
+  return expNorm(q).split(' ').filter(Boolean).every(tok => hay.includes(tok));
 }
 function renderExpenses() {
   expUpdateBadge();
@@ -5451,12 +5580,15 @@ function renderExpenses() {
   mSel.innerHTML = '<option value="">כל החודשים</option>' + months.map(m => `<option value="${m}">${expMonthLabel(m)} (${live.filter(e => expMonthOf(e)===m).length})</option>`).join('');
   if (months.includes(curM)) mSel.value = curM;
   const fm = mSel.value;
+  const fq = (document.getElementById('exp-f-search')||{}).value || '';
   const inM = e => !fm || expMonthOf(e) === fm;
+  const inQ = e => expMatchesSupplierQ(e, fq);
+  const vis = e => inM(e) && inQ(e);
   // ממתינות
   const pendAll = expPendingList();
-  const pend = pendAll.filter(inM);
-  document.getElementById('exp-pending-count').textContent = pendAll.length ? '(' + (fm ? pend.length + ' מתוך ' + pendAll.length : pendAll.length) + ')' : '';
-  document.getElementById('exp-pending-sum').innerHTML = pend.length ? 'סה"כ ' + expFmt(pend.reduce((s,e)=>s+(+e.total||0),0)) : '';
+  const pend = pendAll.filter(vis);
+  document.getElementById('exp-pending-count').textContent = pendAll.length ? '(' + ((fm||fq) ? pend.length + ' מתוך ' + pendAll.length : pendAll.length) + ')' : '';
+  document.getElementById('exp-pending-sum').innerHTML = pend.length ? 'סה"כ ' + expFmt(pend.reduce((s,e)=>s+expNet(e),0)) + ' לפני מע"מ' : '';
   document.getElementById('exp-pending-sec').style.display = pend.length ? '' : 'none';
   const pendCard = e => {
     const s = expSuggest(e);
@@ -5466,7 +5598,7 @@ function renderExpenses() {
       <div class="top">
         <div><div class="sup">${esc(e.supplier)} ${e.isCredit||e.total<0?'<span class="exp-chip credit">זיכוי</span>':''}</div>
           <div class="meta">${fmtDate(e.date)}${e.number?' · חשבונית '+esc(e.number):''}${e.source==='manual'?' · הוזן ידנית':''}</div></div>
-        <div class="exp-amt-wrap"><div class="exp-amt${e.total<0?' neg':''}">${expFmt(e.total)}</div><span class="exp-amt-sub">כולל מע"מ${e.vat?' · מע"מ '+expFmt(e.vat):''}</span></div>
+        ${expAmtCell(e)}
       </div>
       <div class="exp-sugg${full?'':' none'}">${full ? '💡 מוצע: <b>'+esc(txt)+'</b>' : '💡 אין הצעה מלאה'+(txt?': '+esc(txt):'')}<small>${esc(s.why)}</small></div>
       <div class="exp-actions">
@@ -5487,14 +5619,14 @@ function renderExpenses() {
   pSel.innerHTML = '<option value="">כל הפרויקטים</option><option value="g">הוצאות כלליות בלבד</option>' + [...nums].sort().reverse().map(n => `<option value="p:${esc(n)}">${esc(expProjLabel(n))}</option>`).join('');
   if (curP === 'g' || [...nums].some(n => 'p:'+n === curP)) pSel.value = curP;
   const fp = pSel.value;
-  const list = assigned.filter(e => inM(e) && (!fp || (fp==='g' ? e.assign.kind==='general' : (e.assign.kind==='project' && (e.assign.parts||[]).some(p => 'p:'+p.number === fp)))));
+  const list = assigned.filter(e => vis(e) && (!fp || (fp==='g' ? e.assign.kind==='general' : (e.assign.kind==='project' && (e.assign.parts||[]).some(p => 'p:'+p.number === fp)))));
   const box = document.getElementById('exp-assigned-list'), tot = document.getElementById('exp-assigned-tot');
   if (!list.length) { box.innerHTML = '<div class="exp-empty">' + (assigned.length ? 'אין הוצאות בסינון הזה' : 'עוד אין הוצאות ששויכו') + '</div>'; tot.style.display = 'none'; }
   else {
-    box.innerHTML = expGroupByMonth(list).map(g => expMonthHead(g) + g.items.map(e => `<div class="exp-row">
-      <div class="sup">${esc(e.supplier)}<small>${fmtDate(e.date)}${e.number?' · '+esc(e.number):''}</small></div>
-      <div class="asg">${expAssignLabel(e)}</div>
-      <div class="amt exp-amt${e.total<0?' neg':''}">${expFmt(e.total)}</div>
+    box.innerHTML = expGroupByMonth(list).map(g => expMonthHead(g) + g.items.map(e => `<div class="exp-row" data-exp="${e.id}">
+      <div class="sup">${esc(e.supplier)}<small>${fmtDate(e.date)}${e.number?' · '+esc(e.number):''}${e.source==='excel'?' · מהאקסל':''}${e.source==='import'?' · מחשבונית':''}</small></div>
+      <div class="asg">${expAssignLabel(e)}${expAssignSelect(e, 'שנה שיוך…')}</div>
+      <div class="amt">${expAmtCell(e)}</div>
       <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap">
         ${expInvoiceLink(e, '📄', 'btn btn-outline btn-sm btn-icon', 'פתח בחשבון דרייב של החברה')}
         ${e.photoUrl ? `<a class="btn btn-outline btn-sm btn-icon" title="קבלה מצולמת" href="${esc(e.photoUrl)}" target="_blank" rel="noopener">📷</a>` : ''}
@@ -5502,24 +5634,25 @@ function renderExpenses() {
       </div></div>`).join('')).join('');
     const gross = list.reduce((s,e)=>s+(+e.total||0),0), net = list.reduce((s,e)=>s+expNet(e),0);
     const byCat = {};
-    list.filter(e => e.assign && e.assign.kind==='general').forEach(e => { const c=e.assign.cat||'אחר'; byCat[c]=(byCat[c]||0)+(+e.total||0); });
-    const catHtml = Object.keys(byCat).sort((a,b)=>byCat[b]-byCat[a]).map(c => `<span><b>${esc(c)}</b> ${expFmt(byCat[c])}</span>`).join('');
-    tot.style.display = ''; tot.innerHTML = `<span>${list.length} הוצאות</span><span>סה"כ ${expFmt(net)} לפני מע"מ</span><span>${expFmt(gross)} כולל מע"מ</span>` + (catHtml?`<div class="exp-cat-breaks">${catHtml}</div>`:'');
+    list.filter(e => e.assign && e.assign.kind==='general').forEach(e => { const c=e.assign.cat||'אחר'; byCat[c]=(byCat[c]||0)+expNet(e); });
+    const catHtml = Object.keys(byCat).sort((a,b)=>byCat[b]-byCat[a]).map(c => `<span><b>${esc(c)}</b> ${expFmt(byCat[c])} <small>לפני מע"מ</small></span>`).join('');
+    tot.style.display = ''; tot.innerHTML = `<span>${list.length} הוצאות</span><span>סה"כ ${expFmt(net)} לפני מע"מ</span><span class="exp-tot-gross">כולל מע"מ ${expFmt(gross)}</span>` + (catHtml?`<div class="exp-cat-breaks">${catHtml}</div>`:'');
   }
   // התעלמתי: קטע מכווץ בתחתית, אפשר לשחזר
   const ignAll = live.filter(e => e.status === 'ignored');
-  const ign = ignAll.filter(inM);
+  const ign = ignAll.filter(vis);
   const ignSec = document.getElementById('exp-ignored-sec');
   ignSec.style.display = ignAll.length ? '' : 'none';
-  document.getElementById('exp-ignored-count').textContent = ignAll.length ? '(' + (fm ? ign.length + ' מתוך ' + ignAll.length : ignAll.length) + ')' : '';
-  document.getElementById('exp-ignored-list').innerHTML = ign.length ? expGroupByMonth(ign).map(g => expMonthHead(g) + g.items.map(e => `<div class="exp-row ign">
+  document.getElementById('exp-ignored-count').textContent = ignAll.length ? '(' + ((fm||fq) ? ign.length + ' מתוך ' + ignAll.length : ignAll.length) + ')' : '';
+  document.getElementById('exp-ignored-list').innerHTML = ign.length ? expGroupByMonth(ign).map(g => expMonthHead(g) + g.items.map(e => `<div class="exp-row ign" data-exp="${e.id}">
       <div class="sup">${esc(e.supplier)}<small>${fmtDate(e.date)}${e.number?' · חשבונית '+esc(e.number):''}</small></div>
-      <div class="asg"><span class="exp-chip">התעלמת</span></div>
-      <div class="amt exp-amt${e.total<0?' neg':''}">${expFmt(e.total)}</div>
+      <div class="asg"><span class="exp-chip">התעלמת</span>${expAssignSelect(e, 'שייך עכשיו…')}</div>
+      <div class="amt">${expAmtCell(e)}</div>
       <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap">
         ${expInvoiceLink(e, '📄', 'btn btn-outline btn-sm btn-icon', 'פתח בחשבון דרייב של החברה')}
         <button class="btn btn-outline btn-sm" title="להחזיר לממתינות לשיוך" onclick="expRestore('${e.id}')">↩ שחזר</button>
-      </div></div>`).join('')).join('') : '<div class="exp-empty">אין הוצאות שהתעלמת מהן בחודש הזה</div>';
+        <button class="btn btn-outline btn-sm btn-icon" title="עריכה" onclick="expOpenEdit('${e.id}')">✏</button>
+      </div></div>`).join('')).join('') : '<div class="exp-empty">אין הוצאות שהתעלמת מהן בסינון הזה</div>';
   renderExpRules();
 }
 // ---------- הוספה / עריכה ----------
@@ -5557,7 +5690,7 @@ function expOpenEdit(id, photo) {
   document.getElementById('exp-f-date').value = e ? e.date : today();
   document.getElementById('exp-f-number').value = e ? e.number : '';
   document.getElementById('exp-f-total').value = e ? Math.abs(e.total) : '';
-  const v = document.getElementById('exp-f-vat'); v.value = e ? Math.abs(e.vat||0) : ''; v.dataset.touched = e ? '1' : ''; v.oninput = () => { v.dataset.touched = '1'; };
+  const v = document.getElementById('exp-f-vat'); v.value = e ? Math.abs(e.vat||0) : ''; v.dataset.touched = e ? '1' : ''; v.oninput = () => { v.dataset.touched = '1'; expFormNetPreview(); };
   document.getElementById('exp-f-credit').checked = e ? (e.total < 0 || !!e.isCredit) : false;
   document.getElementById('exp-f-note').value = e ? (e.note||'') : '';
   document.getElementById('exp-f-photo').value = ''; document.getElementById('exp-photo-prev').style.display = 'none';
@@ -5572,6 +5705,7 @@ function expOpenEdit(id, photo) {
   document.getElementById('exp-btn-del').style.display = e ? '' : 'none';
   const inv = document.getElementById('exp-invoice-link');
   if (inv) inv.innerHTML = e && expInvoiceHref(e) ? expInvoiceLink(e, '📄 פתח חשבונית בחשבון דרייב של החברה', 'btn btn-outline', '') : '';
+  expFormNetPreview();
   openModal('modal-exp');
   if (photo) setTimeout(() => document.getElementById('exp-f-photo').click(), 150);
 }
@@ -5633,7 +5767,13 @@ function expOpenSplit(id) {
 function expSplitCalc() {
   const e = expenses.find(x => x.id === expSplitId); if (!e) return;
   const a = parseFloat(document.getElementById('exp-sp-amt').value) || 0;
-  document.getElementById('exp-sp-rest').value = (Math.round((e.total - a) * 100) / 100).toFixed(2);
+  const rest = Math.round((e.total - a) * 100) / 100;
+  document.getElementById('exp-sp-rest').value = rest.toFixed(2);
+  const hint = document.getElementById('exp-split-net');
+  if (hint) {
+    const ratio = e.total ? (expNet(e) / e.total) : 1;
+    hint.innerHTML = 'לפני מע"מ: פרויקט ראשון <b>' + expFmt(round2(a*ratio)) + '</b> · שני <b>' + expFmt(round2(rest*ratio)) + '</b>';
+  }
 }
 function expSplitSave() {
   const e = expenses.find(x => x.id === expSplitId); if (!e) return;
