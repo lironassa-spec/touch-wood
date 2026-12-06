@@ -519,16 +519,33 @@ a.btn { text-decoration:none; }
 .pf-margin-pair .neg b { color:#b91c1c; }
 .pf-margin-pair .pos b { color:#166534; }
 .dash-tile.pf-margin-tile { border-right-color:#1a3a2a; }
-#pf-month-table th.n.pf-has-margin { white-space:normal; min-width:7.2em; vertical-align:bottom; }
-#pf-month-table th.n .pf-th-margin { display:block; font-size:12.5px; font-weight:800; margin-top:2px; color:#166534; }
-#pf-month-table th.n .pf-th-margin.neg { color:#b91c1c; }
-#pf-month-table th.n .pf-th-margin.na { color:#94a3b8; font-weight:700; }
-#pf-month-table th.n .pf-th-range { display:block; font-size:10.5px; font-weight:600; color:#64748b; }
-.pf-margin { display:inline-block; margin-inline-start:6px; font-size:11.5px; font-weight:800; color:#166534; }
-.pf-margin.neg { color:#b91c1c; }
-.pf-margin.na, .pf-margin.open { color:#94a3b8; font-weight:700; }
+#pf-month-table { font-size:15.5px; }
+#pf-month-table thead tr:first-child th { font-size:12.5px; font-weight:700; color:#475569; }
+#pf-month-table td.n { vertical-align:top; }
+#pf-month-table .pf-amt { display:inline-block; font-size:15.5px; font-weight:700; line-height:1.25; font-variant-numeric:tabular-nums; }
+#pf-month-table td.n.neg .pf-amt, #pf-month-table td.n.neg { color:#b91c1c; }
+#pf-month-table td.n.pos .pf-amt { color:#166534; }
+#pf-month-table .pf-margin { display:block; width:fit-content; max-width:100%; margin:3px 0 0; font-size:13px; font-weight:700; line-height:1.2; color:#2f7d55; letter-spacing:0.01em; }
+#pf-month-table .pf-margin.dash-drill { border-bottom:1px dotted #86a894; }
+#pf-month-table .pf-margin.neg { color:#c0392b; }
+#pf-month-table .pf-margin.na, #pf-month-table .pf-margin.open { color:#94a3b8; font-weight:650; }
+#pf-month-table td.dash-drill { border-bottom-color:#f1f5f9; }
+#pf-month-table .pf-amt { border-bottom:1px dotted #94a3b8; }
+#pf-month-table thead tr.pf-closed-head th,
+#pf-month-table thead tr.pf-closed-head td {
+  background:#f0fdf4; color:#1a3a2a; font-weight:800; font-size:15.5px;
+  border-bottom:2px solid #86c99a; vertical-align:top; padding-top:10px; padding-bottom:11px;
+}
+#pf-month-table thead tr.pf-closed-head .pf-amt { font-size:16px; }
+#pf-month-table thead tr.pf-closed-head .pf-margin { font-size:13.5px; }
+#pf-month-table thead tr.pf-closed-head th { text-align:right; white-space:normal; min-width:6.5em; }
 tr.pf-open-row td { color:#64748b; }
-.dash-table tfoot tr.pf-closed-foot td { background:#f0fdf4; }
+#pf-month-table tr.pf-open-row .pf-amt { color:#64748b; border-bottom-color:#cbd5e1; }
+@media (max-width: 560px) {
+  #pf-month-table { font-size:14.5px; }
+  #pf-month-table .pf-amt, #pf-month-table thead tr.pf-closed-head .pf-amt { font-size:14.5px; }
+  #pf-month-table .pf-margin, #pf-month-table thead tr.pf-closed-head .pf-margin { font-size:12.5px; }
+}
 .pf-rate { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; margin:0 0 14px; font-size:13.5px; color:#334155; display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; }
 .pf-rate b { color:#1a3a2a; }
 .pf-rate a, .pf-link { color:#1a3a2a; font-weight:700; text-decoration:underline; cursor:pointer; background:none; border:0; font-family:inherit; font-size:inherit; padding:0; }
@@ -2122,7 +2139,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.6.0';
+  window.TW_APP_VERSION = '7.6.1';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -5630,7 +5647,8 @@ function drillCell(n, kind, key, opt) {
       extra = `<span class="pf-margin dash-drill ${mcls}" data-drill="${esc(mkind)}" data-key="${esc(mkey)}" data-amt="${ratio}" onclick="event.stopPropagation();openDashDrill(this)" title="${esc(mtitle)}">${fmtPct(profit, inc)}</span>`;
     }
   }
-  return `<td class="${cls}" data-drill="${esc(kind)}" data-key="${esc(key || '')}" data-amt="${nOk}" onclick="event.stopPropagation();openDashDrill(this)" title="${esc(title)}">${shown}${extra}</td>`;
+  const body = mg ? (`<span class="pf-amt">${shown}</span>` + extra) : shown;
+  return `<td class="${cls}" data-drill="${esc(kind)}" data-key="${esc(key || '')}" data-amt="${nOk}" onclick="event.stopPropagation();openDashDrill(this)" title="${esc(title)}">${body}</td>`;
 }
 function drillTile(kind, key, n, label, extra, id, cls) {
   const nOk = +n || 0;
@@ -6357,13 +6375,6 @@ function pfClosedKey(year, rows) {
   }
   return 'ytd:' + end;
 }
-function pfThMargin(kind, key, profit, inc, rangeLbl) {
-  if (!rangeLbl || !key) return '';
-  const ratio = inc ? profit / inc : 0;
-  const cls = !inc ? 'na' : (profit < 0 ? 'neg' : 'pos');
-  const title = inc ? (rangeLbl + ' = רווח ÷ הכנסות = ' + fmtPct(profit, inc) + ' · לחצו לפירוט') : (rangeLbl + ': אין הכנסות, השיעור אינו מוגדר');
-  return `<span class="pf-th-margin dash-drill ${cls}" data-drill="${esc(kind)}" data-key="${esc(key)}" data-amt="${ratio}" onclick="event.stopPropagation();openDashDrill(this)" title="${esc(title)}">${fmtPct(profit, inc)}</span><span class="pf-th-range">${esc(rangeLbl)}</span>`;
-}
 function renderProfitView(year, fs) {
   const yearLbl = year==='all' ? 'כל השנים' : year;
   const T = fs.tot;
@@ -6382,20 +6393,16 @@ function renderProfitView(year, fs) {
   const rangeLbl = pfClosedRangeLabel(year, closedRows);
   const closedKey = pfClosedKey(year, closedRows);
   const hasOpen = fs.rows.some(r => r.ym === cur);
-  const thG = pfThMargin('gpct', closedKey, C.gross, C.inc, rangeLbl);
-  const thO = pfThMargin('opct', closedKey, C.opProfit, C.inc, rangeLbl);
-  const thN = pfThMargin('npct', closedKey, C.profit, C.inc, rangeLbl);
   const rateBox = `<div class="pf-rate" id="pf-rate"><span>הוצאות קבועות לחודש: <b class="dash-drill" data-drill="fixstd" data-key="${cur}" data-amt="${stdMonth}" onclick="openDashDrill(this)" title="לחצו לפירוט">${fmtS(stdMonth)}</b></span><span>÷ ${String(fcDays())} ימי צוות בחודש = <b class="dash-drill" data-drill="rate" data-key="${cur}" data-amt="${rate}" onclick="openDashDrill(this)" title="לחצו לפירוט">${fmtS(rate)}</b> עלות קבועה ליום צוות</span><button type="button" class="pf-link" onclick="goFixedCostsSettings()">עריכה בהגדרות</button></div>`;
-  const closedFoot = (closedRows.length && hasOpen) ? `<tr class="pf-closed-foot"><td>${esc(rangeLbl)}</td>${drillCell(C.inc,'inc',closedKey)}${drillCell(C.direct,'direct',closedKey)}${drillCell(C.gross,'gross',closedKey,{margin:{kind:'gpct',inc:C.inc}})}${drillCell(C.gen,'gen',closedKey)}${drillCell(C.fix,'fix',closedKey)}${drillCell(C.opProfit,'opprofit',closedKey,{pos:true,margin:{kind:'opct',inc:C.inc}})}${drillCell(C.fin,'fin',closedKey)}${drillCell(C.profit,'profit',closedKey,{strong:true,pos:true,margin:{kind:'npct',inc:C.inc}})}${drillCell(C.days,'days',closedKey,{fmt:'days'})}${drillCell(C.days>0?round2(C.profit/C.days):0,'perday',closedKey)}${drillCell(closedRows[closedRows.length-1].cProfit,'cprofit','ytd:'+closedRows[closedRows.length-1].ym,{strong:true,pos:true})}</tr>` : '';
-  const totMargin = (!hasOpen && closedRows.length) ? { inc: T.inc } : null;
+  const closedHead = closedRows.length ? `<tr class="pf-closed-head"><th scope="row">${esc(rangeLbl)}</th>${drillCell(C.inc,'inc',closedKey)}${drillCell(C.direct,'direct',closedKey)}${drillCell(C.gross,'gross',closedKey,{margin:{kind:'gpct',inc:C.inc}})}${drillCell(C.gen,'gen',closedKey)}${drillCell(C.fix,'fix',closedKey)}${drillCell(C.opProfit,'opprofit',closedKey,{pos:true,margin:{kind:'opct',inc:C.inc}})}${drillCell(C.fin,'fin',closedKey)}${drillCell(C.profit,'profit',closedKey,{strong:true,pos:true,margin:{kind:'npct',inc:C.inc}})}${drillCell(C.days,'days',closedKey,{fmt:'days'})}${drillCell(C.days>0?round2(C.profit/C.days):0,'perday',closedKey)}${drillCell(closedRows[closedRows.length-1].cProfit,'cprofit','ytd:'+closedRows[closedRows.length-1].ym,{strong:true,pos:true})}</tr>` : '';
   const totKey = year==='all'?'all':String(year);
-  const totLabel = (hasOpen && closedRows.length) ? 'סה"כ כולל החודש הנוכחי' : 'סה"כ';
-  const tMonth = `<div class="dash-sec" id="pf-month"><h3><span>רווח נקי חודשי ומצטבר</span><span class="dash-sub">${rangeLbl ? ('שיעורי הרווח ליד הסכום · שנתי לפי ' + rangeLbl + ' (בלי החודש הפתוח)') : 'שיעורי הרווח ליד הסכום, לחודשים שכבר נסגרו'}</span></h3>
+  const totFoot = (hasOpen && closedRows.length) ? `<tfoot><tr><td>סה"כ כולל החודש הנוכחי</td>${drillCell(T.inc,'inc',totKey)}${drillCell(T.direct,'direct',totKey)}${drillCell(T.gross,'gross',totKey)}${drillCell(T.gen,'gen',totKey)}${drillCell(T.fix,'fix',totKey)}${drillCell(T.opProfit,'opprofit',totKey,{pos:true})}${drillCell(T.fin,'fin',totKey)}${drillCell(T.profit,'profit',totKey,{strong:true,pos:true})}${drillCell(T.days,'days',totKey,{fmt:'days'})}${drillCell(perDay,'perday',totKey)}${drillCell(T.cProfit,'cprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{strong:true,pos:true})}</tr></tfoot>` : '';
+  const tMonth = `<div class="dash-sec" id="pf-month"><h3><span>רווח נקי חודשי ומצטבר</span><span class="dash-sub">${rangeLbl ? ('שיעור הרווח מתחת לסכום · שנתי בשורה ' + rangeLbl + ' (בלי החודש הפתוח)') : 'שיעור הרווח מתחת לסכום, לחודשים שכבר נסגרו'}</span></h3>
     ${fs.rows.length ? `<div class="dash-tw"><table class="dash-table" id="pf-month-table"><thead><tr>
-      <th>חודש</th><th class="n">הכנסות</th><th class="n">עלות ישירה</th><th class="n pf-has-margin">רווח גולמי${thG}</th><th class="n">הוצאות כלליות</th><th class="n">הוצאות קבועות</th><th class="n pf-has-margin">רווח תפעולי${thO}</th><th class="n">מימון</th><th class="n pf-has-margin">רווח נקי${thN}</th><th class="n">ימי צוות</th><th class="n">נקי ליום</th><th class="n">נקי מצטבר</th></tr></thead><tbody>
+      <th>חודש</th><th class="n">הכנסות</th><th class="n">עלות ישירה</th><th class="n">רווח גולמי</th><th class="n">הוצאות כלליות</th><th class="n">הוצאות קבועות</th><th class="n">רווח תפעולי</th><th class="n">מימון</th><th class="n">רווח נקי</th><th class="n">ימי צוות</th><th class="n">נקי ליום</th><th class="n">נקי מצטבר</th></tr>${closedHead}</thead><tbody>
       ${fs.rows.map(r => { const open = r.ym===cur; return `<tr data-ym="${r.ym}" class="${open?'pf-open-row':''}"><td>${esc(r.label)}${open?' <span class="pf-miss" title="החודש עוד לא הסתיים, שיעורי הרווח יוצגו כשייסגר">חודש פתוח</span>':''}</td>${drillCell(r.inc,'inc',r.ym)}${drillCell(r.direct,'direct',r.ym)}${drillCell(r.gross,'gross',r.ym,{margin:{kind:'gpct',inc:r.inc,open}})}${drillCell(r.gen,'gen',r.ym)}${drillCell(r.fix,'fix',r.ym)}${drillCell(r.opProfit,'opprofit',r.ym,{pos:true,margin:{kind:'opct',inc:r.inc,open}})}${drillCell(r.fin,'fin',r.ym)}${drillCell(r.profit,'profit',r.ym,{strong:true,pos:true,margin:{kind:'npct',inc:r.inc,open}})}${drillCell(r.days,'days',r.ym,{fmt:'days'})}${drillCell(r.days>0?round2(r.profit/r.days):0,'perday',r.ym)}${drillCell(r.cProfit,'cprofit',r.ym,{strong:true,pos:true})}</tr>`; }).join('')}
-      </tbody><tfoot>${closedFoot}<tr><td>${totLabel}</td>${drillCell(T.inc,'inc',totKey)}${drillCell(T.direct,'direct',totKey)}${drillCell(T.gross,'gross',totKey, totMargin ? {margin:{kind:'gpct',inc:T.inc}} : {})}${drillCell(T.gen,'gen',totKey)}${drillCell(T.fix,'fix',totKey)}${drillCell(T.opProfit,'opprofit',totKey, totMargin ? {pos:true,margin:{kind:'opct',inc:T.inc}} : {pos:true})}${drillCell(T.fin,'fin',totKey)}${drillCell(T.profit,'profit',totKey, totMargin ? {strong:true,pos:true,margin:{kind:'npct',inc:T.inc}} : {strong:true,pos:true})}${drillCell(T.days,'days',totKey,{fmt:'days'})}${drillCell(perDay,'perday',totKey)}${drillCell(T.cProfit,'cprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{strong:true,pos:true})}</tr></tfoot></table></div>
-      <p class="dash-note">עלות ישירה: חשבוניות שהוקצו לפרויקט. הוצאות כלליות: שאר החשבוניות התפעוליות (ציוד, רכב וכו׳), בלי מימון. הוצאות קבועות: סעיפי תפעול מההגדרות (שכר, שכירות, ביטוחים…). רווח תפעולי = הכנסות − עלות ישירה − הוצאות כלליות − הוצאות קבועות. מימון: ריבית ועמלות (קטגוריה או סוג «מימון», וסעיף קבוע שסומן מימון) — מתחת לרווח התפעולי. רווח נקי = רווח תפעולי − מימון. שיעור רווח = רווח ÷ הכנסות של אותה תקופה (מוצג «—» כשאין הכנסות). שיעורי החודש הפתוח מוסתרים כי החודש עוד לא התמלא; השיעור השנתי בכותרת ובשורה ${rangeLbl ? '«' + rangeLbl + '»' : 'הסגורה'} הוא עד החודש הקודם בלבד. ברווח ניהולי עמלת הקמה נפרסת על תקופת ההלוואה, וריבית נפרסת שווה בשווה על החודשים שהחשבונית מכסה (אפשר גם חודשים שקדמו לתאריך החשבונית). חשבונית שסומנה «חודש קודם» (כמו וויזן) נספרת בחודש שלפני תאריך החשבונית; התאריך עצמו לא משתנה.</p>`
+      </tbody>${totFoot}</table></div>
+      <p class="dash-note">עלות ישירה: חשבוניות שהוקצו לפרויקט. הוצאות כלליות: שאר החשבוניות התפעוליות (ציוד, רכב וכו׳), בלי מימון. הוצאות קבועות: סעיפי תפעול מההגדרות (שכר, שכירות, ביטוחים…). רווח תפעולי = הכנסות − עלות ישירה − הוצאות כלליות − הוצאות קבועות. מימון: ריבית ועמלות (קטגוריה או סוג «מימון», וסעיף קבוע שסומן מימון) — מתחת לרווח התפעולי. רווח נקי = רווח תפעולי − מימון. שיעור רווח = רווח ÷ הכנסות של אותה תקופה (מוצג «—» כשאין הכנסות). שיעורי החודש הפתוח מוסתרים כי החודש עוד לא התמלא; השיעור השנתי בשורת ${rangeLbl ? '«' + rangeLbl + '»' : 'הסיכום'} הוא עד החודש הקודם בלבד. ברווח ניהולי עמלת הקמה נפרסת על תקופת ההלוואה, וריבית נפרסת שווה בשווה על החודשים שהחשבונית מכסה (אפשר גם חודשים שקדמו לתאריך החשבונית). חשבונית שסומנה «חודש קודם» (כמו וויזן) נספרת בחודש שלפני תאריך החשבונית; התאריך עצמו לא משתנה.</p>`
     : '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>'}</div>`;
   const P = projectProfitRows(year);
   const missing = P.rows.filter(r => !(r.days > 0)).length;
