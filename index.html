@@ -510,6 +510,15 @@ a.btn { text-decoration:none; }
 .dash-tiles.two { grid-template-columns:repeat(2, 1fr); }
 .dash-tiles.four { grid-template-columns:repeat(4, 1fr); }
 .dash-tile .tsub { display:block; color:#64748b; font-size:12px; margin-top:2px; }
+.pf-margin-tiles { margin-bottom:14px; }
+.pf-margin-pair { display:flex; gap:16px; margin-top:6px; }
+.pf-margin-pair > .dash-drill { flex:1; min-width:0; cursor:pointer; border-radius:8px; padding:4px 6px 2px; }
+.pf-margin-pair > .dash-drill:hover { background:#f8fafc; }
+.pf-margin-pair em { display:block; font-style:normal; color:#64748b; font-size:12px; font-weight:500; }
+.pf-margin-pair b { display:block; font-size:26px; color:#1a3a2a; line-height:1.15; }
+.pf-margin-pair .neg b { color:#b91c1c; }
+.pf-margin-pair .pos b { color:#166534; }
+.dash-tile.pf-margin-tile { border-right-color:#1a3a2a; }
 .pf-rate { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; margin:0 0 14px; font-size:13.5px; color:#334155; display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; }
 .pf-rate b { color:#1a3a2a; }
 .pf-rate a, .pf-link { color:#1a3a2a; font-weight:700; text-decoration:underline; cursor:pointer; background:none; border:0; font-family:inherit; font-size:inherit; padding:0; }
@@ -2094,7 +2103,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.5.7';
+  window.TW_APP_VERSION = '7.5.8';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -5750,7 +5759,7 @@ function buildDashDrill(kind, key) {
     const sec = { title: '', cols: ['פרויקט', 'ימי צוות'], rows: rows.map(r => dRow(r.days || 0, [esc(((r.q && r.q.number) || '') + ' · ' + (payClientName(r.q) || '')), String(r.days || 0)], r.q && r.q.id ? `<button type="button" class="btn btn-primary btn-sm" onclick="dashDrillOpenQuote('${r.q.id}')">פתח</button>` : '')) };
     return { title: 'ימי צוות ' + period, sub: 'ימי הצוות של הפרויקטים שבוצעו', mode: 'list', sections: [sec], total: sum(rows, r => r.days || 0), totalLabel: 'סה"כ ימי צוות' };
   }
-  if (kind === 'perday' || kind === 'rate' || kind === 'pct') {
+  if (kind === 'perday' || kind === 'rate' || kind === 'pct' || kind === 'gpct' || kind === 'opct' || kind === 'npct') {
     return buildDashFormula(kind, key, period);
   }
   if (kind === 'alloc') {
@@ -5921,11 +5930,30 @@ function buildDashFormula(kind, key, period) {
     const std = fcForMonth(ym).standard, days = fcDays(), rate = calcDailyCost(ym);
     return { title: 'עלות קבועה ליום צוות', sub: 'תעריף תקני: סעיפים החלים ב' + expMonthLabel(ym) + ' ÷ ימי צוות בחודש (מההגדרות)', mode: 'formula', sections: [labelAmtTable('', [{ label: 'הוצאות קבועות לחודש (תעריף תקני)', amt: std }, { label: '÷ ' + days + ' ימי צוות בחודש', amt: days }])], total: rate, totalLabel: 'עלות קבועה ליום צוות', note: 'זהו מנה, לא סכום שורות.' };
   }
-  if (kind === 'pct') {
-    const rows = (key === 'pf') ? pfVisibleRows() : projectProfitRows(dashYearSel()).rows.filter(r => (key || '').startsWith('proj:') ? r.q.id === key.slice(5) : false);
-    const inc = sumArr(rows, r => r.inc), net = sumArr(rows, r => r.net);
-    const pct = inc ? net / inc : 0;
-    return { title: '% רווח נקי ' + period, sub: 'רווח נקי ÷ הכנסות', mode: 'formula', sections: [labelAmtTable('', [{ label: 'רווח נקי', amt: net }, { label: 'הכנסות', amt: inc }])], total: pct, totalLabel: 'שיעור רווח', note: 'מוצג באחוזים בטבלה. כאן: רווח נקי ÷ הכנסות = ' + fmtPct(net, inc) };
+  if (kind === 'pct' || kind === 'gpct' || kind === 'opct' || kind === 'npct') {
+    if (kind === 'pct' && (key === 'pf' || (key || '').startsWith('proj:'))) {
+      const rows = (key === 'pf') ? pfVisibleRows() : projectProfitRows(dashYearSel()).rows.filter(r => r.q.id === key.slice(5));
+      const inc = sumArr(rows, r => r.inc), net = sumArr(rows, r => r.net);
+      const pct = inc ? net / inc : 0;
+      return { title: 'שיעור רווח נקי ' + period, sub: 'רווח נקי ÷ הכנסות', mode: 'formula', sections: [labelAmtTable('', [{ label: 'רווח נקי', amt: net }, { label: 'הכנסות', amt: inc }])], total: pct, totalLabel: 'שיעור רווח', note: inc ? 'שיעור רווח נקי = רווח נקי ÷ הכנסות = ' + fmtPct(net, inc) : 'אין הכנסות, לכן השיעור אינו מוגדר.' };
+    }
+    const inc = sumArr(incomeJobsOfKey(key), incomeNetOf);
+    const direct = sumArr(invoicesOfKey(key, e => isDirectExp(e) && !isFinExp(e)), lnNet);
+    const gen = sumArr(invoicesOfKey(key, e => !isDirectExp(e) && !isFinExp(e)), lnNet);
+    const fix = sumArr(fixedLinesOfKey(key, 'counted'), r => r.amount);
+    const fin = round2(sumArr(invoicesOfKey(key, isFinExp), lnNet) + sumArr(fixedLinesOfKey(key, 'fin'), r => r.amount) + sumArr((typeof loanSchedIntLinesOfKey === 'function') ? loanSchedIntLinesOfKey(key) : [], L => L.net));
+    const gross = round2(inc - direct);
+    const op = round2(inc - direct - gen - fix);
+    const net = round2(op - fin);
+    const meta = {
+      gpct: { lab: 'שיעור רווח גולמי', profitLab: 'רווח גולמי', profit: gross, sub: 'רווח גולמי ÷ הכנסות. רווח גולמי = הכנסות − עלות ישירה (חשבוניות שהוקצו לפרויקט)' },
+      opct: { lab: 'שיעור רווח תפעולי', profitLab: 'רווח תפעולי', profit: op, sub: 'רווח תפעולי ÷ הכנסות. רווח תפעולי = הכנסות − עלות ישירה − הוצאות כלליות − הוצאות קבועות תפעוליות' },
+      npct: { lab: 'שיעור רווח נקי', profitLab: 'רווח נקי', profit: net, sub: 'רווח נקי ÷ הכנסות. רווח נקי = רווח תפעולי − מימון' },
+      pct:  { lab: 'שיעור רווח נקי', profitLab: 'רווח נקי', profit: net, sub: 'רווח נקי ÷ הכנסות. רווח נקי = רווח תפעולי − מימון' }
+    };
+    const M = meta[kind] || meta.npct;
+    const pct = inc ? M.profit / inc : 0;
+    return { title: M.lab + ' ' + period, sub: M.sub + ' · לפני מע"מ', mode: 'formula', sections: [labelAmtTable('', [{ label: M.profitLab, amt: M.profit }, { label: 'הכנסות', amt: inc }])], total: pct, totalLabel: 'שיעור רווח', note: inc ? (M.lab + ' = ' + M.profitLab + ' ÷ הכנסות = ' + fmtPct(M.profit, inc)) : 'אין הכנסות בתקופה, לכן השיעור אינו מוגדר.' };
   }
   // perday
   let profit = 0, days = 0;
@@ -6231,6 +6259,22 @@ function renderPayments() {
 }
 
 // ---- רווחיות נטו (7.3.8): חודשי, מצטבר, לפי פרויקט ולפי יום צוות ----
+function pfMarginMonth(fs) {
+  const rows = (fs && fs.rows) || [];
+  if (dashFocusYm && rows.some(r => r.ym === dashFocusYm)) return dashFocusYm;
+  const cur = today().slice(0, 7);
+  if (rows.some(r => r.ym === cur)) return cur;
+  return rows.length ? rows[rows.length - 1].ym : '';
+}
+function pfMarginPair(kind, mKey, yKey, mProfit, mInc, yProfit, yInc, mLbl, yLbl) {
+  const side = (key, profit, inc, lbl) => {
+    const ratio = inc ? profit / inc : 0;
+    const cls = !inc ? '' : (profit < 0 ? ' neg' : ' pos');
+    const title = inc ? (lbl + ' = רווח ÷ הכנסות = ' + fmtPct(profit, inc) + ' · לחצו לפירוט') : (lbl + ': אין הכנסות, השיעור אינו מוגדר');
+    return `<div class="dash-drill${cls}" data-drill="${esc(kind)}" data-key="${esc(key)}" data-amt="${ratio}" onclick="event.stopPropagation();openDashDrill(this)" title="${esc(title)}"><em>${esc(lbl)}</em><b>${fmtPct(profit, inc)}</b></div>`;
+  };
+  return `<div class="pf-margin-pair">${side(mKey, mProfit, mInc, 'חודשי · ' + mLbl)}${side(yKey, yProfit, yInc, 'מצטבר · ' + yLbl)}</div>`;
+}
 function renderProfitView(year, fs) {
   const yearLbl = year==='all' ? 'כל השנים' : year;
   const sc = (n, strong) => `<td class="n${strong?' strong':''}${n<0?' neg':''}">${n?fmtS(n):'—'}</td>`;
@@ -6247,11 +6291,25 @@ function renderProfitView(year, fs) {
     <div class="dash-tile dash-drill ${T.opProfit<0?'neg':'pos'}" data-drill="opprofit" data-key="${pfKey}" data-amt="${T.opProfit}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>רווח תפעולי</small><b id="pf-tile-op">${fmtS(T.opProfit)}</b><span class="tsub">לפני מימון · ${fmtPct(T.opProfit, T.inc)}</span></div>
     <div class="dash-tile dash-drill" data-drill="fin" data-key="${pfKey}" data-amt="${T.fin}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>הוצאות מימון</small><b id="pf-tile-fin">${fmtS(T.fin)}</b><span class="tsub">ריבית ועמלות</span></div>
     <div class="dash-tile dash-drill ${T.profit<0?'neg':'pos'}" data-drill="profit" data-key="${pfKey}" data-amt="${T.profit}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>רווח נקי</small><b id="pf-tile-net">${fmtS(T.profit)}</b><span class="tsub">אחרי מימון · ${fmtPct(T.profit, T.inc)}</span></div></div>`;
+  const pfM = pfMarginMonth(fs);
+  const mRow = pfM ? fs.rows.find(r => r.ym === pfM) : null;
+  const ytdKey = (year === 'all') ? 'all' : (pfM ? ('ytd:' + pfM) : pfKey);
+  const yInc = mRow ? mRow.cInc : T.inc, yGross = mRow ? mRow.cGross : T.gross, yOp = mRow ? mRow.cOpProfit : T.opProfit, yNet = mRow ? mRow.cProfit : T.profit;
+  const yLbl = year === 'all' ? 'כל השנים' : (pfM ? (yearLbl + ' עד ' + (mRow ? mRow.label : expMonthLabel(pfM))) : yearLbl);
+  const mLbl = mRow ? mRow.label : '—';
+  const mInc = mRow ? mRow.inc : 0, mGross = mRow ? mRow.gross : 0, mOp = mRow ? mRow.opProfit : 0, mNet = mRow ? mRow.profit : 0;
+  const marginTiles = `<div class="dash-sec pf-margin-sec" id="pf-margins"><h3><span>שיעורי רווח</span><span class="dash-sub">לפני מע"מ · לחודש הנבחר ומצטבר מתחילת השנה. לחצו על אחוז לפירוט, ועל חודש בטבלה למטה לבחירה</span></h3>
+    <div class="dash-tiles pf-margin-tiles" id="pf-margin-tiles">
+      <div class="dash-tile pf-margin-tile" id="pf-tile-gpct"><small>שיעור רווח גולמי</small>${pfMarginPair('gpct', pfM, ytdKey, mGross, mInc, yGross, yInc, mLbl, yLbl)}</div>
+      <div class="dash-tile pf-margin-tile" id="pf-tile-opct"><small>שיעור רווח תפעולי</small>${pfMarginPair('opct', pfM, ytdKey, mOp, mInc, yOp, yInc, mLbl, yLbl)}</div>
+      <div class="dash-tile pf-margin-tile" id="pf-tile-npct"><small>שיעור רווח נקי</small>${pfMarginPair('npct', pfM, ytdKey, mNet, mInc, yNet, yInc, mLbl, yLbl)}</div>
+    </div>
+    <p class="dash-note">שיעור = רווח ÷ הכנסות (מוצג «—» כשאין הכנסות). רווח גולמי = הכנסות − עלות ישירה (חשבוניות שהוקצו לפרויקט: חומרים, קבלני משנה וכו׳). רווח תפעולי = גולמי − הוצאות כלליות − הוצאות קבועות תפעוליות. רווח נקי = תפעולי − מימון.</p></div>`;
   const rateBox = `<div class="pf-rate" id="pf-rate"><span>הוצאות קבועות לחודש: <b class="dash-drill" data-drill="fixstd" data-key="${cur}" data-amt="${stdMonth}" onclick="openDashDrill(this)" title="לחצו לפירוט">${fmtS(stdMonth)}</b></span><span>÷ ${String(fcDays())} ימי צוות בחודש = <b class="dash-drill" data-drill="rate" data-key="${cur}" data-amt="${rate}" onclick="openDashDrill(this)" title="לחצו לפירוט">${fmtS(rate)}</b> עלות קבועה ליום צוות</span><button type="button" class="pf-link" onclick="goFixedCostsSettings()">עריכה בהגדרות</button></div>`;
   const tMonth = `<div class="dash-sec" id="pf-month"><h3><span>רווח נקי חודשי ומצטבר</span></h3>
     ${fs.rows.length ? `<div class="dash-tw"><table class="dash-table" id="pf-month-table"><thead><tr>
       <th>חודש</th><th class="n">הכנסות</th><th class="n">עלות ישירה</th><th class="n">רווח גולמי</th><th class="n">הוצאות כלליות</th><th class="n">הוצאות קבועות</th><th class="n">רווח תפעולי</th><th class="n">מימון</th><th class="n">רווח נקי</th><th class="n">ימי צוות</th><th class="n">נקי ליום</th><th class="n">נקי מצטבר</th></tr></thead><tbody>
-      ${fs.rows.map(r => `<tr data-ym="${r.ym}"><td>${esc(r.label)}${r.ym===cur?' <span class="pf-miss" title="החודש עוד לא הסתיים">חודש נוכחי</span>':''}</td>${drillCell(r.inc,'inc',r.ym)}${drillCell(r.direct,'direct',r.ym)}${drillCell(r.gross,'gross',r.ym)}${drillCell(r.gen,'gen',r.ym)}${drillCell(r.fix,'fix',r.ym)}${drillCell(r.opProfit,'opprofit',r.ym,{pos:true})}${drillCell(r.fin,'fin',r.ym)}${drillCell(r.profit,'profit',r.ym,{strong:true,pos:true})}${drillCell(r.days,'days',r.ym,{fmt:'days'})}${drillCell(r.days>0?round2(r.profit/r.days):0,'perday',r.ym)}${drillCell(r.cProfit,'cprofit',r.ym,{strong:true,pos:true})}</tr>`).join('')}
+      ${fs.rows.map(r => `<tr data-ym="${r.ym}" class="${r.ym===pfM?'dash-row-focus':''}"><td class="dash-m-lab" onclick="selectDashMonth('${r.ym}')" title="בחירת החודש — שיעורי הרווח למעלה יציגו אותו">${esc(r.label)}${r.ym===cur?' <span class="pf-miss" title="החודש עוד לא הסתיים">חודש נוכחי</span>':''}</td>${drillCell(r.inc,'inc',r.ym)}${drillCell(r.direct,'direct',r.ym)}${drillCell(r.gross,'gross',r.ym)}${drillCell(r.gen,'gen',r.ym)}${drillCell(r.fix,'fix',r.ym)}${drillCell(r.opProfit,'opprofit',r.ym,{pos:true})}${drillCell(r.fin,'fin',r.ym)}${drillCell(r.profit,'profit',r.ym,{strong:true,pos:true})}${drillCell(r.days,'days',r.ym,{fmt:'days'})}${drillCell(r.days>0?round2(r.profit/r.days):0,'perday',r.ym)}${drillCell(r.cProfit,'cprofit',r.ym,{strong:true,pos:true})}</tr>`).join('')}
       </tbody><tfoot><tr><td>סה"כ</td>${drillCell(T.inc,'inc',year==='all'?'all':String(year))}${drillCell(T.direct,'direct',year==='all'?'all':String(year))}${drillCell(T.gross,'gross',year==='all'?'all':String(year))}${drillCell(T.gen,'gen',year==='all'?'all':String(year))}${drillCell(T.fix,'fix',year==='all'?'all':String(year))}${drillCell(T.opProfit,'opprofit',year==='all'?'all':String(year),{pos:true})}${drillCell(T.fin,'fin',year==='all'?'all':String(year))}${drillCell(T.profit,'profit',year==='all'?'all':String(year),{strong:true,pos:true})}${drillCell(T.days,'days',year==='all'?'all':String(year),{fmt:'days'})}${drillCell(perDay,'perday',year==='all'?'all':String(year))}${drillCell(T.cProfit,'cprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{strong:true,pos:true})}</tr></tfoot></table></div>
       <p class="dash-note">עלות ישירה: חשבוניות שהוקצו לפרויקט. הוצאות כלליות: שאר החשבוניות התפעוליות (ציוד, רכב וכו׳), בלי מימון. הוצאות קבועות: סעיפי תפעול מההגדרות (שכר, שכירות, ביטוחים…). רווח תפעולי = הכנסות − עלות ישירה − הוצאות כלליות − הוצאות קבועות. מימון: ריבית ועמלות (קטגוריה או סוג «מימון», וסעיף קבוע שסומן מימון) — מתחת לרווח התפעולי. רווח נקי = רווח תפעולי − מימון. ברווח ניהולי עמלת הקמה נפרסת על תקופת ההלוואה, וריבית נפרסת שווה בשווה על החודשים שהחשבונית מכסה (אפשר גם חודשים שקדמו לתאריך החשבונית). חשבונית שסומנה «חודש קודם» (כמו וויזן) נספרת בחודש שלפני תאריך החשבונית; התאריך עצמו לא משתנה.</p>`
     : '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>'}</div>`;
@@ -6261,7 +6319,7 @@ function renderProfitView(year, fs) {
     ${P.rows.length ? pfToolsHtml(P.rows) + '<div id="pf-proj-table-holder"></div>' +
       `<p class="dash-note">רווח נקי לפרויקט = הכנסות − עלות ישירה − (ימי צוות × עלות קבועה ליום צוות של חודש הביצוע). ימי הצוות נלקחים מניתוח הרווחיות של ההזמנה (או ממשך העבודה). הוצאות כלליות והוצאות מימון לא מתחלקות לפרויקטים, ולכן סכום הפרויקטים אינו הרווח הנקי של החברה. לחצו על כותרת למיון, ועל סכום לפירוט.</p>`
     : '<p class="dash-empty">אין פרויקטים שבוצעו בשנה שנבחרה</p>'}</div>`;
-  return tiles + rateBox + tMonth + tProj;
+  return tiles + marginTiles + rateBox + tMonth + tProj;
 }
 
 // ---- סיכומי הוצאות (לשונית הוצאות ← סיכומים): חודשי / לפי ספק / לפי קטגוריה. הכול לפני מע"מ, מאותו מקור כמו לוח הבקרה ----
