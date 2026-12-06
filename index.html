@@ -2004,7 +2004,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.22';
+  window.TW_APP_VERSION = '7.3.23';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -5480,7 +5480,7 @@ function buildDashDrill(kind, key) {
   }
   if ((kind || '').startsWith('funnel-')) return buildDashFunnel(kind, key);
   if ((kind || '').startsWith('list-')) return buildDashList(kind, key);
-  if (/^(stock(in|out|bal|ret|adj|invbal|man|res|free)|eq(cost|mon|acc|left)|ast(cost|mon|acc|left)|schedacc|fincost|finmon|finacc|finleft)$/.test(kind)) return buildDashAssets(kind, key);
+  if (/^(stock(in|out|bal|ret|adj|invbal|man|res|free)|eq(cost|mon|acc|left)|ast(cost|year|mon|acc|left)|loan(prin|bal|next)|schedacc|fincost|finmon|finacc|finleft)$/.test(kind)) return buildDashAssets(kind, key);
   if (kind === 'expsup' || kind === 'expcat') return buildDashExpGroup(kind, key);
   if (kind === 'fixitem') return buildDashFixItem(key);
   if (kind === 'expasg') return buildDashExpAsg(key);
