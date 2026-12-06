@@ -752,6 +752,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
 .cf-cardrow { display:flex; gap:12px; flex-wrap:wrap; align-items:center; font-size:13.5px; margin-bottom:8px; }
 #cf-cfg input[type=text], #cf-cfg input[type=number], #cf-cfg input[type=date], #cf-cfg select { padding:5px 6px; border:1px solid #cbd5e1; border-radius:7px; font-size:13.5px; }
 #cf-day-months { margin-bottom:10px; }
+.cf-invlink { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; color:#64748b; margin-top:4px; }
 @media (max-width: 560px) { .cf-openbar input[type=text] { width:110px; } }
 </style>
 </head>
@@ -2033,7 +2034,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.4.0';
+  window.TW_APP_VERSION = '7.4.1';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -10049,18 +10050,66 @@ function cfStmtAmount(s, card) { return round2((+s.ils || 0) + (+s.usd || 0) * c
 function cfCardLabel(card) { return (card.name || 'כרטיס אשראי') + (card.last4 ? ' ' + card.last4 : ''); }
 
 // ---- בניית התנועות ----
+
+function cfNormSup(s) { return String(s || '').toLowerCase().replace(/['"״׳]/g, '').replace(/\s+/g, ' ').trim(); }
+function cfSuppliersOf(it) {
+  const v = it && (it.matchSuppliers || it.suppliers);
+  if (Array.isArray(v)) return v.map(x => String(x || '').trim()).filter(Boolean);
+  if (typeof v === 'string') return v.split(/[,،;]+/).map(x => x.trim()).filter(Boolean);
+  return [];
+}
+function cfItemInvoices(it) {
+  const want = cfSuppliersOf(it); if (!want.length) return [];
+  const src = []
+    .concat((typeof expenses !== 'undefined' && Array.isArray(expenses)) ? expenses : [])
+    .concat((typeof expInbox !== 'undefined' && Array.isArray(expInbox)) ? expInbox : []);
+  const seen = new Set(), out = [];
+  src.forEach(e => {
+    if (!e || e.status === 'ignored' || e.isCredit) return;
+    const n = cfNormSup(e.supplier);
+    if (!n || !want.some(s => { const m = cfNormSup(s); return m && (n.indexOf(m) >= 0 || m.indexOf(n) >= 0); })) return;
+    const key = (e.supplier || '') + '|' + (e.number || '') + '|' + (e.date || '') + '|' + String(e.total || '');
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(e);
+  });
+  out.sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.number || '').localeCompare(String(b.number || '')));
+  return out;
+}
+function cfInvLabel(list) {
+  return (list || []).map(e => (e.number ? '#' + e.number + ' ' : '') + (e.date ? fmtDate(e.date) + ' ' : '') + fmtS(+e.total || 0)).join(' · ');
+}
+function cfItemResolve(it, ym) {
+  const fallback = round2(+it.amount || 0);
+  const invs = cfItemInvoices(it);
+  if (!invs.length) return { amount: fallback, est: !!it.estimate, note: it.note || '', basis: it.basis || '', invoices: [] };
+  const lag = Math.max(0, Math.round(+it.invoiceLagMonths || 0));
+  const invYm = lag ? addYm(ym, -lag) : ym;
+  const ofMonth = invs.filter(e => (e.date || '').slice(0, 7) === invYm);
+  if (ofMonth.length) {
+    const amount = round2(ofMonth.reduce((t, e) => t + (+e.total || 0), 0));
+    return { amount, est: false, note: 'חשבונית ' + expMonthLabel(invYm) + ' · ' + cfInvLabel(ofMonth), basis: it.basis || '', invoices: ofMonth };
+  }
+  const lastYm = (invs[invs.length - 1].date || '').slice(0, 7);
+  const lastGroup = lastYm ? invs.filter(e => (e.date || '').slice(0, 7) === lastYm) : [invs[invs.length - 1]];
+  const amount = round2(lastGroup.reduce((t, e) => t + (+e.total || 0), 0));
+  const last = lastGroup[lastGroup.length - 1];
+  return { amount, est: true, note: 'הערכה לפי החשבונית האחרונה' + (last.number ? ' #' + last.number : '') + (last.date ? ' מ-' + fmtDate(last.date) : '') + ' · ' + fmtS(amount) + (invYm ? ' (טרם נקלטה חשבונית ל-' + expMonthLabel(invYm) + ')' : ''), basis: it.basis || '', invoices: lastGroup };
+}
+
 function cfEvents() {
   const R = cfRange(), c = cfNormalize(CF_DRAFT), ev = [];
   const inR = d => d && d >= R.from && d <= R.to;
   // פריטים קבועים
   c.items.forEach(it => {
     if (it.active === false) return;
-    const amt = round2(+it.amount || 0); if (!amt) return;
     R.months.forEach(ym => {
       if (it.from && ym < it.from) return; if (it.to && ym > it.to) return;
       const d = cfDayDate(ym, it.day);
       if (!inR(d)) return;
-      ev.push({ date: d, kind: 'item', group: it.dir === 'in' ? 'in' : 'fixed', label: it.name || 'פריט קבוע', amt: it.dir === 'in' ? amt : -amt, net: it.inclVat ? round2(amt / 1.18) : amt, inclVat: !!it.inclVat, est: !!it.estimate, note: it.note || '', basis: it.basis || '', src: { item: it.id } });
+      const r = cfItemResolve(it, ym);
+      const amt = round2(+r.amount || 0); if (!amt) return;
+      ev.push({ date: d, kind: 'item', group: it.dir === 'in' ? 'in' : 'fixed', label: it.name || 'פריט קבוע', amt: it.dir === 'in' ? amt : -amt, net: it.inclVat ? round2(amt / 1.18) : amt, inclVat: !!it.inclVat, est: !!r.est, note: r.note || it.note || '', basis: r.basis || it.basis || '', src: { item: it.id, invoices: (r.invoices || []).map(e => e.id).filter(Boolean) } });
     });
   });
   // הלוואות (לוח הסילוקין כפי שנשמר בהלוואות)
@@ -10297,7 +10346,9 @@ function cfCfgHtml() {
       <td><input type="number" step="0.01" value="${esc(String(it.amount === undefined ? '' : it.amount))}" onchange="cfItemSet('${esc(it.id)}','amount',this.value)" style="width:110px"></td>
       <td style="text-align:center"><input type="checkbox" ${it.inclVat ? 'checked' : ''} onchange="cfItemSet('${esc(it.id)}','inclVat',this.checked)"></td>
       <td style="text-align:center"><input type="checkbox" ${it.active !== false ? 'checked' : ''} onchange="cfItemSet('${esc(it.id)}','active',this.checked)"></td>
-      <td><input type="text" value="${esc(it.note || '')}" onchange="cfItemSet('${esc(it.id)}','note',this.value)" style="min-width:140px" placeholder="${esc(it.basis || '')}" title="${esc(it.basis || '')}"></td>
+      <td><input type="text" value="${esc(it.note || '')}" onchange="cfItemSet('${esc(it.id)}','note',this.value)" style="min-width:140px" placeholder="${esc(it.basis || '')}" title="${esc(it.basis || '')}">
+        <div class="cf-invlink">ספק לחשבונית <input type="text" value="${esc(cfSuppliersOf(it).join(', '))}" onchange="cfItemSet('${esc(it.id)}','matchSuppliers',this.value)" placeholder="שם הספק" style="width:140px" title="אם מוזן, הסכום לחיוב הבא נלקח מחשבונית חדשה של הספק (אחרת — הערכה לפי האחרונה)">
+        פיגור <input type="number" min="0" max="6" value="${esc(String(it.invoiceLagMonths || 0))}" onchange="cfItemSet('${esc(it.id)}','invoiceLagMonths',this.value)" style="width:50px" title="0 = חשבונית באותו חודש, 1 = חשבונית של החודש הקודם"> חודשים</div></td>
       <td><button type="button" class="btn btn-outline btn-sm" onclick="cfItemDel('${esc(it.id)}')" title="מחיקה">🗑</button></td></tr>`).join('');
   const sts = (card.statements || []).map((s, i) => ({ s, i })).sort((a, b) => (a.s.chargeDate || '').localeCompare(b.s.chargeDate || ''));
   const stRows = sts.map(({ s, i }) => `<tr><td><input type="date" value="${esc(s.chargeDate || '')}" onchange="cfStmtSet(${i},'chargeDate',this.value)"></td>
@@ -10308,7 +10359,7 @@ function cfCfgHtml() {
       <td><input type="date" value="${esc(s.asOf || '')}" onchange="cfStmtSet(${i},'asOf',this.value)"></td>
       <td><button type="button" class="btn btn-outline btn-sm" onclick="cfStmtDel(${i})">🗑</button></td></tr>`).join('');
   return `<div class="dash-sec" id="cf-cfg"><h3><span>⚙ הגדרות תזרים</span><span class="dash-sub">שינויים מוצגים מיד, ונשמרים רק בלחיצה על "שמור הגדרות"</span></h3>
-    <h4 class="cf-h4">פריטים קבועים חודשיים</h4><p class="dash-note" style="margin:0 0 6px">תשלום קבוע (משכורות, פנסיה, ספק קבוע) או תקבול קבוע צפוי. הסכום הוא תנועת המזומן בפועל; סמנו "כולל מע"מ" אם הסכום כולל מע"מ.</p>
+    <h4 class="cf-h4">פריטים קבועים חודשיים</h4><p class="dash-note" style="margin:0 0 6px">תשלום קבוע (משכורות, פנסיה, ספק קבוע) או תקבול קבוע צפוי. הסכום הוא תנועת המזומן בפועל; סמנו "כולל מע"מ" אם הסכום כולל מע"מ. אם ממלאים "ספק לחשבונית", החיוב הקרוב נלקח מחשבונית של אותו ספק (לפי חודש החשבונית פחות הפיגור); בחודשים בלי חשבונית מוצגת הערכה לפי האחרונה.</p>
     <div class="dash-tw"><table class="dash-table" id="cf-items-table"><thead><tr><th>שם</th><th>כיוון</th><th>יום בחודש</th><th>סכום (₪)</th><th>כולל מע"מ</th><th>פעיל</th><th>הערה / בסיס</th><th></th></tr></thead>
       <tbody>${itemRows || '<tr><td colspan="8" class="dash-empty">אין פריטים קבועים</td></tr>'}</tbody></table></div>
     <button type="button" class="btn btn-outline btn-sm" id="cf-add-item" onclick="cfItemAdd()" style="margin-top:8px">+ פריט קבוע</button>
@@ -10331,6 +10382,8 @@ function cfItemSet(id, k, v) {
   const it = (CF_DRAFT.items || []).find(x => x.id === id); if (!it) return;
   if (k === 'day') v = Math.max(1, Math.min(31, Math.round(+v || 1)));
   if (k === 'amount') v = v === '' ? 0 : round2(+v || 0);
+  if (k === 'invoiceLagMonths') v = Math.max(0, Math.min(6, Math.round(+v || 0)));
+  if (k === 'matchSuppliers') v = String(v || '').split(/[,،;]+/).map(x => x.trim()).filter(Boolean);
   it[k] = v; if (k === 'amount') delete it.estimate;
   renderCashflowBody();
 }
