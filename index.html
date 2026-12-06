@@ -489,6 +489,12 @@ a.btn { text-decoration:none; }
 /* (7.3.6) סיכומי ההוצאות עברו ללשונית הוצאות */
 .dash-yearbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 14px; font-size:14px; color:#475569; }
 .dash-yearbar select, .exp-sum-toolbar select, .exp-topfilter select#exp-f-year, .archive-bar select { width:auto; min-width:110px; padding:6px 12px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:14px; background:#fff; }
+.year-select-box { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; background:#fffbeb; border:2px solid #1a3a2a; border-radius:10px; font-weight:700; color:#1a3a2a; font-size:14.5px; box-shadow:0 1px 2px rgba(26,58,42,.12); }
+.year-select-box label { margin:0; font-weight:700; color:#1a3a2a; }
+.year-select-box select, #dash-year, #exp-f-year, #exp-sum-year, #period-year, #archive-year, #dep-year {
+  width:auto; min-width:132px; padding:7px 12px; border:2px solid #1a3a2a; border-radius:8px;
+  font-family:inherit; font-size:15px; font-weight:700; color:#1a3a2a; background:#fff;
+}
 .dash-vatnote { color:#64748b; font-size:12.5px; margin-inline-start:auto; }
 .dash-tiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin:0 0 14px; }
 .dash-tile { background:#fff; border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,.07); padding:14px 18px; border-right:4px solid #cbd5e1; }
@@ -807,6 +813,10 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   <div class="screen active main" id="screen-list">
     <div class="period-bar" id="period-bar">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span class="year-select-box" id="period-year-box">
+          <label for="period-year">שנה:</label>
+          <select id="period-year" onchange="setPeriodYear(this.value)"></select>
+        </span>
         <div class="period-tabs" id="period-tabs">
           <button type="button" class="period-btn" data-period="month" onclick="setPeriod('month')">החודש</button>
           <button type="button" class="period-btn" data-period="year" onclick="setPeriod('year')">השנה</button>
@@ -834,8 +844,10 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
       <button class="tab tab-archive-sep" id="tab-archive" onclick="filterQuotes('archive',this)">🗄 ארכיון</button>
     </div>
     <div class="archive-bar" id="archive-bar" style="display:none">
+      <span class="year-select-box">
       <label for="archive-year">שנה:</label>
       <select id="archive-year" onchange="setArchiveYear(this.value)"></select>
+      </span>
       <span class="archive-note" id="archive-note"></span>
     </div>
     <div class="list-header">
@@ -1124,8 +1136,10 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
     </div>
     <div id="exp-view-assign">
     <div class="exp-topfilter">
+      <span class="year-select-box">
       <label for="exp-f-year">שנה:</label>
       <select id="exp-f-year" onchange="renderExpenses()"></select>
+      </span>
       <label for="exp-f-month">📅 חודש (לפי תאריך החשבונית):</label>
       <select id="exp-f-month" onchange="renderExpenses()"></select>
       <label for="exp-f-search">🔎 ספק:</label>
@@ -2059,7 +2073,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.5.0';
+  window.TW_APP_VERSION = '7.5.1';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -3324,11 +3338,32 @@ const PERIOD_KEY = 'tw_period';
 function loadPeriodFilter() {
   try {
     const p = JSON.parse(localStorage.getItem(PERIOD_KEY) || 'null');
-    if (!p || !['all','month','year','prevyear','custom'].includes(p.mode)) return { mode:'all', from:'', to:'' };
-    return { mode:p.mode, from:p.from||'', to:p.to||'' };
-  } catch(e) { return { mode:'all', from:'', to:'' }; }
+    // 7.5.1: בטעינה ברירת המחדל היא בורר השנה (השנה הנוכחית, או בתחילת שנה — השנה האחרונה שיש בה הצעות). טווח מותאם / החודש נשמרים כפי שנבחרו.
+    if (p && (p.mode === 'custom' || p.mode === 'month')) return { mode:p.mode, from:p.from||'', to:p.to||'', year:'' };
+    if (p && p.mode === 'all') return { mode:'all', from:'', to:'', year:'' };
+    if (p && p.mode === 'yearsel' && /^\d{4}$/.test(p.year || '')) return { mode:'yearsel', from:'', to:'', year:String(p.year) };
+    if (p && p.mode === 'prevyear') return { mode:'prevyear', from:'', to:'', year:'' };
+    if (p && p.mode === 'year') return { mode:'year', from:'', to:'', year:'' };
+    // אין שמירה / ברירת מחדל ישנה: בורר השנה (השנה הנוכחית, או בתחילת שנה — האחרונה שיש בה הצעות)
+    return { mode:'yearsel', from:'', to:'', year:'' };
+  } catch(e) { return { mode:'yearsel', from:'', to:'', year:'' }; }
 }
 let periodFilter = loadPeriodFilter();
+function periodYears() {
+  const set = new Set([curYear()]);
+  (quotes || []).forEach(q => { const y = yearOfDate(q.date); if (y) set.add(y); });
+  return [...set].sort((a, b) => b - a);
+}
+function periodDefaultYear() {
+  // 7.5.1: תצוגת ברירת המחדל היא תמיד השנה הנוכחית (בינואר 2027 מתחילים מאפס, בלי לגלגל את 2026). אפשר לבחור 2026 בבורר.
+  return String(curYear());
+}
+function periodYearSel() { return periodFilter.year || periodDefaultYear(); }
+function setPeriodYear(v) {
+  if (v === 'all') { periodFilter.mode = 'all'; periodFilter.year = ''; }
+  else { periodFilter.mode = 'yearsel'; periodFilter.year = String(v); }
+  savePeriodFilter(); syncPeriodUI(); refreshPeriodViews();
+}
 
 function savePeriodFilter() {
   localStorage.setItem(PERIOD_KEY, JSON.stringify(periodFilter));
@@ -3351,6 +3386,7 @@ function periodBounds() {
   if (periodFilter.mode==='month') return monthBounds(t);
   if (periodFilter.mode==='year') return yearBounds(t);
   if (periodFilter.mode==='prevyear') return yearBounds((parseInt(t.slice(0,4),10)-1)+'-01-01');
+  if (periodFilter.mode==='yearsel') return yearBounds(periodYearSel() + '-01-01');
   if (periodFilter.mode==='custom') return { from: periodFilter.from||'', to: periodFilter.to||'' };
   return null;
 }
@@ -3374,6 +3410,7 @@ function periodLabel() {
   if (m==='month') return 'החודש (' + expMonthLabel((b.from||israelToday()).slice(0,7)) + ')';
   if (m==='year') return 'השנה ' + (b.from||israelToday()).slice(0,4);
   if (m==='prevyear') return 'שנה שעברה ' + (b.from||israelToday()).slice(0,4);
+  if (m==='yearsel') return 'שנת ' + (b.from||'').slice(0,4);
   return 'טווח מותאם: ' + (b.from||'…') + ' – ' + (b.to||'…');
 }
 function funnelItems(which) {
@@ -3388,6 +3425,7 @@ function funnelItems(which) {
 
 function setPeriod(mode) {
   periodFilter.mode = mode;
+  if (mode !== 'yearsel') periodFilter.year = '';
   savePeriodFilter();
   syncPeriodUI();
   refreshPeriodViews();
@@ -3404,7 +3442,17 @@ function onPeriodDatesChange(ev) {
   refreshPeriodViews();
 }
 function syncPeriodUI() {
-  document.querySelectorAll('.period-btn').forEach(b => b.classList.toggle('active', b.dataset.period===periodFilter.mode));
+  const pm = periodFilter.mode, cy = curYear();
+  const yearShown = pm === 'yearsel' ? periodYearSel() : pm === 'year' ? String(cy) : pm === 'prevyear' ? String(cy - 1) : (pm === 'all' ? 'all' : '');
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.toggle('active', b.dataset.period===pm || (pm==='yearsel' && ((b.dataset.period==='year' && yearShown===String(cy)) || (b.dataset.period==='prevyear' && yearShown===String(cy-1))))));
+  const pys = document.getElementById('period-year');
+  if (pys) {
+    const ys = periodYears();
+    if (yearShown && yearShown !== 'all' && !ys.includes(+yearShown)) ys.push(+yearShown);
+    ys.sort((a, b) => b - a);
+    pys.innerHTML = ys.map(y => `<option value="${y}">${y}</option>`).join('') + '<option value="all">כל השנים</option>' + (yearShown === '' ? `<option value="">${pm === 'month' ? 'החודש' : 'טווח מותאם'}</option>` : '');
+    pys.value = yearShown;
+  }
   document.querySelectorAll('.period-custom').forEach(el => el.classList.toggle('show', periodFilter.mode==='custom'));
   document.querySelectorAll('[data-period-bound="from"]').forEach(el => { if (el.value !== (periodFilter.from||'')) el.value = periodFilter.from||''; });
   document.querySelectorAll('[data-period-bound="to"]').forEach(el => { if (el.value !== (periodFilter.to||'')) el.value = periodFilter.to||''; });
@@ -5323,6 +5371,9 @@ function yearSelectHtml(id, sel, onchange) {
   const ys = financeYears();
   return `<select id="${id}" onchange="${onchange}">${ys.map(y => `<option value="${y}"${String(y)===String(sel)?' selected':''}>${y}</option>`).join('')}<option value="all"${sel==='all'?' selected':''}>כל השנים</option></select>`;
 }
+function yearSelectBoxHtml(id, sel, onchange) {
+  return `<span class="year-select-box"><label for="${id}">שנה:</label>${yearSelectHtml(id, sel, onchange)}</span>`;
+}
 function setDashYear(v) { dashYear = v; dashFocusYm = ''; pfProj.month = 'all'; pfProj.from = ''; pfProj.to = ''; renderPayments(); }
 let dashView = 'sum';
 function setDashView(v) { dashView = v; renderPayments(); }
@@ -6045,7 +6096,7 @@ function renderPayments() {
   const pcell = n => `<td class="n" style="font-weight:700;color:${n<0?'#b91c1c':'#166534'}">${n?fmtS(n):'—'}</td>`;
   const yearLbl = year==='all' ? 'כל השנים' : year;
   const views = `<div class="exp-viewbar" role="tablist" id="dash-views"><button type="button" class="exp-vtab${dashView!=='profit'?' active':''}" id="dash-vt-sum" onclick="setDashView('sum')">סיכום</button><button type="button" class="exp-vtab${dashView==='profit'?' active':''}" id="dash-vt-profit" onclick="setDashView('profit')">📈 רווחיות</button></div>`;
-  const bar = views + `<div class="dash-yearbar"><label for="dash-year">שנה:</label>${yearSelectHtml('dash-year', year, 'setDashYear(this.value)')}<span class="dash-vatnote">בסיכום החודשי: לפני מע"מ. בהזמנות הפתוחות וביתרות לתשלום: כולל מע"מ</span>${profitModeBarHtml()}</div>${profitModeNoteHtml()}`;
+  const bar = views + `<div class="dash-yearbar">${yearSelectBoxHtml('dash-year', year, 'setDashYear(this.value)')}<span class="dash-vatnote">בסיכום החודשי: לפני מע"מ. בהזמנות הפתוחות וביתרות לתשלום: כולל מע"מ</span>${profitModeBarHtml()}</div>${profitModeNoteHtml()}`;
   if (dashView === 'profit') { body.innerHTML = bar + renderProfitView(year, fs); renderPfProjBody(); return; }
   const focus = dashFocusYm && fs.rows.find(r => r.ym === dashFocusYm);
   const tileKey = focus ? focus.ym : (year === 'all' ? 'all' : String(year));
@@ -6175,7 +6226,7 @@ function renderExpSummary() {
   const kinds = [['month','סיכום חודשי'],['supplier','לפי ספק'],['category','לפי קטגוריה'],['fixed','הוצאות קבועות']];
   document.getElementById('exp-sum-tools').innerHTML =
     `<div class="exp-sum-kinds" role="tablist">${kinds.map(([k,l]) => `<button type="button" class="exp-sum-kind${k===expSumKind?' active':''}" id="exp-sum-k-${k}" onclick="setExpSumKind('${k}')">${l}</button>`).join('')}</div>
-     <label for="exp-sum-year">שנה:</label>${yearSelectHtml('exp-sum-year', year, 'setExpSumYear(this.value)')}
+     ${yearSelectBoxHtml('exp-sum-year', year, 'setExpSumYear(this.value)')}
      <span class="dash-vatnote">לפני מע"מ</span>${profitModeBarHtml()}${profitModeNoteHtml()}`;
   const cell = n => `<td class="n">${n?fmtS(n):'—'}</td>`;
   const heads = fs.rows.map(r => `<th class="n">${esc(r.label)}</th>`).join('');
@@ -8198,7 +8249,7 @@ function depByYearHtml() {
   const tdep = round2(rows.reduce((s0, r) => s0 + r.f.dep, 0)), tacc = round2(rows.reduce((s0, r) => s0 + r.f.acc, 0)), tbook = round2(rows.reduce((s0, r) => s0 + r.f.book, 0));
   const tcost = round2(rows.reduce((s0, r) => s0 + r.it.net, 0));
   let h = `<div class="pt-sec" id="pt-depyear"><h3>📅 פחת ופריסה לפי שנה</h3>
-    <div class="dash-yearbar"><label for="dep-year">שנה:</label><select id="dep-year" onchange="depSetYear(this.value)">${ys.map(y => `<option value="${y}"${String(y) === Y ? ' selected' : ''}>${y}</option>`).join('')}</select><span class="dash-vatnote">לפני מע"מ · פחת בקו ישר · עד סוף השנה שנבחרה (בשנה הנוכחית: עד היום)</span></div>`;
+    <div class="dash-yearbar"><span class="year-select-box"><label for="dep-year">שנה:</label><select id="dep-year" onchange="depSetYear(this.value)">${ys.map(y => `<option value="${y}"${String(y) === Y ? ' selected' : ''}>${y}</option>`).join('')}</select></span><span class="dash-vatnote">לפני מע"מ · פחת בקו ישר · עד סוף השנה שנבחרה (בשנה הנוכחית: עד היום)</span></div>`;
   if (!rows.length) return h + '<p class="dash-empty">אין ציוד או רכוש קבוע שנרכשו עד השנה שנבחרה</p></div>';
   h += `<div class="dash-tw"><table class="dash-table" id="pt-depyear-table"><thead><tr><th>פריט</th><th>סוג</th><th>תאריך</th><th class="n">עלות</th><th class="n">פחת / פריסה ב-${esc(Y)}</th><th class="n">שנצבר עד סוף ${esc(Y)}</th><th class="n">ערך בספרים בסוף ${esc(Y)}</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(r.it.name)}${r.f.gone ? ' <span class="reg-badge man">נגרע</span>' : ''}</td><td>${esc(r.it.kind)}</td><td>${r.it.date ? fmtDate(r.it.date) : '—'}</td><td class="n">${fmtS(r.it.net)}</td>${drillCell(r.f.dep, 'depyr', Y + '|' + r.it.key)}${drillCell(r.f.acc, 'depacc', Y + '|' + r.it.key)}${drillCell(r.f.book, 'depbook', Y + '|' + r.it.key)}</tr>`).join('')}
