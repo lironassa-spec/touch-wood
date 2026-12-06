@@ -656,7 +656,42 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
 .pt-alloc .pt-alloc-note { font-size: 13px; color: #57534e; margin: 0 0 10px; line-height: 1.5; }
 .pt-alloc .dash-table { background: #fff; }
 .btn-alloc { font-weight: 700; white-space: nowrap; }
-#modal-stock-alloc .modal { max-width: 560px; max-height: 92vh; overflow: auto; }
+#modal-stock-move .modal, #modal-stock-reserve .modal, #modal-stock-item .modal, #modal-stock-count .modal, #modal-stock-history .modal { max-width: 620px; max-height: 92vh; overflow: auto; }
+.stk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+.stk-grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 8px 0; }
+.stk-grid label, .stk-grid3 label, .stk-l { display: block; font-size: 13px; color: #334155; font-weight: 600; }
+.stk-l { margin: 10px 0 0; }
+.stk-grid input, .stk-grid select, .stk-grid3 input, .stk-l input[type=text], .stk-l input[type=number], .stk-l input[type=month], .stk-l input[type=date], .stk-l select { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
+.stk-l input[type=checkbox] { display: inline; width: auto; margin: 0 0 0 6px; }
+.stk-info { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.5; margin: 6px 0; }
+.stk-effect { display: block; margin-top: 10px; color: #475569; font-size: 12.5px; line-height: 1.5; }
+.stk-hint { font-size: 13px; color: #57534e; line-height: 1.5; margin: 6px 0; }
+.stk-ul { margin: 6px 0; padding: 0 18px; font-size: 13px; }
+.stk-arch-box { margin-top: 12px; padding: 10px; border: 1px dashed #cbd5e1; border-radius: 8px; }
+.stk-arch-box small { display: block; color: #64748b; margin-bottom: 4px; }
+.stk-res { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 700; }
+.stk-free { color: #64748b; font-size: 12px; }
+.stk-man { background: #e0f2fe; color: #075985; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 700; }
+.stk-flag { color: #b45309; cursor: help; font-size: 12px; }
+.stk-note, .stk-s small { display: block; color: #64748b; font-size: 11.5px; font-weight: 400; }
+.stk-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.stk-q { flex: 1; min-width: 160px; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; }
+.stk-arch { font-size: 13px; color: #475569; display: flex; gap: 6px; align-items: center; }
+.stk-table td.stk-cnt input { width: 62px; padding: 5px 6px; border: 1.5px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 13px; }
+.stk-table tr.arch td { opacity: .55; }
+.stk-table .stk-df.neg { color: #b91c1c; font-weight: 700; } .stk-table .stk-df.pos { color: #15803d; font-weight: 700; } .stk-table .stk-df.ok { color: #15803d; }
+.stk-more { font: inherit; font-size: 12.5px; padding: 4px 6px; border: 1.5px solid #cbd5e1; border-radius: 6px; background: #fff; }
+.stk-table td.act { white-space: normal; }
+.stk-act { display: flex; flex-wrap: wrap; gap: 4px; width: 132px; }
+.stk-act .btn { padding: 4px 8px; font-size: 12.5px; }
+.stk-table th, .stk-table td { padding: 8px 6px; }
+.stk-table td.stk-cnt input { width: 62px; }
+.stk-q2 small { color: #64748b; }
+.stk-recon { max-width: 560px; }
+.stk-recon tr.sub td, .stk-recon tr.tot td { border-top: 1.5px solid #cbd5e1; font-weight: 700; }
+.stk-recon tr.mut td { color: #64748b; font-size: 13px; }
+.pt-use-row.ro { display: grid; grid-template-columns: 1fr 110px 130px 34px; gap: 8px; align-items: center; font-size: 13px; background: #f8fafc; border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
+@media (max-width: 640px) { .stk-grid3 { grid-template-columns: 1fr 1fr; } .stk-table { font-size: 12.5px; } }
 @media (max-width: 640px) {
   .exp-picker-menu { position: fixed; left: 8px; right: 8px; top: auto; bottom: 8px; max-height: 55vh; }
   .pt-use-row { grid-template-columns: 1fr 1fr 34px; }
@@ -1628,7 +1663,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
         <label>מלאי לשיוך</label>
         <p style="margin:0 0 8px;font-size:13px;color:#57534e;line-height:1.5">חשבונית מלאי לא נספרת ברווח עד שמשתמשים בה. שייכו כמה נצרך, לאיזה פרויקט (או «כללי»), ובאיזה חודש — גם חודש שעוד לא הגיע.</p>
         <div id="exp-f-puse"></div>
-        <button type="button" class="btn btn-gold btn-sm" onclick="expPuseAdd()">➕ שייך לפרויקט / חודש</button>
+        <button type="button" class="btn btn-gold btn-sm" onclick="expPuseAdd()">➕ שייך לפרויקט / חודש</button> <button type="button" class="btn btn-outline btn-sm" onclick="stockOpenFromEdit(expEditId)">📋 פריטים, שריון ותנועות</button>
         <small id="exp-pt-stock-prev" style="display:block;color:#64748b;margin-top:4px"></small></div>
       <div class="form-group full"><label>קבלה מצולמת (לא חובה)</label>
         <input type="file" id="exp-f-photo" accept="image/*" capture="environment" onchange="expPhotoPicked(this)">
@@ -1676,16 +1711,109 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
     </div>
   </div>
 </div>
-<div class="modal-overlay" id="modal-stock-alloc">
+<div class="modal-overlay" id="modal-stock-move">
   <div class="modal">
-    <h3 id="stock-alloc-title">שייך מלאי</h3>
-    <p id="stock-alloc-sub" style="font-size:13px;color:#475569;line-height:1.5"></p>
-    <div id="stock-alloc-rows" style="margin:12px 0 8px"></div>
-    <button type="button" class="btn btn-outline btn-sm" onclick="expStockAllocAdd()">➕ שיוך נוסף</button>
-    <small id="stock-alloc-prev" style="display:block;color:#64748b;margin-top:8px"></small>
+    <h3 id="smv-title">תנועת מלאי</h3>
+    <div class="stk-grid">
+      <label>פריט<select id="smv-item" onchange="stockMoveFormChanged()"></select></label>
+      <label>סוג תנועה<select id="smv-type" onchange="stockMoveFormChanged()"><option value="use">שיוך לפרויקט (צריכה)</option><option value="return">החזרה לספק / זיכוי</option><option value="adjust">תיקון כמות (חוסר / עודף)</option></select></label>
+    </div>
+    <div id="smv-info" class="stk-info"></div>
+    <div class="stk-grid">
+      <label>כמות<input type="number" id="smv-qty" step="any" min="0" inputmode="decimal" oninput="stockMoveQtyInput()"></label>
+      <label>שווי לפני מע"מ (₪)<input type="number" id="smv-amt" step="0.01" min="0" inputmode="decimal" oninput="stockMoveAmtInput()"></label>
+    </div>
+    <div id="smv-b-use">
+      <label class="stk-l">פרויקט / הזמנה (אפשר גם «כללי»)</label>
+      <div class="exp-picker-host" id="smv-proj-host" data-mode="project" data-go="smvproj" data-none="1" data-none-label="כללי (בלי פרויקט)" data-ph="חיפוש הזמנה או שם לקוח…"></div>
+      <input type="hidden" id="smv-proj">
+      <label class="stk-l">חודש הצריכה (אפשר חודש עתידי)<input type="month" id="smv-month" onchange="stockMoveEffect()"></label>
+    </div>
+    <div id="smv-b-return" style="display:none">
+      <label class="stk-l">חשבונית זיכוי של הספק (אם קיימת)<select id="smv-credit"></select></label>
+      <label class="stk-l">תאריך ההחזרה<input type="date" id="smv-date-r" onchange="document.getElementById('smv-date').value=this.value"></label>
+    </div>
+    <div id="smv-b-adjust" style="display:none">
+      <div class="stk-grid">
+        <label>סוג<select id="smv-dir" onchange="stockMoveQtyInput();stockMoveEffect()"><option value="short">חוסר (פחות ממה שברשימה)</option><option value="sur">עודף (יותר ממה שברשימה)</option></select></label>
+        <label>סיבה<select id="smv-reason"><option>ספירה</option><option>נפח / פחת</option><option>נזק או פסול</option><option>טעות בחשבונית</option><option>אחר</option></select></label>
+      </div>
+      <label class="stk-l">תאריך<input type="date" id="smv-date"></label>
+      <label class="stk-l" id="smv-profit-row"><input type="checkbox" id="smv-profit" checked onchange="stockMoveEffect()"> לרשום חוסר כהוצאה ברווח (בחשבונית מלאי)</label>
+    </div>
+    <label class="stk-l">הערה<input type="text" id="smv-note" placeholder="לא חובה"></label>
+    <small id="smv-effect" class="stk-effect"></small>
     <div class="modal-actions">
-      <button class="btn btn-outline" onclick="closeModal('modal-stock-alloc')">ביטול</button>
-      <button class="btn btn-gold" onclick="expStockAllocSave()">שמור שיוך</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-stock-move')">ביטול</button>
+      <button class="btn btn-gold" id="smv-save" onclick="stockMoveSave()">שמור</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-stock-reserve">
+  <div class="modal">
+    <h3 id="sres-title">שריון</h3>
+    <ul id="sres-items" class="stk-ul"></ul>
+    <p class="stk-hint">שריון = הסחורה שמורה ללקוח או לפרויקט שעוד אין לו הזמנה. היא נשארת במלאי ולא נספרת ברווח. כשמשתמשים בה — «שייך».</p>
+    <label class="stk-l">שם הלקוח / הפרויקט<input type="text" id="sres-client" placeholder="למשל: משפחת כהן — דק גינה"></label>
+    <label class="stk-l">קישור להצעת מחיר פתוחה (לא חובה)</label>
+    <div class="exp-picker-host" id="sres-quote-host" data-mode="quote" data-go="sresquote" data-ph="חיפוש הצעה או שם לקוח…"></div>
+    <input type="hidden" id="sres-quote">
+    <label class="stk-l">הערה<input type="text" id="sres-note" placeholder="לא חובה"></label>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-stock-reserve')">ביטול</button>
+      <button class="btn btn-outline" id="sres-remove" onclick="stockReserveRemove()">בטל שריון</button>
+      <button class="btn btn-gold" id="sres-save" onclick="stockReserveSave()">שמור שריון</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-stock-history">
+  <div class="modal">
+    <h3 id="shi-title">היסטוריית פריט</h3>
+    <p id="shi-sum" class="stk-hint"></p>
+    <div id="shi-rows" class="dash-tw"></div>
+    <div class="modal-actions"><button class="btn btn-outline" onclick="closeModal('modal-stock-history')">סגור</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-stock-item">
+  <div class="modal">
+    <h3 id="sdi-title">פריט</h3>
+    <p id="sdi-hint" class="stk-hint"></p>
+    <label class="stk-l">שם / תיאור<input type="text" id="sdi-desc"></label>
+    <div class="stk-grid3">
+      <label>כמות<input type="number" id="sdi-qty" step="any" min="0" inputmode="decimal" oninput="stockItemQtyInput()"></label>
+      <label>יחידה<input type="text" id="sdi-unit" placeholder="יח׳ / מ׳ / ק״ג"></label>
+      <label>עלות ליחידה (לפני מע"מ)<input type="number" id="sdi-cost" step="0.01" min="0" inputmode="decimal" oninput="stockItemCostInput()"></label>
+    </div>
+    <label class="stk-l">שווי כולל (לפני מע"מ)<input type="number" id="sdi-total" step="0.01" min="0" inputmode="decimal" oninput="stockItemTotalInput()"></label>
+    <small id="sdi-base-qty"></small>
+    <div id="sdi-sup-row"><label class="stk-l">ספק (לא חובה)<input type="text" id="sdi-sup"></label></div>
+    <label class="stk-l">הערה<input type="text" id="sdi-note"></label>
+    <div class="stk-grid">
+      <label>תאריך השינוי<input type="date" id="sdi-date"></label>
+      <label>סיבה (נשמרת בהיסטוריה)<input type="text" id="sdi-reason" placeholder="למשל: יתרת פתיחה / תיקון ספירה"></label>
+    </div>
+    <div id="sdi-archive-box" class="stk-arch-box">
+      <small id="sdi-arch-info"></small>
+      <label class="stk-l" id="sdi-profit-row"><input type="checkbox" id="sdi-profit" checked> לרשום את היתרה כהוצאה ברווח (חשבונית מלאי)</label>
+      <button type="button" class="btn btn-outline btn-sm" id="sdi-archive" onclick="stockItemArchive()">העבר לארכיון</button>
+      <button type="button" class="btn btn-outline btn-sm" id="sdi-del" onclick="stockItemDelete()" style="color:#b91c1c">מחק פריט ידני</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-stock-item')">ביטול</button>
+      <button class="btn btn-gold" id="sdi-save" onclick="stockItemSave()">שמור</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-stock-count">
+  <div class="modal">
+    <h3>עדכון אחרי ספירה</h3>
+    <p class="stk-hint">ההפרשים בין הכמות ברשימה לכמות שנספרה יירשמו כתיקוני כמות בהיסטוריה של כל פריט. פריטים שלא הוזנה להם ספירה לא ישתנו.</p>
+    <div id="scn-rows" class="dash-tw"></div>
+    <div class="stk-grid"><label>תאריך הספירה<input type="date" id="scn-date"></label><label>סיבה<input type="text" id="scn-reason"></label></div>
+    <label class="stk-l"><input type="checkbox" id="scn-profit"> לרשום חוסרים בחשבוניות מלאי כהוצאה ברווח (ברירת מחדל: לא)</label>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-stock-count')">ביטול</button>
+      <button class="btn btn-gold" id="scn-apply" onclick="stockCountApply()">עדכן את הרשימה</button>
     </div>
   </div>
 </div>
@@ -1700,14 +1828,14 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
     messagingSenderId: "325378459953",
     appId: "1:325378459953:web:6651c4b35ead5a59d10810"
   };
-  const CLOUD_KEYS = ['tw_quotes','tw_settings','tw_catalog','tw_materials','tw_fixed_costs','tw_expenses','tw_expenses_inbox','tw_exp_rules'];
+  const CLOUD_KEYS = ['tw_quotes','tw_settings','tw_catalog','tw_materials','tw_fixed_costs','tw_expenses','tw_expenses_inbox','tw_exp_rules','tw_stock'];
   const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
   const _setItem = Storage.prototype.setItem;
   const _getItem = Storage.prototype.getItem;
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.18';
+  window.TW_APP_VERSION = '7.3.19';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2280,7 +2408,7 @@ function expPnlLines(e, mode) {
   if (t === 'stock') {
     (e.puse || []).forEach(u => {
       const a = round2(+u.amount || 0); if (!a || !/^\d{4}-\d{2}$/.test(u.month || '') || u.month > cur) return;
-      out.push({ e: e, ym: u.month, net: a, direct: !!u.number, num: u.number || '', lk: 'stock', note: 'משיכה ממלאי' + (u.number ? ' · ' + expProjLabel(u.number) : ' · כללי') });
+      out.push({ e: e, ym: u.month, net: a, direct: !!u.number, num: u.number || '', lk: 'stock', note: u.kind === 'adj' ? 'חוסר מלאי (ספירה)' : 'משיכה ממלאי' + (u.number ? ' · ' + expProjLabel(u.number) : ' · כללי') });
     });
     return out;
   }
@@ -2335,16 +2463,7 @@ function expTypeChipHtml(e) {
   else if (t === 'fin') extra = ' · ' + (FIN_KIND_LABEL[expFinKind(e)] || '') + (expFinKind(e) === 'fee' ? ' · ' + expFinMonths(e) + ' חודשים' : (e.pfrom || e.pto ? ' · ' + (e.pfrom || '') + '–' + (e.pto || '') : ''));
   return `<span class="pt-chip ${t}">${EXP_PTYPE_LABEL[t]}${extra}</span>`;
 }
-// מלאי: סכום נקי שנרכש, נצרך (עד החודש הנוכחי) ויתרה
-function stockItems() {
-  const cur = today().slice(0, 7);
-  return expCounted().filter(e => expPType(e) === 'stock' && !expAbsorbedByFixed(e)).map(e => {
-    const net = expNet(e), uses = (e.puse || []).filter(u => (+u.amount || 0) && /^\d{4}-\d{2}$/.test(u.month || ''));
-    const used = round2(uses.filter(u => u.month <= cur).reduce((t, u) => t + (+u.amount || 0), 0));
-    const planned = round2(uses.filter(u => u.month > cur).reduce((t, u) => t + (+u.amount || 0), 0));
-    return { e, net, used, planned, left: round2(net - used) };
-  }).sort((a, b) => (a.e.date || '').localeCompare(b.e.date || ''));
-}
+// מלאי: stockItems()/stockSnap() מוגדרות בקטע «רשימת מלאי» (7.3.18)
 function stockUseLines() {
   const out = [];
   expLinesAll().forEach(L => { if (L.lk === 'stock') out.push(L); });
@@ -2383,29 +2502,18 @@ function typedFinItems() {
 function renderExpAssets() {
   const box = document.getElementById('exp-assets-body'); if (!box) return;
   const cur = today().slice(0, 7);
-  const stock = stockItems();
-  const tin = round2(stock.reduce((s0, x) => s0 + x.net, 0)), tout = round2(stock.reduce((s0, x) => s0 + x.used, 0)), tleft = round2(stock.reduce((s0, x) => s0 + x.left, 0)), tplan = round2(stock.reduce((s0, x) => s0 + x.planned, 0));
+  const snap = stockSnap(), stock = snap.invoices;
+  const tin = snap.T.base, tout = snap.T.out, tleft = snap.total, tplan = snap.T.planned;
   const editBtn = e => `<button type="button" class="btn btn-outline btn-sm" onclick="expOpenEdit('${e.id}')">עריכה</button>`;
   const base = x => `<td>${x.e.date ? fmtDate(x.e.date) : '—'}</td><td>${esc(x.e.supplier || '—')}</td><td>${esc(x.e.number || '—')}</td>`;
   const plain = n => `<td class="n">${n ? fmtS(n) : '—'}</td>`;
   let h = profitModeBarHtml() + profitModeNoteHtml();
   // מלאי
   h += `<div class="pt-sec" id="pt-stock"><h3>📦 מלאי (חומרים שנרכשו ועוד לא נצרכו)</h3>
-    <div class="dash-tiles" id="pt-stock-tiles">${drillTile('stockin', 'all', tin, 'נרכש למלאי', '<span class="tsub">לפני מע"מ</span>', 'pt-t-in')}${drillTile('stockout', 'all', tout, 'נצרך (נספר כהוצאה)', '<span class="tsub">משיכות עד החודש</span>', 'pt-t-out')}${drillTile('stockbal', 'all', tleft, 'יתרת מלאי', '<span class="tsub">' + (tplan ? 'מתוכנן לחודשים הבאים ' + fmtS(tplan) : 'מה שנשאר ביד') + '</span>', 'pt-t-bal', 'pos')}</div>`;
-  const need = stock.filter(x => x.left > 0.01);
-  if (need.length) {
-    h += `<div class="pt-alloc" id="pt-stock-alloc"><h4>מלאי לשיוך</h4>
-      <p class="pt-alloc-note">חשבוניות מלאי שעוד לא שויכו במלואן לפרויקט ולחודש. הן לא נספרות ברווח הניהולי עד שמשתמשים בהן. לחצו «שייך לפרויקט» — בחרו הזמנה, סכום וחודש (אפשר גם חודש עתידי).</p>
-      <div class="dash-tw"><table class="dash-table" id="pt-stock-alloc-table"><thead><tr><th>תאריך</th><th>ספק</th><th>חשבונית</th><th class="n">נרכש</th><th class="n">נצרך</th><th class="n">יתרה לשיוך</th><th></th></tr></thead><tbody>
-      ${need.map(x => `<tr data-id="${x.e.id}">${base(x)}${plain(x.net)}${plain(x.used)}${plain(x.left)}<td class="act"><button type="button" class="btn btn-gold btn-sm btn-alloc" onclick="expOpenStockAlloc('${x.e.id}')">שייך לפרויקט</button> ${editBtn(x.e)}</td></tr>`).join('')}
-      </tbody></table></div></div>`;
-  }
-  if (stock.length) {
-    h += `<div class="dash-tw"><table class="dash-table" id="pt-stock-table"><thead><tr><th>תאריך</th><th>ספק</th><th>חשבונית</th><th class="n">נרכש</th><th class="n">נצרך</th><th class="n">יתרה</th><th></th></tr></thead><tbody>
-      ${stock.map(x => `<tr data-id="${x.e.id}">${base(x)}${plain(x.net)}${plain(x.used)}${plain(x.left)}<td class="act">${x.left > 0.01 ? `<button type="button" class="btn btn-gold btn-sm btn-alloc" onclick="expOpenStockAlloc('${x.e.id}')">שייך לפרויקט</button> ` : ''}${editBtn(x.e)}</td></tr>`).join('')}
-      </tbody><tfoot><tr><td colspan="3">סה"כ</td>${drillCell(tin, 'stockin', 'all')}${drillCell(tout, 'stockout', 'all')}${drillCell(tleft, 'stockbal', 'all', { strong: true })}<td></td></tr></tfoot></table></div>`;
-  } else h += `<p class="dash-empty">עוד לא סומנה חשבונית כמלאי. פתחו חשבונית (✏ עריכה) ובחרו «סוג חשבונאי: מלאי», ואז שייכו חלקים ממנה לפרויקטים.</p>`;
-  h += '</div>';
+    <div class="dash-tiles" id="pt-stock-tiles">${drillTile('stockin', 'all', tin, 'נרכש למלאי (חשבוניות)', '<span class="tsub">לפני מע"מ</span>', 'pt-t-in')}${drillTile('stockout', 'all', tout, 'נצרך (נספר כהוצאה)', '<span class="tsub">משיכות עד החודש</span>', 'pt-t-out')}${drillTile('stockbal', 'all', tleft, 'יתרת מלאי', '<span class="tsub">' + (snap.T.man ? 'מזה ידני ' + fmtS(snap.T.man) + ' · ' : '') + (tplan ? 'מתוכנן ' + fmtS(tplan) : (snap.res ? 'משוריין ' + fmtS(snap.res) : 'מה שנשאר ביד')) + '</span>', 'pt-t-bal', 'pos')}</div>`;
+  h += stockNeedHtml(snap);
+  if (!stock.length && !snap.rows.length) h += `<p class="dash-empty">עוד לא סומנה חשבונית כמלאי. פתחו חשבונית (✏ עריכה) ובחרו «סוג חשבונאי: מלאי», או הוסיפו פריט ידני ברשימה.</p>`;
+  h += '</div>' + stockRegisterHtml(snap);
   // ציוד וכלים
   const eq = typedAssetItems('equip');
   const sum = (arr, k) => round2(arr.reduce((s0, x) => s0 + x[k], 0));
@@ -2427,6 +2535,7 @@ function renderExpAssets() {
   } else h += `<p class="dash-empty">עוד לא סומן רכוש קבוע (מכונות, כלי רכב, ציוד משמעותי). בעריכת חשבונית בחרו «סוג חשבונאי: רכוש קבוע» ושיעור פחת שנתי.</p>`;
   h += '</div>';
   box.innerHTML = h;
+  try { stockCountRefresh(); stockFilter(); } catch (x) {}
 }
 function renderExpFin() {
   const box = document.getElementById('exp-fin-body'); if (!box) return;
@@ -2459,18 +2568,7 @@ function buildDashAssets(kind, key) {
     return { title: (expPType(e) === 'asset' ? 'פחת שנצבר · ' : 'חויב עד היום · ') + ((e && e.supplier) || ''), sub: (e ? ('חשבונית ' + (e.number || '—') + ' · ' + D(e)) : '') + ' · חודש אחר חודש, לפני מע"מ', mode: 'list',
       sections: [{ title: '', cols: ['חודש', 'פירוט', 'סכום'], rows: lines.map(L => dRow(L.net, [esc(expMonthLabel(L.ym)), esc(L.note), fmtS(L.net)], '')) }], total: tot, totalLabel: 'סה"כ' };
   }
-  if (kind === 'stockout') {
-    const lines = stockUseLines();
-    return { title: 'מלאי שנצרך', sub: 'משיכות ממלאי שנספרו כהוצאה (עד החודש הנוכחי) · לפני מע"מ', mode: 'list',
-      sections: [{ title: '', cols: ['חודש', 'ספק', 'חשבונית', 'שיוך', 'סכום'], rows: lines.map(L => dRow(L.net, [esc(expMonthLabel(L.ym)), esc(L.e.supplier || '—'), esc(L.e.number || '—'), esc(L.note), fmtS(L.net)], openBtn(L.e))) }],
-      total: round2(lines.reduce((s0, L) => s0 + L.net, 0)), totalLabel: 'סה"כ נצרך' };
-  }
-  if (kind === 'stockin' || kind === 'stockbal') {
-    const items = stockItems(), f = kind === 'stockin' ? (x => x.net) : (x => x.left);
-    return { title: kind === 'stockin' ? 'נרכש למלאי' : 'יתרת מלאי', sub: 'חשבוניות שסומנו מלאי · לפני מע"מ' + (kind === 'stockbal' ? ' · נרכש פחות מה שנצרך' : ''), mode: 'list',
-      sections: [{ title: '', cols: ['תאריך', 'ספק', 'חשבונית', 'נרכש / נצרך', 'סכום'], rows: items.map(x => dRow(f(x), [D(x.e), esc(x.e.supplier || '—'), esc(x.e.number || '—'), fmtS(x.net) + ' / ' + fmtS(x.used), fmtS(f(x))], openBtn(x.e))) }],
-      total: round2(items.reduce((s0, x) => s0 + f(x), 0)), totalLabel: kind === 'stockin' ? 'סה"כ נרכש' : 'סה"כ יתרת מלאי' };
-  }
+  if (/^stock/.test(kind)) return buildStockDrill(kind);
   if (/^fin(cost|mon|acc|left)$/.test(kind)) {
     const items = typedFinItems();
     const fld = kind.slice(3), fm = { cost: 'net', mon: 'thisMonth', acc: 'acc', left: 'left' }[fld];
@@ -5206,7 +5304,7 @@ function buildDashDrill(kind, key) {
   }
   if ((kind || '').startsWith('funnel-')) return buildDashFunnel(kind, key);
   if ((kind || '').startsWith('list-')) return buildDashList(kind, key);
-  if (/^(stock(in|out|bal)|eq(cost|mon|acc|left)|ast(cost|mon|acc|left)|schedacc|fincost|finmon|finacc|finleft)$/.test(kind)) return buildDashAssets(kind, key);
+  if (/^(stock(in|out|bal|ret|adj|invbal|man|res|free)|eq(cost|mon|acc|left)|ast(cost|mon|acc|left)|schedacc|fincost|finmon|finacc|finleft)$/.test(kind)) return buildDashAssets(kind, key);
   if (kind === 'expsup' || kind === 'expcat') return buildDashExpGroup(kind, key);
   if (kind === 'fixitem') return buildDashFixItem(key);
   if (kind === 'expasg') return buildDashExpAsg(key);
@@ -7420,7 +7518,8 @@ function expPickerFire(p, val) {
     const h = document.getElementById('exp-f-assign'); if (h) h.value = val;
     expAssignChanged();
   } else if (ev.startsWith('puse:')) expPuseSet(+ev.slice(5), 'number', val);
-  else if (ev.startsWith('alloc:')) expStockAllocSet(+ev.slice(6), 'number', val);
+  else if (ev === 'smvproj') { const h = document.getElementById('smv-proj'); if (h) h.value = val; stockMoveEffect(); }
+  else if (ev === 'sresquote') { const h = document.getElementById('sres-quote'); if (h) h.value = val; }
   else if (ev === 'split-a') { const h = document.getElementById('exp-sp-a'); if (h) h.value = val; }
   else if (ev === 'split-b') { const h = document.getElementById('exp-sp-b'); if (h) h.value = val; }
 }
@@ -7429,6 +7528,13 @@ function expPickerItems(p, qstr) {
   const mode = p.getAttribute('data-mode') || 'project';
   const closed = !!(p.querySelector('.exp-picker-closed-cb') || {}).checked;
   const items = [];
+  if (mode === 'quote') {
+    const qn = expNorm(qstr || '');
+    const list = quotes.filter(q => isQuoteStatus(q.status) || ((closed || qn) && isOrderLike(q.status))).filter(q => !qn || qn.split(' ').filter(Boolean).every(t => expNorm((q.number || '') + ' ' + (q.clientName || '') + ' ' + (q.clientAddress || '')).includes(t)))
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.number || '').localeCompare(String(a.number || '')));
+    list.forEach(q => items.push({ val: q.number, label: expProjLabel(q.number), meta: isOrderLike(q.status) ? 'הזמנת עבודה' : 'הצעת מחיר', group: isOrderLike(q.status) ? 'הזמנות' : 'הצעות פתוחות', q }));
+    return items;
+  }
   if (mode === 'project' && p.getAttribute('data-none') === '1') items.push({ val: '', label: p.getAttribute('data-none-label') || 'כללי (בלי פרויקט)', group: '' });
   if (mode === 'assign' && !qstr) items.push({ val: '', label: p.getAttribute('data-ph') || '— לשייך אחר כך —', group: '' });
   const projs = expProjList(closed, qstr);
@@ -7512,7 +7618,7 @@ function expPickerHtml(opts) {
   const lab = expPickerLabel(val, mode) || '';
   return `<div class="exp-picker" id="${esc(id)}" data-mode="${esc(mode)}" data-value="${esc(val)}" data-ph="${esc(ph)}" data-go="${esc(opts.go || '')}" data-split="${opts.split ? '1' : ''}" data-unassign="${opts.unassign ? '1' : ''}" data-none="${opts.allowNone ? '1' : ''}" data-none-label="${esc(opts.noneLabel || 'כללי (בלי פרויקט)')}">
     <div class="exp-picker-ctrl"><input type="search" class="exp-picker-q" value="${esc(lab)}" placeholder="${esc(lab || ph)}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-autocomplete="list"><button type="button" class="exp-picker-toggle" tabindex="-1" aria-label="פתח רשימה">▾</button></div>
-    <div class="exp-picker-menu" hidden><label class="exp-picker-closed"><input type="checkbox" class="exp-picker-closed-cb"> הצג גם סגורים</label><div class="exp-picker-opts" role="listbox"></div></div>
+    <div class="exp-picker-menu" hidden><label class="exp-picker-closed"><input type="checkbox" class="exp-picker-closed-cb"> ${esc(mode === 'quote' ? 'הצג גם הזמנות' : 'הצג גם סגורים')}</label><div class="exp-picker-opts" role="listbox"></div></div>
   </div>`;
 }
 function expBindPickers(root) {
@@ -7568,64 +7674,641 @@ function expAssignMount(selected) {
   expBindPickers(host.parentNode);
 }
 
-function expOpenStockAlloc(id) {
-  const e = expenses.find(x => x.id === id); if (!e) return;
-  const net = expNet(e), used = round2((e.puse || []).reduce((s, u) => s + (+u.amount || 0), 0));
-  const left = round2(net - used);
-  window._stockAllocId = id;
-  window._stockAllocDraft = (e.puse && e.puse.length) ? e.puse.map(u => ({ number: u.number || '', amount: +u.amount || 0, month: u.month || today().slice(0, 7) })) : [{ number: '', amount: left > 0 ? left : 0, month: today().slice(0, 7) }];
-  document.getElementById('stock-alloc-title').textContent = 'שייך מלאי · ' + (e.supplier || '') + (e.number ? ' ' + e.number : '');
-  document.getElementById('stock-alloc-sub').innerHTML = 'נרכש ' + fmtS(net) + ' · כבר שויך ' + fmtS(used) + ' · <b>נשאר לשיוך ' + fmtS(left) + '</b> (לפני מע"מ). בחרו פרויקט, סכום וחודש שבו החומר נצרך — גם חודש עתידי.';
-  expStockAllocRender();
-  openModal('modal-stock-alloc');
+// ================================================================
+// רשימת מלאי (7.3.18): פריטים, שריון, תנועות, ספירה, עריכה ידנית. נשמר במפתח tw_stock.
+// ================================================================
+var STOCK_REG = { v: 1, items: [], log: [] };
+var STOCK_COUNT = {};
+var STOCK_SHOW_ARCH = false;
+if (typeof BACKUP_KEYS !== 'undefined' && !BACKUP_KEYS.includes('tw_stock')) BACKUP_KEYS.push('tw_stock');
+function stockRegLoad() {
+  try {
+    const r = JSON.parse(localStorage.getItem('tw_stock') || 'null');
+    if (r && Array.isArray(r.items)) { STOCK_REG = r; if (!Array.isArray(STOCK_REG.log)) STOCK_REG.log = []; }
+  } catch (e) {}
 }
-function expStockAllocRender() {
-  const box = document.getElementById('stock-alloc-rows'); if (!box) return;
-  const d = window._stockAllocDraft || [];
-  box.innerHTML = d.map((u, i) => `<div class="pt-use-row" data-i="${i}">
-    <div class="exp-picker-host" data-mode="project" data-value="${esc(u.number || '')}" data-go="alloc:${i}" data-none="1" data-none-label="כללי (בלי פרויקט)" data-ph="חיפוש הזמנה או שם לקוח…"></div>
-    <input type="number" step="0.01" min="0" value="${u.amount || ''}" placeholder="סכום" aria-label="סכום לפני מעמ" oninput="expStockAllocSet(${i},'amount',this.value)">
-    <input type="month" value="${esc(u.month || '')}" aria-label="חודש" onchange="expStockAllocSet(${i},'month',this.value)">
-    <button type="button" class="btn btn-outline btn-sm btn-icon" onclick="expStockAllocDel(${i})" title="הסר">✕</button>
-  </div>`).join('');
-  box.querySelectorAll('.exp-picker-host').forEach(h => { h._filled = false; });
-  expBindPickers(box);
-  expStockAllocPrev();
+function stockRegSave() { localStorage.setItem('tw_stock', JSON.stringify(STOCK_REG)); }
+stockRegLoad();
+function stkR3(n) { return Math.round((+n || 0) * 1000) / 1000; }
+function stkQty(n) { return (+n || 0).toLocaleString('he-IL', { maximumFractionDigits: 3 }); }
+function stkMoney(n) { n = +n || 0; const a = Math.abs(n); return (n < 0 ? '−' : '') + '₪' + a.toLocaleString('he-IL', { minimumFractionDigits: Number.isInteger(a) ? 0 : 2, maximumFractionDigits: a < 10 ? 3 : 2 }); }
+function stkPro(c, q) { return q >= c.remQty - 0.0005 ? c.remAmt : round2(c.remAmt * q / (c.remQty || 1)); }
+function stkId(p) { return p + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-3); }
+function stkEl(id) { return document.getElementById(id); }
+function stkVal(id) { const el = stkEl(id); return el ? el.value : ''; }
+function stkNum(id) { const v = parseFloat(stkVal(id)); return isFinite(v) ? v : NaN; }
+function stkExp(id) { return (typeof expenses !== 'undefined' ? expenses : []).find(x => x.id === id) || null; }
+
+// פריטי חשבונית מלאי: אמיתיים (מפורטים) או שורה וירטואלית אחת (כשאין פירוט)
+function stockItemsOf(e) {
+  const real = STOCK_REG.items.filter(i => i.expId === e.id);
+  if (real.length) return real;
+  return [{ id: 'v:' + e.id, virtual: true, expId: e.id, src: 'invoice', desc: 'כל החשבונית (שורה אחת)', qty: 1, unit: 'חשבונית', amt: round2(expNet(e)), sup: e.supplier || '', note: '', flag: 'אין פירוט פריטים בחשבונית — נספרת כשורה אחת', reserved: null, archived: false, moves: [] }];
 }
-function expStockAllocSet(i, f, v) {
-  if (!window._stockAllocDraft || !window._stockAllocDraft[i]) return;
-  window._stockAllocDraft[i][f] = f === 'amount' ? (parseFloat(v) || 0) : v;
-  expStockAllocPrev();
+function stockLegacy(e, cur) {
+  const uses = (e.puse || []).filter(u => !u.itemId && (+u.amount || 0) && /^\d{4}-\d{2}$/.test(u.month || ''));
+  return { used: round2(uses.filter(u => u.month <= cur).reduce((t, u) => t + (+u.amount || 0), 0)), planned: round2(uses.filter(u => u.month > cur).reduce((t, u) => t + (+u.amount || 0), 0)) };
 }
-function expStockAllocAdd() {
-  const e = expenses.find(x => x.id === window._stockAllocId); if (!e) return;
-  const net = expNet(e), used = round2((window._stockAllocDraft || []).reduce((s, u) => s + (+u.amount || 0), 0));
-  (window._stockAllocDraft = window._stockAllocDraft || []).push({ number: '', amount: Math.max(0, round2(net - used)), month: today().slice(0, 7) });
-  expStockAllocRender();
+function stockItemCalc(it, cur) {
+  cur = cur || today().slice(0, 7);
+  let outQ = 0, outA = 0, planQ = 0, planA = 0, retQ = 0, retA = 0, adjQ = 0, adjA = 0;
+  (it.moves || []).forEach(m => {
+    const q = +m.qty || 0, a = +m.amt || 0;
+    if (m.type === 'use') { if ((m.month || '') <= cur) { outQ += q; outA += a; } else { planQ += q; planA += a; } }
+    else if (m.type === 'return') { retQ += q; retA += a; }
+    else if (m.type === 'adjust') { if (m.profit && q < 0) { outQ += -q; outA += -a; } else { adjQ += q; adjA += a; } }
+  });
+  const base = round2(+it.amt || 0), qty = +it.qty || 0;
+  const remQty = stkR3(qty - outQ - retQ + adjQ), remAmt = round2(base - outA - retA + adjA);
+  const unit = remQty > 0.0005 ? Math.round(remAmt / remQty * 10000) / 10000 : (qty > 0 ? Math.round(base / qty * 10000) / 10000 : 0);
+  return { base, outQ: stkR3(outQ), outA: round2(outA), planQ: stkR3(planQ), planA: round2(planA), retQ: stkR3(retQ), retA: round2(retA), adjQ: stkR3(adjQ), adjA: round2(adjA), remQty, remAmt, unit };
 }
-function expStockAllocDel(i) { (window._stockAllocDraft || []).splice(i, 1); expStockAllocRender(); }
-function expStockAllocPrev() {
-  const el = document.getElementById('stock-alloc-prev'); if (!el) return;
-  const e = expenses.find(x => x.id === window._stockAllocId); if (!e) { el.textContent = ''; return; }
-  const net = expNet(e), used = round2((window._stockAllocDraft || []).reduce((s, u) => s + (+u.amount || 0), 0));
-  const left = round2(net - used);
-  el.textContent = 'משויך בטיוטה ' + fmtS(used) + ' · נשאר ' + fmtS(left) + (left < -0.01 ? ' (חריגה!)' : '');
-  el.style.color = left < -0.01 ? '#b91c1c' : '#64748b';
+// תמונת מצב אחת לכל הלוחות: חשבוניות, שורות רשימה, סיכומים
+function stockSnap() {
+  const cur = today().slice(0, 7);
+  const invoices = [], rows = [];
+  const T = { base: 0, out: 0, ret: 0, adj: 0, planned: 0, invBal: 0, man: 0, manBase: 0, manAdj: 0, resV: 0 };
+  expCounted().filter(e => expPType(e) === 'stock' && !expAbsorbedByFixed(e) && !e.stockCreditFor).forEach(e => {
+    const items = stockItemsOf(e), lg = stockLegacy(e, cur), net = round2(expNet(e));
+    const calcs = items.map(it => ({ it, c: stockItemCalc(it, cur) }));
+    let base = 0, out = lg.used, ret = 0, adj = 0, plan = lg.planned;
+    calcs.forEach(x => { base += x.c.base; out += x.c.outA; ret += x.c.retA; adj += x.c.adjA; plan += x.c.planA; });
+    base = round2(base); out = round2(out); ret = round2(ret); adj = round2(adj); plan = round2(plan);
+    const left = round2(base - out - ret + adj);
+    invoices.push({ e, net, base, used: out, planned: plan, ret, adj, left, items: calcs });
+    T.base += base; T.out += out; T.ret += ret; T.adj += adj; T.planned += plan; T.invBal += left;
+    calcs.forEach(x => {
+      const c = Object.assign({}, x.c);
+      if (x.it.virtual && lg.used) { c.outA = round2(c.outA + lg.used); c.remAmt = round2(c.remAmt - lg.used); c.remQty = stkR3(x.c.base > 0 ? c.remAmt / x.c.base : 0); }
+      rows.push({ key: x.it.id, it: x.it, c, e, kind: 'inv', sup: e.supplier || '', no: e.number || '', date: e.date || '', desc: x.it.desc, unit: x.it.unit || '', archived: !!x.it.archived, reserved: x.it.reserved || null });
+    });
+    if (lg.used && !items.some(i => i.virtual)) rows.push({ key: 'lg:' + e.id, it: null, c: { base: 0, outA: lg.used, remQty: 0, remAmt: round2(-lg.used), unit: 0, adjA: 0, retA: 0 }, e, kind: 'legacy', sup: e.supplier || '', no: e.number || '', date: e.date || '', desc: 'שיוכים ברמת החשבונית (ללא פריט)', unit: '', archived: false, reserved: null });
+  });
+  const invIds = new Set(invoices.map(x => x.e.id));
+  STOCK_REG.items.filter(i => !i.expId).forEach(it => {
+    const c = stockItemCalc(it, cur);
+    rows.push({ key: it.id, it, c, e: null, kind: 'man', sup: it.sup || '', no: '', date: ((it.moves || [])[0] || {}).date || '', desc: it.desc, unit: it.unit || '', archived: !!it.archived, reserved: it.reserved || null });
+    if (!it.archived) { T.man += c.remAmt; T.manBase += c.base; T.manAdj += c.adjA; }
+  });
+  const active = rows.filter(r => !r.archived);
+  const total = round2(active.reduce((t, r) => t + r.c.remAmt, 0));
+  const resV = round2(active.filter(r => r.reserved && r.c.remAmt > 0.005).reduce((t, r) => t + r.c.remAmt, 0));
+  Object.keys(T).forEach(k => { T[k] = round2(T[k]); });
+  return { cur, invoices: invoices.sort((a, b) => (a.e.date || '').localeCompare(b.e.date || '')), rows, active, total, res: resV, free: round2(total - resV), T };
 }
-async function expStockAllocSave() {
-  const e = expenses.find(x => x.id === window._stockAllocId); if (!e) return;
-  const uses = (window._stockAllocDraft || []).filter(u => (+u.amount || 0) > 0 || u.number);
-  for (const u of uses) { if (!(+u.amount > 0) || !/^\d{4}-\d{2}$/.test(u.month || '')) { toast('בשימוש במלאי חסר סכום או חודש'); return; } }
-  const net = expNet(e), used = round2(uses.reduce((s, u) => s + (+u.amount || 0), 0));
-  if (used > Math.abs(net) + 0.01) { toast('המשיכות ממלאי (' + fmtS(used) + ') גדולות מהסכום שנרכש (' + fmtS(Math.abs(net)) + ')'); return; }
-  e.ptype = 'stock';
-  e.puse = uses.map(u => ({ id: u.id || ('u' + Math.random().toString(36).slice(2, 8)), number: u.number || '', amount: round2(+u.amount), month: u.month }));
-  expSave();
-  closeModal('modal-stock-alloc');
+function stockItems() { return stockSnap().invoices; }
+function stockInvTotals(snap) { return snap.T; }
+
+// ---------- תנועות ----------
+function stockMaterialize(e) {
+  let real = STOCK_REG.items.filter(i => i.expId === e.id);
+  if (!real.length) {
+    const v = stockItemsOf(e)[0];
+    const it = { id: stkId('si-'), expId: e.id, src: 'invoice', desc: v.desc, qty: 1, unit: 'חשבונית', amt: v.amt, sup: e.supplier || '', note: '', flag: v.flag, reserved: null, archived: false, created: Date.now(), moves: [{ id: stkId('m-'), date: today(), type: 'open', reason: 'נוצרה שורה לחשבונית ' + (e.number || '') }] };
+    STOCK_REG.items.push(it); real = [it];
+  }
+  return real;
+}
+function stockGetItem(id) {
+  if (!id) return null;
+  if (String(id).startsWith('v:')) { const e = stkExp(String(id).slice(2)); return e ? stockMaterialize(e)[0] : null; }
+  return STOCK_REG.items.find(i => i.id === id) || null;
+}
+function stockItemLabel(it) {
+  const e = it.expId ? stkExp(it.expId) : null;
+  return (e ? (e.supplier || '') + ' ' + (e.number || '') + ' · ' : 'ידני · ') + it.desc;
+}
+function stockMoveApplyExp(it, mv) {
+  const e = it.expId ? stkExp(it.expId) : null; if (!e) return;
+  if (!Array.isArray(e.puse)) e.puse = [];
+  if (mv.type === 'use') e.puse.push({ id: stkId('u'), number: mv.project || '', amount: round2(mv.amt), month: mv.month, itemId: it.id, qty: mv.qty, mid: mv.id });
+  else if (mv.type === 'adjust' && mv.profit && mv.qty < 0) e.puse.push({ id: stkId('u'), number: '', amount: round2(-mv.amt), month: String(mv.date || today()).slice(0, 7), itemId: it.id, qty: -mv.qty, mid: mv.id, kind: 'adj' });
+}
+function stockMoveCommit(it, mv) {
+  mv.id = mv.id || stkId('m-'); mv.at = Date.now();
+  if (!Array.isArray(it.moves)) it.moves = [];
+  it.moves.push(mv);
+  stockMoveApplyExp(it, mv);
+  if (mv.type === 'return' && mv.credit) {
+    const c = stkExp(mv.credit);
+    if (c && !c.stockCreditFor) { mv.creditPrev = c.ptype || ''; c.stockCreditFor = it.id; c.ptype = 'stock'; }
+  }
+  return mv;
+}
+function stockUndoMove(itemId, mid) {
+  const it = stockGetItem(itemId); if (!it) return false;
+  const i = (it.moves || []).findIndex(m => m.id === mid); if (i < 0) return false;
+  const mv = it.moves[i];
+  if (!/^(use|return|adjust)$/.test(mv.type)) return false;
+  it.moves.splice(i, 1);
+  const e = it.expId ? stkExp(it.expId) : null;
+  if (e && Array.isArray(e.puse)) e.puse = e.puse.filter(u => u.mid !== mid);
+  if (mv.credit) { const c = stkExp(mv.credit); if (c && c.stockCreditFor === it.id) { delete c.stockCreditFor; if (mv.creditPrev) c.ptype = mv.creditPrev; else delete c.ptype; } }
+  it.moves.push({ id: stkId('m-'), at: Date.now(), date: today(), type: 'note', reason: 'בוטלה תנועה: ' + stockMoveTitle(mv) + ' (' + fmtDate(mv.date || mv.month + '-01') + ')' });
+  return true;
+}
+function stockMoveTitle(m) {
+  const q = stkQty(m.qty), a = fmtS(m.amt);
+  if (m.type === 'use') return 'שיוך לפרויקט ' + (m.project ? expProjLabel(m.project) : 'כללי') + ' · ' + q + ' · ' + a + ' · חודש ' + (m.month || '');
+  if (m.type === 'return') return 'החזרה לספק · ' + q + ' · ' + a;
+  if (m.type === 'adjust') return (m.qty < 0 ? 'חוסר ' : 'עודף ') + stkQty(Math.abs(m.qty)) + ' · ' + fmtS(Math.abs(m.amt));
+  return m.type;
+}
+
+// ---------- פירוט (drill) ----------
+function buildStockDrill(kind) {
+  const snap = stockSnap(), cur = snap.cur;
+  const D = e => e && e.date ? fmtDate(e.date) : '—';
+  const openBtn = e => e && e.id ? `<button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenExp('${e.id}')">פתח</button>` : '';
+  const histBtn = k => `<button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-dash-drill');stockOpenHistory('${esc(k)}')">היסטוריה</button>`;
+  const src = r => r.e ? esc((r.sup || '—') + ' · ' + (r.no || '—')) : 'ידני';
+  const itemRow = (r, amt) => dRow(amt, [D(r.e), src(r), esc(r.desc), stkQty(r.c.remQty) + ' ' + esc(r.unit), fmtS(amt)], r.it ? histBtn(r.key) : openBtn(r.e));
+  const cols = ['תאריך', 'מקור', 'פריט', 'כמות', 'סכום'];
+  const list = (title, sub, rows, tl) => ({ title, sub, mode: 'list', sections: [{ title: '', cols, rows }], total: round2(rows.reduce((s0, r) => s0 + r.amt, 0)), totalLabel: tl });
+  if (kind === 'stockin') {
+    const rows = snap.invoices.map(x => dRow(x.base, [D(x.e), esc((x.e.supplier || '—') + ' · ' + (x.e.number || '—')), x.items.length > 1 || !x.items[0].it.virtual ? x.items.length + ' פריטים' : 'שורה אחת', '', fmtS(x.base)], openBtn(x.e)));
+    return list('נרכש למלאי', 'חשבוניות שסומנו מלאי · לפני מע"מ', rows, 'סה"כ נרכש מחשבוניות');
+  }
+  const movRows = (pred) => {
+    const out = [];
+    snap.invoices.forEach(x => x.items.forEach(y => (y.it.moves || []).forEach(m => { const v = pred(m); if (v !== null && v !== undefined) out.push({ x, y, m, amt: v }); })));
+    return out;
+  };
+  if (kind === 'stockout') {
+    const rows = movRows(m => m.type === 'use' && (m.month || '') <= cur ? round2(m.amt) : (m.type === 'adjust' && m.profit && m.qty < 0 ? round2(-m.amt) : null))
+      .map(r => dRow(r.amt, [fmtDate(r.m.date || (r.m.month + '-01')), esc((r.x.e.supplier || '—') + ' · ' + (r.x.e.number || '—')), esc(r.y.it.desc + ' → ' + (r.m.type === 'use' ? (r.m.project ? expProjLabel(r.m.project) : 'כללי') : 'חוסר שנרשם כהוצאה') + ' · ' + (r.m.month || String(r.m.date).slice(0, 7))), stkQty(Math.abs(r.m.qty)) + ' ' + esc(r.y.it.unit), fmtS(r.amt)], histBtn(r.y.it.id)));
+    snap.invoices.forEach(x => (x.e.puse || []).filter(u => !u.itemId && (+u.amount || 0) && (u.month || '') <= cur && /^\d{4}-\d{2}$/.test(u.month || '')).forEach(u => rows.push(dRow(+u.amount, ['—', esc((x.e.supplier || '—') + ' · ' + (x.e.number || '—')), esc('שיוך ברמת חשבונית → ' + (u.number ? expProjLabel(u.number) : 'כללי') + ' · ' + u.month), '', fmtS(+u.amount)], openBtn(x.e)))));
+    return list('מלאי שנצרך', 'משיכות ממלאי שנספרו כהוצאה (עד החודש הנוכחי) · לפני מע"מ', rows, 'סה"כ נצרך');
+  }
+  if (kind === 'stockret') {
+    const rows = movRows(m => m.type === 'return' ? round2(m.amt) : null).map(r => dRow(r.amt, [fmtDate(r.m.date), esc((r.x.e.supplier || '—') + ' · ' + (r.x.e.number || '—')), esc(r.y.it.desc + (r.m.credit ? ' · זיכוי ' + ((stkExp(r.m.credit) || {}).number || '') : '')), stkQty(r.m.qty) + ' ' + esc(r.y.it.unit), fmtS(r.amt)], histBtn(r.y.it.id)));
+    return list('הוחזר לספק', 'החזרות וזיכויים · יורדים מהמלאי, לא משפיעים על הרווח', rows, 'סה"כ הוחזר');
+  }
+  if (kind === 'stockadj') {
+    const rows = movRows(m => m.type === 'adjust' && !(m.profit && m.qty < 0) ? round2(m.amt) : null).map(r => dRow(r.amt, [fmtDate(r.m.date), esc((r.x.e.supplier || '—') + ' · ' + (r.x.e.number || '—')), esc(r.y.it.desc + ' · ' + (r.m.reason || '')), (r.m.qty > 0 ? '+' : '−') + stkQty(Math.abs(r.m.qty)) + ' ' + esc(r.y.it.unit), fmtS(r.amt)], histBtn(r.y.it.id)));
+    return list('התאמות ספירה', 'חוסרים ועודפים שלא נרשמו כהוצאה · לא משפיעים על הרווח', rows, 'סה"כ התאמות');
+  }
+  if (kind === 'stockinvbal' || kind === 'stockman' || kind === 'stockbal' || kind === 'stockres' || kind === 'stockfree') {
+    let rs = snap.active.filter(r => r.c.remAmt > 0.005 || r.c.remAmt < -0.005);
+    if (kind === 'stockinvbal') rs = rs.filter(r => r.kind !== 'man');
+    if (kind === 'stockman') rs = rs.filter(r => r.kind === 'man');
+    if (kind === 'stockres') rs = rs.filter(r => r.reserved);
+    if (kind === 'stockfree') rs = rs.filter(r => !r.reserved);
+    const names = { stockinvbal: ['יתרה מחשבוניות', 'נרכש פחות נצרך, הוחזר והתאמות'], stockman: ['פריטים ידניים', 'פריטים שהוזנו ידנית (יתרת פתיחה ועוד)'], stockbal: ['יתרת מלאי', 'סה"כ רשימת המלאי: חשבוניות + פריטים ידניים'], stockres: ['מלאי משוריין', 'נשאר במלאי ולא נספר ברווח עד שימוש'], stockfree: ['מלאי פנוי', 'מלאי שלא שוריין'] }[kind];
+    return list(names[0], names[1] + ' · לפני מע"מ', rs.map(r => itemRow(r, r.c.remAmt)), 'סה"כ ' + names[0]);
+  }
+  return { title: 'מלאי', sub: '', mode: 'list', sections: [], total: 0, totalLabel: '' };
+}
+
+// ---------- תצוגת הרשימה ----------
+function stockResBadge(r) {
+  if (!r.reserved) return '<span class="stk-free">פנוי</span>';
+  const q = r.reserved.quote ? ' · ' + esc(r.reserved.quote) : '';
+  return `<span class="stk-res" title="${esc((r.reserved.note || '') + (r.reserved.date ? ' · ' + fmtDate(r.reserved.date) : ''))}">משוריין: ${esc(r.reserved.client || '—')}${q}</span>`;
+}
+function stockReconHtml(snap) {
+  const T = snap.T;
+  const row = (label, n, kind, opt, cls) => `<tr class="${cls || ''}"><td>${label}</td>${drillCell(n, kind, 'all', opt)}</tr>`;
+  return `<div class="dash-tw"><table class="dash-table stk-recon" id="pt-stock-recon"><tbody>
+    ${row('נרכש מחשבוניות', T.base, 'stockin')}
+    ${row('פחות: נצרך ונספר כהוצאה (שיוך לפרויקט / חוסר שנרשם)', T.out, 'stockout')}
+    ${row('פחות: הוחזר לספק / זוכה', T.ret, 'stockret')}
+    ${row('±: התאמות ספירה (ללא השפעה על הרווח)', T.adj, 'stockadj')}
+    ${row('= יתרה מחשבוניות', T.invBal, 'stockinvbal', { strong: true }, 'sub')}
+    ${row('+ פריטים ידניים', T.man, 'stockman')}
+    ${row('= סה"כ מלאי (שווי לפני מע"מ)', snap.total, 'stockbal', { strong: true, pos: true }, 'tot')}
+    ${Math.abs(snap.T.base - round2(snap.invoices.reduce((t, x) => t + x.net, 0))) > 0.005 ? `<tr class="mut"><td>שימו לב: סכום הפריטים שנרכשו שונה מסכומי החשבוניות ב־${fmtS(round2(snap.T.base - snap.invoices.reduce((t, x) => t + x.net, 0)))} (עריכת פריטים ידנית)</td><td></td></tr>` : ''}
+    ${row('&nbsp;&nbsp;מזה משוריין', snap.res, 'stockres', {}, 'mut')}
+    ${row('&nbsp;&nbsp;מזה פנוי', snap.free, 'stockfree', {}, 'mut')}
+  </tbody></table></div>`;
+}
+function stockRegisterHtml(snap) {
+  const rows = snap.rows.filter(r => STOCK_SHOW_ARCH || !r.archived).sort((a, b) => (a.kind === 'man') - (b.kind === 'man') || (a.date || '').localeCompare(b.date || '') || String(a.key).localeCompare(String(b.key)));
+  const nArch = snap.rows.filter(r => r.archived).length;
+  const act = r => {
+    if (r.kind === 'legacy') return `<button type="button" class="btn btn-outline btn-sm" onclick="expOpenEdit('${r.e.id}')">עריכת חשבונית</button>`;
+    const k = esc(r.key), can = r.c.remQty > 0.0005 && !r.archived;
+    return `${can ? `<button type="button" class="btn btn-gold btn-sm" onclick="stockOpenMove('${k}','use')">שייך</button> <button type="button" class="btn btn-outline btn-sm" onclick="stockOpenReserve(['${k}'])">${r.reserved ? 'שריון ✎' : 'שריין'}</button> ` : ''}<select class="stk-more" onchange="stockMore('${k}',this)"><option value="">עוד…</option>${can ? '<option value="return">החזרה לספק</option><option value="adjust">תיקון כמות</option>' : ''}<option value="hist">היסטוריה</option><option value="edit">עריכה / ארכוב</option>${r.e ? '<option value="inv">פתח חשבונית</option>' : ''}</select>`;
+  };
+  const body = rows.map(r => {
+    const flag = r.it && r.it.flag ? ` <span class="stk-flag" title="${esc(r.it.flag)}">⚠</span>` : '';
+    const note = r.it && r.it.note ? `<small class="stk-note">${esc(r.it.note)}</small>` : '';
+    const src = r.e ? `${esc(r.sup || '—')} · ${esc(r.no || '—')}<small>${r.date ? fmtDate(r.date) : ''}</small>` : `<span class="stk-man">ידני</span>${r.sup ? `<small>${esc(r.sup)}</small>` : ''}`;
+    const unit = r.c.remQty > 0.0005 ? stkMoney(r.c.unit) : '—';
+    const cnt = STOCK_COUNT[r.key];
+    const hay = esc(expNorm([r.desc, r.sup, r.no, r.reserved ? r.reserved.client : '', r.it ? r.it.note : ''].join(' ')));
+    return `<tr class="stk-row${r.archived ? ' arch' : ''}" data-key="${esc(r.key)}" data-hay="${hay}"><td class="stk-d">${esc(r.desc)}${flag}${r.archived ? ' <small>(בארכיון)</small>' : ''}${note}</td><td class="stk-s">${src}</td><td class="n stk-q2">${r.kind === 'legacy' ? '' : stkQty(r.c.remQty) + ' <small>' + esc(r.unit) + '</small>'}</td><td class="n">${unit}</td><td class="n stk-v${r.c.remAmt < -0.005 ? ' neg' : ''}">${r.archived ? '—' : fmtS(r.c.remAmt)}</td><td>${r.archived || r.kind === 'legacy' ? '' : stockResBadge(r)}</td>
+      <td class="stk-cnt">${r.kind === 'legacy' || r.archived ? '' : `<input type="number" step="any" min="0" inputmode="decimal" value="${cnt === undefined ? '' : esc(cnt)}" placeholder="נספר" oninput="stockCountSet('${esc(r.key)}',this.value)">`}</td><td class="n stk-df" id="stk-df-${esc(r.key)}"></td><td class="act"><div class="stk-act">${act(r)}</div></td></tr>`;
+  }).join('');
+  return `<div class="pt-sec" id="pt-register"><h3>📋 רשימת מלאי (שריון, תנועות וספירה)</h3>
+    <p class="dash-note">כל פריט כאן הוא חלק מחשבונית מלאי או פריט שהוזן ידנית. שווי הרשימה (לפני מע"מ) שווה ליתרת המלאי למעלה. פריט שמשוריין נשאר במלאי ולא נספר ברווח עד ששייכים אותו לפרויקט.</p>
+    ${stockReconHtml(snap)}
+    <div class="stk-tools"><button type="button" class="btn btn-gold btn-sm" onclick="stockOpenItem(null)">➕ פריט ידני</button><button type="button" class="btn btn-outline btn-sm" id="stk-btn-count" onclick="stockOpenCount()">📝 עדכון אחרי ספירה</button><button type="button" class="btn btn-outline btn-sm" onclick="stockCsvDownload()">⬇ Excel / CSV</button><button type="button" class="btn btn-outline btn-sm" onclick="stockPrint()">🖨 הדפסה</button>
+      <input type="search" id="stk-q" class="stk-q" placeholder="חיפוש פריט, ספק או לקוח…" oninput="stockFilter()">
+      ${nArch ? `<label class="stk-arch"><input type="checkbox" ${STOCK_SHOW_ARCH ? 'checked' : ''} onchange="stockToggleArch(this.checked)"> הצג ארכיון (${nArch})</label>` : ''}</div>
+    <div class="dash-tw"><table class="dash-table stk-table" id="pt-stock-table"><thead><tr><th>פריט</th><th>מקור</th><th class="n">כמות נותרה</th><th class="n">עלות ליחידה</th><th class="n">שווי</th><th>סטטוס</th><th>נספר</th><th class="n">הפרש</th><th></th></tr></thead><tbody>${body || '<tr><td colspan="9" class="dash-empty">אין פריטים. סמנו חשבונית כמלאי או הוסיפו פריט ידני.</td></tr>'}</tbody>
+      <tfoot><tr><td colspan="4">סה"כ שווי מלאי (לפני מע"מ)</td>${drillCell(snap.total, 'stockbal', 'all', { strong: true })}<td colspan="2"><small id="stk-cnt-sum"></small></td><td class="n" id="stk-df-sum"></td><td></td></tr></tfoot></table></div></div>`;
+}
+function stockNeedHtml(snap) {
+  const need = snap.invoices.filter(x => x.left > 0.01);
+  if (!need.length) return '';
+  const base = x => `<td>${x.e.date ? fmtDate(x.e.date) : '—'}</td><td>${esc(x.e.supplier || '—')}</td><td>${esc(x.e.number || '—')}</td>`;
+  const plain = n => `<td class="n">${n ? fmtS(n) : '—'}</td>`;
+  const reservedClients = x => { const s = new Set(x.items.filter(y => y.it.reserved && !y.it.archived && y.c.remAmt > 0.005).map(y => y.it.reserved.client)); return s.size ? `<span class="stk-res">משוריין: ${[...s].map(esc).join(', ')}</span>` : ''; };
+  return `<div class="pt-alloc" id="pt-stock-alloc"><h4>מלאי לשיוך</h4>
+      <p class="pt-alloc-note">חשבוניות מלאי שעוד לא שויכו במלואן לפרויקט. הן לא נספרות ברווח הניהולי עד שמשתמשים בהן. «שייך» — בחירת פריט, כמות/סכום, פרויקט וחודש. «שריין» — לסמן שהסחורה שמורה ללקוח או לפרויקט עתידי (בלי הזמנה), והיא נשארת במלאי.</p>
+      <div class="dash-tw"><table class="dash-table" id="pt-stock-alloc-table"><thead><tr><th>תאריך</th><th>ספק</th><th>חשבונית</th><th class="n">נרכש</th><th class="n">נצרך</th><th class="n">יתרה</th><th>שריון</th><th></th></tr></thead><tbody>
+      ${need.map(x => `<tr data-id="${x.e.id}">${base(x)}${plain(x.base)}${plain(x.used)}${plain(x.left)}<td>${reservedClients(x) || '<span class="stk-free">לא משוריין</span>'}</td><td class="act"><button type="button" class="btn btn-gold btn-sm btn-alloc" onclick="expOpenStockAlloc('${x.e.id}')">שייך לפרויקט</button> <button type="button" class="btn btn-outline btn-sm btn-reserve" onclick="stockOpenReserveInv('${x.e.id}')">שריין</button> <button type="button" class="btn btn-outline btn-sm" onclick="stockGoRegister('${x.e.id}')">פריטים</button></td></tr>`).join('')}
+      </tbody></table></div></div>`;
+}
+function stockRerender() {
   if (typeof renderExpAssets === 'function') renderExpAssets();
-  if (typeof renderExpenses === 'function') renderExpenses();
-  toast('המלאי שויך ✓');
+  if (typeof renderExpenses === 'function') { try { renderExpenses(); } catch (e) {} }
 }
+function stockGoRegister(expId) {
+  const sec = stkEl('pt-register'); if (!sec) return;
+  const q = stkEl('stk-q'); if (q && expId) { const e = stkExp(expId); q.value = e ? (e.number || '') : ''; stockFilter(); }
+  sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function stockFilter() {
+  const q = expNorm(stkVal('stk-q')); const toks = q.split(' ').filter(Boolean);
+  document.querySelectorAll('#pt-stock-table tbody tr.stk-row').forEach(tr => { const h = tr.getAttribute('data-hay') || ''; tr.style.display = toks.every(t => h.includes(t)) ? '' : 'none'; });
+}
+function stockToggleArch(on) { STOCK_SHOW_ARCH = !!on; renderExpAssets(); }
+function stockMore(key, sel) {
+  const v = sel.value; sel.value = '';
+  if (v === 'return' || v === 'adjust') stockOpenMove(key, v);
+  else if (v === 'hist') stockOpenHistory(key);
+  else if (v === 'edit') stockOpenItem(key);
+  else if (v === 'inv') { const it = stockItemsOfKey(key); if (it && it.expId) expOpenEdit(it.expId); }
+}
+function stockItemsOfKey(key) {
+  if (String(key).startsWith('v:')) { const e = stkExp(String(key).slice(2)); return e ? stockItemsOf(e)[0] : null; }
+  return STOCK_REG.items.find(i => i.id === key) || null;
+}
+// ---------- ספירה ----------
+function stockCountSet(key, v) {
+  if (v === '' || v == null) delete STOCK_COUNT[key]; else STOCK_COUNT[key] = v;
+  stockCountRefresh();
+}
+function stockCountRefresh() {
+  const snap = stockSnap(); let n = 0, diffV = 0;
+  snap.rows.forEach(r => {
+    const el = stkEl('stk-df-' + r.key); const cnt = STOCK_COUNT[r.key];
+    if (!el) return;
+    if (cnt === undefined || cnt === '' || r.archived) { el.textContent = ''; el.className = 'n stk-df'; return; }
+    const d = stkR3((parseFloat(cnt) || 0) - r.c.remQty); n++;
+    diffV += d < 0 ? -parseFloat(stkPro(r.c, Math.min(-d, r.c.remQty))) : d * r.c.unit;
+    el.textContent = Math.abs(d) < 0.0005 ? '✓' : (d > 0 ? '+' : '−') + stkQty(Math.abs(d));
+    el.className = 'n stk-df ' + (Math.abs(d) < 0.0005 ? 'ok' : (d > 0 ? 'pos' : 'neg'));
+  });
+  const s = stkEl('stk-cnt-sum'); if (s) s.textContent = n ? 'נספרו ' + n + ' פריטים' : '';
+  const t = stkEl('stk-df-sum'); if (t) t.textContent = n ? 'הפרש שווי ≈ ' + fmtS(round2(diffV)) : '';
+}
+function stockCountRows() {
+  const snap = stockSnap(); const out = [];
+  snap.rows.forEach(r => {
+    const cnt = STOCK_COUNT[r.key]; if (cnt === undefined || cnt === '' || r.archived || r.kind === 'legacy') return;
+    const counted = parseFloat(cnt); if (!isFinite(counted) || counted < 0) return;
+    const d = stkR3(counted - r.c.remQty); if (Math.abs(d) < 0.0005) return;
+    out.push({ r, counted, d });
+  });
+  return out;
+}
+function stockOpenCount() {
+  const list = stockCountRows();
+  if (!list.length) { toast(Object.keys(STOCK_COUNT).length ? 'אין הפרשים בין הספירה לרשימה' : 'הזינו כמויות בעמודת «נספר» ואז לחצו שוב'); return; }
+  const box = stkEl('scn-rows');
+  box.innerHTML = '<table class="dash-table"><thead><tr><th>פריט</th><th class="n">ברשימה</th><th class="n">נספר</th><th class="n">הפרש</th><th class="n">שווי</th></tr></thead><tbody>' + list.map(x => {
+    const c = x.r.c, v = x.d < 0 ? -(x.counted <= 0.0005 ? c.remAmt : stkPro(c, Math.min(-x.d, c.remQty))) : round2(x.d * (c.unit || 0));
+    return `<tr><td>${esc(x.r.desc)}<small class="stk-note">${x.r.e ? esc(x.r.sup + ' · ' + x.r.no) : 'ידני'}</small></td><td class="n">${stkQty(c.remQty)}</td><td class="n">${stkQty(x.counted)}</td><td class="n ${x.d < 0 ? 'neg' : 'pos'}">${x.d > 0 ? '+' : '−'}${stkQty(Math.abs(x.d))}</td><td class="n">${fmtS(v)}</td></tr>`;
+  }).join('') + '</tbody></table>';
+  stkEl('scn-date').value = today(); stkEl('scn-reason').value = 'ספירת מלאי';
+  stkEl('scn-profit').checked = false;
+  openModal('modal-stock-count');
+}
+function stockCountApply() {
+  const list = stockCountRows(); if (!list.length) { closeModal('modal-stock-count'); return; }
+  const date = stkVal('scn-date') || today(), reason = (stkVal('scn-reason') || '').trim() || 'ספירת מלאי';
+  const profit = !!stkEl('scn-profit').checked;
+  const cur = date.slice(0, 7);
+  let n = 0;
+  list.forEach(x => {
+    const it = stockGetItem(x.r.key); if (!it) return;
+    const c = stockItemCalc(it, today().slice(0, 7));
+    const d = stkR3(x.counted - c.remQty); if (Math.abs(d) < 0.0005) return;
+    let amt;
+    if (d < 0) amt = -(x.counted <= 0.0005 ? c.remAmt : stkPro(c, Math.min(-d, c.remQty)));
+    else amt = round2(d * (c.unit || 0));
+    stockMoveCommit(it, { date, type: 'adjust', qty: d, amt, reason, profit: !!(profit && d < 0 && it.expId), count: true });
+    delete STOCK_COUNT[x.r.key]; n++;
+  });
+  stockRegSave(); expSave();
+  closeModal('modal-stock-count');
+  stockRerender();
+  toast('הספירה נשמרה — ' + n + ' תיקוני כמות נרשמו בהיסטוריה ✓');
+}
+// ---------- CSV / הדפסה ----------
+function stockCsvRows() {
+  const snap = stockSnap();
+  const head = ['פריט', 'מקור', 'ספק', 'חשבונית', 'תאריך חשבונית', 'כמות נותרה', 'יחידה', 'עלות ליחידה (לפני מע"מ)', 'שווי נותר (לפני מע"מ)', 'סטטוס', 'משוריין ל', 'נספר', 'הפרש'];
+  const rows = snap.active.filter(r => r.kind !== 'legacy' || true).map(r => {
+    const cnt = STOCK_COUNT[r.key], hasC = cnt !== undefined && cnt !== '';
+    return [r.desc, r.e ? 'חשבונית' : 'ידני', r.sup, r.no, r.date ? fmtDate(r.date) : '', r.kind === 'legacy' ? '' : r.c.remQty, r.unit, r.c.remQty > 0.0005 ? r.c.unit : '', r.c.remAmt, r.kind === 'legacy' ? '' : (r.reserved ? 'משוריין' : 'פנוי'), r.reserved ? (r.reserved.client || '') + (r.reserved.quote ? ' (' + r.reserved.quote + ')' : '') : '', hasC ? +cnt : '', hasC ? stkR3(+cnt - r.c.remQty) : ''];
+  });
+  rows.push(['סה"כ', '', '', '', '', '', '', '', snap.total, '', '', '', '']);
+  return [head].concat(rows);
+}
+function stockCsvText() {
+  const q = v => { const s = String(v == null ? '' : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  return '\ufeff' + stockCsvRows().map(r => r.map(q).join(',')).join('\r\n');
+}
+function stockCsvDownload() {
+  const blob = new Blob([stockCsvText()], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'מלאי-' + today() + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function stockPrintHtml() {
+  const snap = stockSnap();
+  const trs = snap.active.map(r => `<tr><td>${esc(r.desc)}</td><td>${r.e ? esc(r.sup + ' ' + r.no) : 'ידני'}</td><td class="n">${r.kind === 'legacy' ? '' : stkQty(r.c.remQty)}</td><td>${esc(r.unit)}</td><td class="n">${fmtS(r.c.remAmt)}</td><td>${r.reserved ? 'משוריין: ' + esc(r.reserved.client || '') : 'פנוי'}</td><td class="box"></td><td class="box"></td></tr>`).join('');
+  return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>רשימת מלאי</title><style>body{font-family:Arial,sans-serif;margin:18px;color:#111}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 10px;font-size:12px;color:#555}table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #999;padding:5px 7px;text-align:right}th{background:#eee}td.n{text-align:left}td.box{width:70px}tfoot td{font-weight:700;background:#f5f5f5}</style></head><body><h1>רשימת מלאי — טאץ' ווד</h1><p>נכון ל-${fmtDate(today())} · שווי לפני מע"מ</p><table><thead><tr><th>פריט</th><th>מקור</th><th>כמות</th><th>יחידה</th><th>שווי</th><th>סטטוס</th><th>נספר</th><th>הפרש</th></tr></thead><tbody>${trs}</tbody><tfoot><tr><td colspan="4">סה"כ</td><td class="n">${fmtS(snap.total)}</td><td colspan="3"></td></tr></tfoot></table></body></html>`;
+}
+function stockPrint() {
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  const d = f.contentWindow.document; d.open(); d.write(stockPrintHtml()); d.close();
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) {} setTimeout(() => f.remove(), 3000); }, 300);
+}
+
+// ---------- תנועה: שיוך / החזרה / תיקון כמות ----------
+var STK_MV = { key: '', type: 'use' };
+function stockOpenMoveInv(expId) {
+  const e = stkExp(expId); if (!e) return;
+  const snap = stockSnap(); const x = snap.invoices.find(y => y.e.id === expId); if (!x) return;
+  const first = x.items.find(y => !y.it.archived && y.c.remQty > 0.0005 && y.c.remAmt > 0.005) || x.items[0];
+  stockOpenMove(first.it.id, 'use');
+}
+function expOpenStockAlloc(id) { stockOpenMoveInv(id); }
+function stockMoveItemOptions(selKey) {
+  const snap = stockSnap();
+  return snap.rows.filter(r => r.it && !r.archived && (r.c.remQty > 0.0005 || r.key === selKey)).map(r => `<option value="${esc(r.key)}"${r.key === selKey ? ' selected' : ''}>${esc((r.e ? r.sup + ' ' + r.no : 'ידני') + ' · ' + r.desc + ' · נותרו ' + stkQty(r.c.remQty) + ' ' + r.unit)}</option>`).join('');
+}
+function stockOpenMove(key, type) {
+  const it0 = stockItemsOfKey(key); if (!it0) return;
+  STK_MV = { key, type: type || 'use' };
+  stkEl('smv-item').innerHTML = stockMoveItemOptions(key);
+  stkEl('smv-type').value = STK_MV.type;
+  stkEl('smv-month').value = today().slice(0, 7);
+  stkEl('smv-date').value = today(); stkEl('smv-date-r').value = today();
+  stkEl('smv-note').value = '';
+  stkEl('smv-reason').value = 'ספירה'; stkEl('smv-dir').value = 'short'; stkEl('smv-credit').value = '';
+  stkEl('smv-profit').checked = true;
+  stockMoveFormChanged(true);
+  openModal('modal-stock-move');
+}
+function stockMoveCur() {
+  const key = stkVal('smv-item'); const it = stockItemsOfKey(key); if (!it) return null;
+  const e = it.expId ? stkExp(it.expId) : null;
+  const snap = stockSnap(); const r = snap.rows.find(x => x.key === key);
+  return { key, it, e, c: r ? r.c : stockItemCalc(it) };
+}
+function stockMoveFormChanged(reset) {
+  const type = stkVal('smv-type'); STK_MV.type = type;
+  ['use', 'return', 'adjust'].forEach(t => { const b = stkEl('smv-b-' + t); if (b) b.style.display = t === type ? '' : 'none'; });
+  const cur = stockMoveCur(); if (!cur) return;
+  const { c, it, e } = cur;
+  stkEl('smv-title').textContent = { use: 'שיוך מלאי לפרויקט', return: 'החזרה לספק / זיכוי', adjust: 'תיקון כמות (חוסר / עודף)' }[type];
+  stkEl('smv-info').innerHTML = `נותרו <b>${stkQty(c.remQty)} ${esc(it.unit || '')}</b> · שווי <b>${fmtS(c.remAmt)}</b> · עלות ממוצעת <b>${stkMoney(c.unit)}</b> ליחידה (לפני מע"מ)${c.planQ > 0 ? ' · מתוכנן לחודשים הבאים ' + stkQty(c.planQ) : ''}${it.reserved ? ' · <span class="stk-res">משוריין: ' + esc(it.reserved.client || '') + '</span>' : ''}`;
+  if (type === 'use') {
+    const host = stkEl('smv-proj-host'); host._filled = false; host.innerHTML = ''; host.setAttribute('data-value', ''); stkEl('smv-proj').value = '';
+    expBindPickers(stkEl('modal-stock-move'));
+  }
+  if (type === 'return') {
+    const cr = expenses.filter(x => x.id !== (e && e.id) && expCounted().includes(x) && (+x.total || 0) < 0 && (!e || (x.supplier || '') === (e.supplier || ''))).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    stkEl('smv-credit').innerHTML = '<option value="">— ללא חשבונית זיכוי (סכום ידני) —</option>' + cr.map(x => `<option value="${x.id}">${esc((x.supplier || '') + ' ' + (x.number || '') + ' · ' + fmtDate(x.date) + ' · ' + fmtS(expNet(x)))}</option>`).join('');
+  }
+  stkEl('smv-profit-row').style.display = (type === 'adjust' && e) ? '' : 'none';
+  if (type === 'adjust') { stkEl('smv-qty').value = ''; stkEl('smv-amt').value = ''; }
+  else { stkEl('smv-qty').value = c.remQty > 0 ? c.remQty : ''; stkEl('smv-amt').value = c.remAmt > 0 ? c.remAmt : ''; }
+  stockMoveEffect();
+}
+function stockMoveQtyInput() {
+  const cur = stockMoveCur(); if (!cur) return; const { c } = cur;
+  const q = stkNum('smv-qty'); if (!(q >= 0)) { stockMoveEffect(); return; }
+  const type = stkVal('smv-type');
+  let a;
+  if (type === 'adjust' && stkVal('smv-dir') === 'sur') a = round2(q * (c.unit || (c.base / (cur.it.qty || 1))));
+  else a = stkPro(c, q);
+  stkEl('smv-amt').value = a; stockMoveEffect();
+}
+function stockMoveAmtInput() {
+  const cur = stockMoveCur(); if (!cur) return; const { c } = cur;
+  const a = stkNum('smv-amt'); if (!(a >= 0)) { stockMoveEffect(); return; }
+  const type = stkVal('smv-type');
+  if (type === 'adjust' && stkVal('smv-dir') === 'sur') { stockMoveEffect(); return; }
+  const q = c.remAmt > 0 ? (a >= c.remAmt - 0.005 ? c.remQty : stkR3(a * c.remQty / c.remAmt)) : '';
+  stkEl('smv-qty').value = q; stockMoveEffect();
+}
+function stockMoveEffect() {
+  const cur = stockMoveCur(), el = stkEl('smv-effect'); if (!cur || !el) return;
+  const { it, e } = cur, type = stkVal('smv-type'), a = stkNum('smv-amt');
+  const A = isFinite(a) ? fmtS(a) : '…';
+  let t = '';
+  if (type === 'use') {
+    const m = stkVal('smv-month'), fut = m > today().slice(0, 7);
+    t = e ? (fut ? `מתוכנן לחודש ${m}: יורד מהמלאי, ולא נספר ברווח עד החודש.` : `יורד מהמלאי ${A} ונספר כהוצאה (ברווח הניהולי) בחודש ${m}${stkVal('smv-proj') ? ' בפרויקט ' + stkVal('smv-proj') : ' (כללי)'}.`) : 'פריט ידני: יורד מהמלאי. העלות שלו כבר הוכרה בעבר, ולכן אין השפעה על הרווח.';
+  } else if (type === 'return') t = `יורד מהמלאי ${A}. לא משפיע על הרווח (הסחורה חוזרת לספק).`;
+  else {
+    const sh = stkVal('smv-dir') === 'short';
+    t = sh ? (e && stkEl('smv-profit').checked ? `חוסר ${A}: יורד מהמלאי ונרשם כהוצאה בחודש התנועה.` : `חוסר ${A}: יורד מהמלאי. לא נרשם כהוצאה (הפרש ספירה בלבד).`) : `עודף ${A}: מתווסף למלאי. לא משפיע על הרווח.`;
+  }
+  el.textContent = t;
+}
+function stockMoveSave() {
+  const cur = stockMoveCur(); if (!cur) return;
+  const type = stkVal('smv-type'); const c = cur.c;
+  let q = stkNum('smv-qty'), a = stkNum('smv-amt');
+  const note = stkVal('smv-note').trim();
+  if (!(q > 0)) { toast('חסרה כמות'); return; }
+  if (!(a >= 0)) { toast('חסר שווי'); return; }
+  const isOut = type === 'use' || type === 'return' || (type === 'adjust' && stkVal('smv-dir') === 'short');
+  if (type === 'use' && q > c.remQty - c.planQ + 0.0005) { toast('הכמות גדולה ממה שפנוי לשיוך (' + stkQty(c.remQty - c.planQ) + '; ' + stkQty(c.planQ) + ' כבר מתוכננים לחודשים הבאים)'); return; }
+  if (isOut && q > c.remQty + 0.0005) { toast('הכמות (' + stkQty(q) + ') גדולה ממה שנותר (' + stkQty(c.remQty) + ')'); return; }
+  if (isOut && a > c.remAmt + 0.01) { toast('השווי (' + fmtS(a) + ') גדול מהשווי שנותר (' + fmtS(c.remAmt) + ')'); return; }
+  if (isOut && a > c.remAmt) a = c.remAmt;
+  if (type === 'use' && a > c.remAmt - c.planA + 0.01) { toast('השווי גדול ממה שפנוי לשיוך (' + fmtS(c.remAmt - c.planA) + ')'); return; }
+  if (isOut && q >= c.remQty - 0.0005) q = c.remQty;
+  q = stkR3(q); a = round2(a);
+  const it = stockGetItem(cur.key); if (!it) return;
+  let mv;
+  if (type === 'use') {
+    const month = stkVal('smv-month');
+    if (!/^\d{4}-\d{2}$/.test(month)) { toast('בחרו חודש'); return; }
+    if (!(a > 0)) { toast('חסר שווי לשיוך'); return; }
+    mv = { date: today(), type: 'use', qty: q, amt: a, project: stkVal('smv-proj') || '', month, note };
+  } else if (type === 'return') {
+    const date = stkVal('smv-date') || today();
+    mv = { date, type: 'return', qty: q, amt: a, credit: stkVal('smv-credit') || '', reason: 'החזרה לספק', note };
+  } else {
+    const sh = stkVal('smv-dir') === 'short', date = stkVal('smv-date') || today();
+    const rs = stkVal('smv-reason'); const reason = rs + (note ? ' — ' + note : '');
+    mv = { date, type: 'adjust', qty: sh ? -q : q, amt: sh ? -a : a, reason, profit: !!(sh && it.expId && stkEl('smv-profit').checked) };
+  }
+  if (mv.type === 'adjust' && !mv.reason) { toast('חסרה סיבה'); return; }
+  stockMoveCommit(it, mv);
+  stockRegSave(); if (it.expId) expSave();
+  closeModal('modal-stock-move');
+  stockRerender();
+  toast({ use: 'השיוך נשמר ✓', return: 'ההחזרה נרשמה ✓', adjust: 'התיקון נרשם ✓' }[type]);
+}
+// ---------- שריון ----------
+var STK_RES = { keys: [] };
+function stockOpenReserveInv(expId) {
+  const e = stkExp(expId); if (!e) return;
+  const x = stockSnap().invoices.find(y => y.e.id === expId); if (!x) return;
+  stockOpenReserve(x.items.filter(y => !y.it.archived && y.c.remQty > 0.0005).map(y => y.it.id), e);
+}
+function stockOpenReserve(keys, e) {
+  STK_RES = { keys: keys.slice() };
+  const snap = stockSnap(); const rs = keys.map(k => snap.rows.find(r => r.key === k)).filter(Boolean);
+  if (!rs.length) return;
+  const ex = rs.find(r => r.reserved);
+  stkEl('sres-title').textContent = rs.length > 1 ? 'שריון חשבונית ' + (e ? (e.supplier + ' ' + e.number) : '') : 'שריון פריט';
+  stkEl('sres-items').innerHTML = rs.map(r => `<li>${esc(r.desc)} · ${stkQty(r.c.remQty)} ${esc(r.unit)} · ${fmtS(r.c.remAmt)}</li>`).join('');
+  stkEl('sres-client').value = ex ? ex.reserved.client || '' : '';
+  stkEl('sres-note').value = ex ? ex.reserved.note || '' : '';
+  const host = stkEl('sres-quote-host'); host._filled = false; host.innerHTML = ''; host.setAttribute('data-value', ex ? ex.reserved.quote || '' : ''); stkEl('sres-quote').value = ex ? ex.reserved.quote || '' : '';
+  expBindPickers(stkEl('modal-stock-reserve'));
+  stkEl('sres-remove').style.display = rs.some(r => r.reserved) ? '' : 'none';
+  openModal('modal-stock-reserve');
+}
+function stockReserveSave() {
+  const client = stkVal('sres-client').trim(), quote = stkVal('sres-quote');
+  if (!client && !quote) { toast('כתבו שם לקוח או בחרו הצעה'); return; }
+  const note = stkVal('sres-note').trim();
+  let n = 0;
+  STK_RES.keys.forEach(k => {
+    const it = stockGetItem(k); if (!it) return;
+    it.reserved = { client: client || (quote ? (expProjLabel(quote).split(' · ')[1] || '') : ''), quote, note, date: today() };
+    it.moves.push({ id: stkId('m-'), at: Date.now(), date: today(), type: 'reserve', reason: 'שריון ל' + it.reserved.client + (quote ? ' (הצעה ' + quote + ')' : '') + (note ? ' — ' + note : '') });
+    n++;
+  });
+  stockRegSave(); closeModal('modal-stock-reserve'); stockRerender(); toast('השריון נשמר ✓ (נשאר במלאי)');
+}
+function stockReserveRemove() {
+  STK_RES.keys.forEach(k => {
+    const it = stockGetItem(k); if (!it || !it.reserved) return;
+    it.moves.push({ id: stkId('m-'), at: Date.now(), date: today(), type: 'unreserve', reason: 'בוטל שריון ל' + (it.reserved.client || '') });
+    it.reserved = null;
+  });
+  stockRegSave(); closeModal('modal-stock-reserve'); stockRerender(); toast('השריון בוטל');
+}
+// ---------- היסטוריה ----------
+function stockOpenHistory(key) {
+  const it = stockItemsOfKey(key); if (!it) return;
+  const real = !String(key).startsWith('v:');
+  const c = stockItemCalc(it);
+  stkEl('shi-title').textContent = 'היסטוריית פריט: ' + it.desc;
+  const lab = { open: 'יצירה', use: 'שיוך לפרויקט', return: 'החזרה לספק', adjust: 'תיקון כמות', edit: 'עריכה', reserve: 'שריון', unreserve: 'ביטול שריון', note: 'הערה' };
+  const moves = (it.moves || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.at || 0) - (b.at || 0));
+  const eff = m => m.type === 'open' ? '+' + stkQty(it.qty) : (m.type === 'use' || m.type === 'return') ? '−' + stkQty(m.qty) : m.type === 'adjust' ? (m.qty > 0 ? '+' : '−') + stkQty(Math.abs(m.qty)) : '';
+  const det = m => m.type === 'use' ? (m.project ? expProjLabel(m.project) : 'כללי') + ' · חודש ' + (m.month || '') + (m.note ? ' · ' + m.note : '') : m.type === 'return' ? ((m.credit && stkExp(m.credit)) ? 'זיכוי ' + (stkExp(m.credit).number || '') + ' · ' : '') + (m.note || '') : (m.reason || '') + (m.profit ? ' · נרשם כהוצאה' : '') + (m.note && m.type !== 'return' ? '' : '');
+  const amtOf = m => m.type === 'open' ? fmtS(it.amt) : (m.type === 'use' || m.type === 'return' || m.type === 'adjust') ? fmtS(m.amt) : '';
+  stkEl('shi-sum').innerHTML = `נותרו <b>${stkQty(c.remQty)} ${esc(it.unit || '')}</b> · שווי <b>${fmtS(c.remAmt)}</b>${it.reserved ? ' · משוריין: ' + esc(it.reserved.client || '') : ''}${it.flag ? '<br><span class="stk-flag">⚠ ' + esc(it.flag) + '</span>' : ''}`;
+  stkEl('shi-rows').innerHTML = real && moves.length ? '<table class="dash-table"><thead><tr><th>תאריך</th><th>פעולה</th><th class="n">כמות</th><th class="n">שווי</th><th>פרטים</th><th></th></tr></thead><tbody>' + moves.map(m => `<tr><td>${m.date ? fmtDate(m.date) : (m.month || '')}</td><td>${lab[m.type] || esc(m.type)}</td><td class="n">${eff(m)}</td><td class="n">${amtOf(m)}</td><td>${esc(det(m))}</td><td>${/^(use|return|adjust)$/.test(m.type) ? `<button type="button" class="btn btn-outline btn-sm" onclick="stockUndoClick('${esc(it.id)}','${esc(m.id)}')">בטל</button>` : ''}</td></tr>`).join('') + '</tbody></table>' : '<p class="dash-empty">עדיין אין תנועות לפריט הזה.</p>';
+  openModal('modal-stock-history');
+}
+function stockUndoClick(itemId, mid) {
+  if (!confirm('לבטל את התנועה? היא תוסר, וייכתב בהיסטוריה שהיא בוטלה.')) return;
+  const it = stockGetItem(itemId);
+  if (stockUndoMove(itemId, mid)) { stockRegSave(); if (it && it.expId) expSave(); stockRerender(); stockOpenHistory(itemId); toast('התנועה בוטלה'); }
+}
+// ---------- הוספה / עריכה / ארכוב / מחיקה ----------
+var STK_ITEM = { key: null };
+function stockOpenItem(key) {
+  STK_ITEM = { key: key || null };
+  const it = key ? stockItemsOfKey(key) : null;
+  const isNew = !it, inv = !!(it && it.expId), snapRow = it ? stockSnap().rows.find(r => r.key === key) : null;
+  stkEl('sdi-title').textContent = isNew ? 'פריט ידני חדש' : 'עריכת פריט';
+  stkEl('sdi-desc').value = it ? it.desc : '';
+  stkEl('sdi-qty').value = it ? (isNew ? '' : it.qty) : '';
+  stkEl('sdi-unit').value = it ? (it.unit || '') : 'יח׳';
+  stkEl('sdi-total').value = it ? it.amt : '';
+  stkEl('sdi-cost').value = it && it.qty > 0 ? round2(it.amt / it.qty) : '';
+  stkEl('sdi-sup').value = it ? (it.sup || '') : '';
+  stkEl('sdi-note').value = it ? (it.note || '') : '';
+  stkEl('sdi-date').value = today();
+  stkEl('sdi-reason').value = '';
+  stkEl('sdi-sup-row').style.display = inv ? 'none' : '';
+  stkEl('sdi-hint').innerHTML = isNew ? 'פריט שלא קשור לחשבונית (יתרת פתיחה, שאריות, חומר שנקנה בלי חשבונית). העלות שלו נכנסת לשווי המלאי, אבל לא נספרת שוב כהוצאה.' : (inv ? 'פריט מתוך חשבונית ' + esc((stkExp(it.expId) || {}).number || '') + '. שינוי כמות/עלות כאן משנה את <b>הכמות והשווי שנרכשו</b> ומתועד בהיסטוריה; לתיקון אחרי ספירה עדיף «תיקון כמות». שינוי השווי הכולל לא משנה את סכום החשבונית עצמה.' : 'פריט ידני. כל שינוי נרשם בהיסטוריה עם תאריך וסיבה.');
+  stkEl('sdi-base-qty').textContent = '';
+  stkEl('sdi-archive-box').style.display = isNew ? 'none' : '';
+  stkEl('sdi-del').style.display = (!isNew && !inv) ? '' : 'none';
+  stkEl('sdi-profit-row').style.display = inv ? '' : 'none';
+  stkEl('sdi-profit').checked = true;
+  if (it && snapRow) stkEl('sdi-arch-info').textContent = snapRow.c.remQty > 0.0005 ? `יתרה של ${stkQty(snapRow.c.remQty)} ${it.unit || ''} (${fmtS(snapRow.c.remAmt)}) תירשם כחוסר ותרד מהמלאי.` : 'אין יתרה — הפריט יעבור לארכיון.';
+  openModal('modal-stock-item');
+}
+function stockItemQtyInput() {
+  const it = STK_ITEM.key ? stockItemsOfKey(STK_ITEM.key) : null;
+  const q = stkNum('sdi-qty'); if (!(q > 0)) return;
+  const inv = !!(it && it.expId);
+  if (inv) { const t = stkNum('sdi-total'); if (t >= 0) stkEl('sdi-cost').value = round2(t / q); }
+  else { const c = stkNum('sdi-cost'); if (c >= 0) stkEl('sdi-total').value = round2(c * q); }
+}
+function stockItemCostInput() { const q = stkNum('sdi-qty'), c = stkNum('sdi-cost'); if (q > 0 && c >= 0) stkEl('sdi-total').value = round2(q * c); }
+function stockItemTotalInput() { const q = stkNum('sdi-qty'), t = stkNum('sdi-total'); if (q > 0 && t >= 0) stkEl('sdi-cost').value = round2(t / q); }
+function stockItemSave() {
+  const desc = stkVal('sdi-desc').trim(), unit = stkVal('sdi-unit').trim();
+  const qty = stkNum('sdi-qty'); let total = stkNum('sdi-total'); const cost = stkNum('sdi-cost');
+  if (!desc) { toast('חסר שם פריט'); return; }
+  if (!(qty >= 0)) { toast('חסרה כמות'); return; }
+  if (!(total >= 0)) { if (cost >= 0) total = round2(qty * cost); else { toast('חסרה עלות'); return; } }
+  const date = stkVal('sdi-date') || today(), reason = stkVal('sdi-reason').trim();
+  const note = stkVal('sdi-note').trim(), sup = stkVal('sdi-sup').trim();
+  if (!STK_ITEM.key) {
+    const it = { id: stkId('sm-'), expId: null, src: 'manual', desc, qty: stkR3(qty), unit, amt: round2(total), sup, note, reserved: null, archived: false, created: Date.now(), moves: [{ id: stkId('m-'), at: Date.now(), date, type: 'open', reason: reason || 'נוסף ידנית' }] };
+    STOCK_REG.items.push(it); stockRegSave(); closeModal('modal-stock-item'); stockRerender(); toast('הפריט נוסף למלאי ✓'); return;
+  }
+  const it = stockGetItem(STK_ITEM.key); if (!it) return;
+  if (!reason) { toast('כתבו סיבה לשינוי (נשמרת בהיסטוריה)'); return; }
+  const ch = [];
+  if (desc !== it.desc) ch.push('שם: ' + it.desc + ' ← ' + desc);
+  if (stkR3(qty) !== stkR3(it.qty)) ch.push('כמות: ' + stkQty(it.qty) + ' ← ' + stkQty(qty));
+  if (unit !== (it.unit || '')) ch.push('יחידה: ' + (it.unit || '') + ' ← ' + unit);
+  if (round2(total) !== round2(it.amt)) ch.push('שווי: ' + fmtS(it.amt) + ' ← ' + fmtS(total));
+  if (!it.expId && sup !== (it.sup || '')) ch.push('ספק: ' + (it.sup || '') + ' ← ' + sup);
+  if (note !== (it.note || '')) ch.push('הערה עודכנה');
+  if (!ch.length) { closeModal('modal-stock-item'); return; }
+  it.desc = desc; it.qty = stkR3(qty); it.unit = unit; it.amt = round2(total); it.note = note; if (!it.expId) it.sup = sup;
+  it.moves.push({ id: stkId('m-'), at: Date.now(), date, type: 'edit', reason: reason + ' · ' + ch.join('; ') });
+  stockRegSave(); closeModal('modal-stock-item'); stockRerender(); toast('הפריט עודכן ✓');
+}
+function stockItemArchive() {
+  const it = stockGetItem(STK_ITEM.key); if (!it) return;
+  const reason = stkVal('sdi-reason').trim(); if (!reason) { toast('כתבו סיבה (נשמרת בהיסטוריה)'); return; }
+  const c = stockItemCalc(it); const date = stkVal('sdi-date') || today();
+  if (c.remQty > 0.0005 || Math.abs(c.remAmt) > 0.005) {
+    stockMoveCommit(it, { date, type: 'adjust', qty: -c.remQty, amt: -c.remAmt, reason: 'ארכוב: ' + reason, profit: !!(it.expId && stkEl('sdi-profit').checked) });
+  }
+  it.archived = true;
+  it.moves.push({ id: stkId('m-'), at: Date.now(), date, type: 'note', reason: 'הועבר לארכיון: ' + reason });
+  stockRegSave(); if (it.expId) expSave(); closeModal('modal-stock-item'); stockRerender(); toast('הפריט הועבר לארכיון');
+}
+function stockItemDelete() {
+  const it = STOCK_REG.items.find(i => i.id === STK_ITEM.key); if (!it || it.expId) return;
+  const reason = stkVal('sdi-reason').trim(); if (!reason) { toast('כתבו סיבה למחיקה'); return; }
+  if (!confirm('למחוק את הפריט «' + it.desc + '» לצמיתות? תיווצר רשומה ביומן המחיקות.')) return;
+  const c = stockItemCalc(it);
+  STOCK_REG.log.push({ at: Date.now(), date: today(), type: 'delete', item: JSON.parse(JSON.stringify(it)), reason, remQty: c.remQty, remAmt: c.remAmt });
+  STOCK_REG.items = STOCK_REG.items.filter(i => i.id !== it.id);
+  stockRegSave(); closeModal('modal-stock-item'); stockRerender(); toast('הפריט נמחק');
+}
+function stockOpenFromEdit(expId) {
+  closeModal('modal-exp'); showExpenses(); expShowView('assets');
+  setTimeout(() => stockGoRegister(expId), 150);
+}
+
 
 function expMatchesSupplierQ(e, q) {
   if (!q) return true;
@@ -7809,7 +8492,7 @@ function expPtypeInit(e) {
   document.getElementById('exp-f-prate-pre').innerHTML = ASSET_RATE_PRESETS.map(p => `<option value="${p[0]}">${esc(p[1])}</option>`).join('');
   document.getElementById('exp-f-prate').value = rate;
   expPrateTyped();
-  expPuseDraft = (e && e.puse ? e.puse : []).map(u => ({ number: u.number || '', amount: +u.amount || 0, month: u.month || today().slice(0, 7) }));
+  expPuseDraft = (e && e.puse ? e.puse : []).map(u => { const o = { number: u.number || '', amount: +u.amount || 0, month: u.month || today().slice(0, 7) }; ['id', 'itemId', 'qty', 'mid', 'kind'].forEach(k => { if (u[k] !== undefined) o[k] = u[k]; }); return o; });
   const invYm = (e && expFinanceMonthOf(e)) || today().slice(0, 7);
   const pfinEl = document.getElementById('exp-f-pfin'); if (pfinEl) pfinEl.value = e && e.pfin === 'fee' ? 'fee' : 'int';
   const loanEl = document.getElementById('exp-f-ploan'); if (loanEl) loanEl.value = (e && e.ploan) || '';
@@ -7874,7 +8557,7 @@ function expPtypePreview() {
 }
 function expPuseRender() {
   const box = document.getElementById('exp-f-puse'); if (!box) return;
-  box.innerHTML = expPuseDraft.map((u, i) => `<div class="pt-use-row">
+  box.innerHTML = expPuseDraft.map((u, i) => u.itemId ? `<div class="pt-use-row ro"><span class="pt-use-ro">${esc((((STOCK_REG.items.find(x => x.id === u.itemId)) || {}).desc || 'פריט') + ' · ' + (u.kind === 'adj' ? 'חוסר שנרשם כהוצאה' : (u.number ? expProjLabel(u.number) : 'כללי')))}</span><b>${fmtS(u.amount)}</b><span>${esc(u.month)}</span><span title="נרשם מרשימת המלאי">🔒</span></div>` : `<div class="pt-use-row">
     <div class="exp-picker-host" data-mode="project" data-value="${esc(u.number || '')}" data-go="puse:${i}" data-none="1" data-none-label="כללי (בלי פרויקט)" data-ph="חיפוש הזמנה או שם לקוח…"></div>
     <input type="number" step="0.01" min="0" value="${u.amount || ''}" placeholder="סכום" oninput="expPuseSet(${i},'amount',this.value,true)"><input type="month" value="${esc(u.month)}" onchange="expPuseSet(${i},'month',this.value)"><button type="button" class="btn btn-outline btn-sm btn-icon" onclick="expPuseDel(${i})" title="הסר">✕</button></div>`).join('');
   expBindPickers(box);
@@ -7908,7 +8591,7 @@ function expPtypeRead(net) {
     for (const u of uses) { if (!(+u.amount > 0) || !/^\d{4}-\d{2}$/.test(u.month || '')) { toast('בשימוש במלאי חסר סכום או חודש'); return false; } }
     const used = round2(uses.reduce((s0, u) => s0 + (+u.amount || 0), 0));
     if (used > Math.abs(net) + 0.01) { toast('המשיכות ממלאי (' + fmtS(used) + ') גדולות מהסכום שנרכש (' + fmtS(Math.abs(net)) + ')'); return false; }
-    return { t, puse: uses.map(u => ({ id: u.id || ('u' + Math.random().toString(36).slice(2, 8)), number: u.number || '', amount: round2(+u.amount), month: u.month })) };
+    return { t, puse: uses.map(u => { const o = { id: u.id || ('u' + Math.random().toString(36).slice(2, 8)), number: u.number || '', amount: round2(+u.amount), month: u.month }; ['itemId', 'qty', 'mid', 'kind'].forEach(k => { if (u[k] !== undefined) o[k] = u[k]; }); return o; }) };
   }
   if (t === 'fin') {
     const kind = document.getElementById('exp-f-pfin').value === 'fee' ? 'fee' : 'int';
@@ -8374,6 +9057,7 @@ expUpdateBadge();
       else if (ev.key === 'tw_fixed_costs' && v) { FIXED_COSTS = JSON.parse(v); }
       else if (ev.key === 'tw_exp_rules' && v) { expRules = JSON.parse(v) || {}; if (activeId() === 'screen-expenses') renderExpenses(); }
       else if (ev.key === 'tw_expenses_inbox' && v) { expInbox = JSON.parse(v) || []; }
+      else if (ev.key === 'tw_stock' && v) { stockRegLoad(); if (activeId() === 'screen-expenses' && typeof renderExpAssets === 'function') renderExpAssets(); }
     } catch (e) {}
   });
 
