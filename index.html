@@ -450,7 +450,10 @@ body.preview-mode #preview-chrome { display: block; }
 .exp-amt.neg { color:#b91c1c; }
 .exp-amt-wrap { text-align:left; }
 .pt-chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11.5px; font-weight:600; background:#fef3c7; color:#92400e; margin-top:2px; }
-.pt-chip.stock { background:#dbeafe; color:#1e40af; } .pt-chip.asset { background:#ede9fe; color:#5b21b6; } .pt-chip.fin { background:#fce7f3; color:#9d174d; }
+.pt-chip.stock { background:#dbeafe; color:#1e40af; } .pt-chip.equip { background:#dcfce7; color:#166534; } .pt-chip.asset { background:#ede9fe; color:#5b21b6; } .pt-chip.fin { background:#fce7f3; color:#9d174d; }
+.exp-bucket-link { display:inline-block; margin-top:4px; font-size:12.5px; font-weight:700; color:#1e40af; text-decoration:none; border-bottom:1px solid rgba(30,64,175,.35); }
+.exp-bucket-link:hover { border-bottom-color:#1e40af; }
+.exp-asg-bucket { display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
 .dash-tiles.five { grid-template-columns:repeat(5, 1fr); }
 .pf-modebar { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; margin-inline-start:10px; }
 .pf-mode-btn { border:0; padding:5px 12px; border-radius:8px; font-family:inherit; font-size:13px; font-weight:600; color:#475569; cursor:pointer; background:#e2e8f0; }
@@ -1983,7 +1986,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.20';
+  window.TW_APP_VERSION = '7.3.21';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -5299,7 +5302,7 @@ function jobTable(jobs) {
 }
 function invProjectLabel(e) {
   if (e._lk) return (e._lk === 'stock' ? 'מלאי' : e._lk === 'equip' ? 'ציוד וכלים' : e._lk === 'fin' ? 'מימון' : 'רכוש קבוע') + ' · ' + (e._lnote || '');
-  if (!e.assign) return 'ללא שיוך';
+  if (!e.assign) { const t = expTypedBucket(e); return t ? (EXP_PTYPE_LABEL[t] || t) : 'ללא שיוך'; }
   if (e.assign.kind === 'general') return 'כללית · ' + (e.assign.cat || 'אחר');
   const parts = e.assign.parts || [];
   return parts.map(p => expProjLabel(p.number) + (p.amount ? ' (' + fmtS(p.amount) + ')' : '')).join(' · ') || 'פרויקט';
@@ -5805,7 +5808,13 @@ function expProjOptionList(assigned) {
     const hay = pfNorm(label + ' ' + ((q && q.clientName) || '') + ' ' + ((q && payProjectName(q)) || ''));
     return { value: 'p:' + n, label: label, hay: hay };
   }).sort((a, b) => a.label.localeCompare(b.label, 'he'));
-  return [{ value: '', label: 'כל הפרויקטים', hay: pfNorm('כל הפרויקטים') }, { value: 'g', label: 'הוצאות כלליות בלבד', hay: pfNorm('הוצאות כלליות בלבד') }].concat(items);
+  const buckets = [];
+  const seen = new Set();
+  (assigned || []).forEach(e => {
+    const t = expTypedBucket(e);
+    if (t && !seen.has(t)) { seen.add(t); buckets.push({ value: 't:' + t, label: EXP_PTYPE_LABEL[t], hay: pfNorm(EXP_PTYPE_LABEL[t]) }); }
+  });
+  return [{ value: '', label: 'כל הפרויקטים', hay: pfNorm('כל הפרויקטים') }, { value: 'g', label: 'הוצאות כלליות בלבד', hay: pfNorm('הוצאות כלליות בלבד') }].concat(buckets).concat(items);
 }
 function expProjComboSet(val, rerender) {
   expAssignedProj = val || '';
@@ -5959,7 +5968,7 @@ function supplierFinance(months) {
   const grand = round2(rows.reduce((s,r)=>s+r.tot,0));
   return { months: months||[], rows, totMonths, grand };
 }
-function categoryOfExpense(e) { return (e.status==='assigned' && e.assign) ? (e.assign.cat || 'אחר') : 'ממתינות לשיוך'; }
+function categoryOfExpense(e) { const t = expTypedBucket(e); if (t) return EXP_PTYPE_LABEL[t]; return (e.status==='assigned' && e.assign) ? (e.assign.cat || 'אחר') : 'ממתינות לשיוך'; }
 function categoryOfLine(L) { return L.lk === 'stock' ? 'מלאי שנצרך' : L.lk === 'equip' ? 'ציוד וכלים (פריסה)' : L.lk === 'asset' ? 'רכוש קבוע (פחת)' : (L.lk === 'fin' || isFinExp(L.e)) ? ('מימון' + (L.note ? ' · ' + L.note : '')) : categoryOfExpense(L.e); }
 function categoryFinance(months) {
   const by = {};
@@ -7266,6 +7275,7 @@ function expApplyRule(k) {
   const r = expRules[k]; if (!r) return 0; let n = 0;
   expLive().forEach(x => {
     if (expNorm(x.supplier) !== k) return;
+    if (expIsBucketAssigned(x)) return;
     const pend = x.status !== 'assigned' && x.status !== 'ignored';
     const autoNow = x.status === 'assigned' && x.auto;
     if (!pend && !autoNow) return;
@@ -7341,7 +7351,24 @@ function expAutoAssignNew(e) {
 window.twOnCloudReady = function() { try { expMergeInbox(true); expUpdateBadge(); if (document.getElementById('screen-expenses').classList.contains('active')) renderExpenses(); } catch(e) {} };
 expMergeInbox(false); // בהפעלה: רק בזיכרון. השמירה אחרי שהענן נטען, כדי לא לדרוס שינויים
 function expLive() { return expenses.filter(e => !e.deleted); }
-function expPendingList() { return expLive().filter(e => e.status !== 'assigned' && e.status !== 'ignored').sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1); }
+// חשבונית עם סוג חשבונאי (מלאי / ציוד / רכוש / מימון) לא ממתינה לשיוך לפרויקט: היא כבר «שייכת» לדלי שלה. כלל תצוגה בלבד — בלי כתיבה לרשומה.
+function expTypedBucket(e) { const t = expPType(e); return (t && t !== 'cur') ? t : ''; }
+function expIsBucketAssigned(e) { return !!(e && e.status !== 'ignored' && expTypedBucket(e)); }
+function expBucketView(t) { return t === 'fin' ? 'fin' : 'assets'; }
+function expBucketAnchor(t) { return t === 'stock' ? 'pt-register' : t === 'equip' ? 'pt-equip' : t === 'asset' ? 'pt-assets' : t === 'fin' ? 'pt-loans' : ''; }
+function expBucketLinkLabel(t) { return t === 'stock' ? 'לרשימת המלאי' : t === 'equip' ? 'לרשימת הציוד' : t === 'asset' ? 'לרשימת הרכוש' : t === 'fin' ? 'לרשימת ההלוואות' : ''; }
+function expGoBucket(t, ev) {
+  if (ev) ev.preventDefault();
+  expShowView(expBucketView(t));
+  setTimeout(() => { const el = document.getElementById(expBucketAnchor(t)); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80);
+}
+function expBucketLinkHtml(t) {
+  if (!t) return '';
+  return `<a class="exp-bucket-link" href="#/expenses/${esc(expBucketView(t))}" onclick="expGoBucket('${t}',event)">${esc(expBucketLinkLabel(t))}</a>`;
+}
+function expPendingList() { return expLive().filter(e => e.status !== 'assigned' && e.status !== 'ignored' && !expIsBucketAssigned(e)).sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1); }
+function expAssignedList() { return expLive().filter(e => e.status === 'assigned' || expIsBucketAssigned(e)).sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1); }
+
 function expUpdateBadge() {
   const n = expPendingList().length;
   const b = document.getElementById('exp-nav-badge'); if (!b) return;
@@ -7518,12 +7545,14 @@ function expUnassign(id) {
   e.status = 'pending'; e.assign = null; delete e.auto; expSave(); renderExpenses(); refreshExpPanelIfPreview();
 }
 function expAssignLabel(e) {
-  const a = e.assign; if (!a) return '';
+  const t = expTypedBucket(e);
+  const typeHtml = t ? `<div class="exp-asg-bucket">${expTypeChipHtml(e)}${expBucketLinkHtml(t)}</div>` : '';
+  const a = e.assign; if (!a) return typeHtml;
   const autoChip = e.auto ? ' <span class="exp-chip auto" title="שויכה לפי כלל הספק. אפשר לשנות בעריכה">שויך אוטומטית</span>' : '';
-  if (a.kind === 'general') return `<span class="exp-chip gen">כללית</span> ${esc(a.cat||'')}${autoChip}`;
+  if (a.kind === 'general') return `<span class="exp-chip gen">כללית</span> ${esc(a.cat||'')}${autoChip}` + typeHtml;
   const parts = (a.parts||[]);
   const ratio = e.total ? (expNet(e) / e.total) : 1;
-  return parts.map(p => `<span class="exp-chip">${esc(p.number)}</span> ${esc((quotes.find(q=>q.number===p.number)||{}).clientName||'')}${parts.length>1?` <small>(${expFmt(round2((+p.amount||0)*ratio))} לפני מע"מ)</small>`:''}`).join('<br>') + `<small>${esc(a.cat||'')}${parts.length>1?' · פוצל':''}</small>`;
+  return parts.map(p => `<span class="exp-chip">${esc(p.number)}</span> ${esc((quotes.find(q=>q.number===p.number)||{}).clientName||'')}${parts.length>1?` <small>(${expFmt(round2((+p.amount||0)*ratio))} לפני מע"מ)</small>`:''}`).join('<br>') + `<small>${esc(a.cat||'')}${parts.length>1?' · פוצל':''}</small>` + typeHtml;
 }
 // ---------- סכום הוצאות להזמנה ----------
 function expForProject(num) {
@@ -9256,7 +9285,7 @@ function renderExpenses() {
     ySel.dataset.init = '1';
   }
   const fy = ySel ? ySel.value : '';
-  const inYear = e => !fy || (e.date||'').slice(0,4) === fy || (e.status !== 'assigned' && e.status !== 'ignored');
+  const inYear = e => !fy || (e.date||'').slice(0,4) === fy || (e.status !== 'assigned' && e.status !== 'ignored' && !expIsBucketAssigned(e));
   const monthSrc = live.filter(inYear);
   const months = [...new Set(monthSrc.map(expMonthOf).filter(Boolean))].sort().reverse();
   mSel.innerHTML = '<option value="">כל החודשים</option>' + months.map(m => `<option value="${m}">${expMonthLabel(m)} (${monthSrc.filter(e => expMonthOf(e)===m).length})</option>`).join('');
@@ -9294,7 +9323,7 @@ function renderExpenses() {
   };
   document.getElementById('exp-pending-list').innerHTML = expGroupByMonth(pend).map(g => expMonthHead(g) + g.items.map(pendCard).join('')).join('');
   // משויכות: מסנן פרויקט (החודש כבר מסונן למעלה)
-  const assigned = live.filter(e => e.status === 'assigned').sort((a,b) => (a.date||'') < (b.date||'') ? 1 : -1);
+  const assigned = expAssignedList();
   const pSel = document.getElementById('exp-f-proj');
   window._expProjOpts = expProjOptionList(assigned);
   if (expAssignedProj && expAssignedProj !== 'g' && !window._expProjOpts.some(o => o.value === expAssignedProj)) expAssignedProj = '';
@@ -9303,13 +9332,13 @@ function renderExpenses() {
   const curOpt = window._expProjOpts.find(o => o.value === (expAssignedProj || ''));
   if (inp && document.activeElement !== inp) inp.value = (curOpt && curOpt.value) ? curOpt.label : '';
   const fp = expAssignedProj || (pSel ? pSel.value : '');
-  const list = assigned.filter(e => vis(e) && (!fp || (fp==='g' ? e.assign.kind==='general' : (e.assign.kind==='project' && (e.assign.parts||[]).some(p => 'p:'+p.number === fp)))));
+  const list = assigned.filter(e => vis(e) && (!fp || (fp==='g' ? !!(e.assign && e.assign.kind==='general') : fp.startsWith('t:') ? expTypedBucket(e)===fp.slice(2) : !!(e.assign && e.assign.kind==='project' && (e.assign.parts||[]).some(p => 'p:'+p.number === fp)))));
   const box = document.getElementById('exp-assigned-list'), tot = document.getElementById('exp-assigned-tot');
   if (!list.length) { box.innerHTML = '<div class="exp-empty">' + (assigned.length ? 'אין הוצאות בסינון הזה' : 'עוד אין הוצאות ששויכו') + '</div>'; tot.style.display = 'none'; }
   else {
     box.innerHTML = expGroupByMonth(list).map(g => expMonthHead(g) + g.items.map(e => `<div class="exp-row" data-exp="${e.id}">
       <div class="sup">${esc(e.supplier)}<small>${fmtDate(e.date)}${e.number?' · '+esc(e.number):''}${e.source==='excel'?' · מהאקסל':''}${e.source==='import'?' · מחשבונית':''}</small></div>
-      <div class="asg">${expAssignLabel(e)}${expAssignSelect(e, 'שנה שיוך…')}</div>
+      <div class="asg">${expAssignLabel(e)}${(e.assign && (e.status==='assigned' || e.assign.kind==='project' || e.assign.kind==='general')) ? expAssignSelect(e, 'שנה שיוך…') : ''}</div>
       <div class="amt">${expAmtCell(e)}</div>
       <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap">
         ${expInvoiceLink(e, '📄', 'btn btn-outline btn-sm btn-icon', 'פתח בחשבון דרייב של החברה')}
