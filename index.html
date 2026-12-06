@@ -810,6 +810,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
         <div class="period-tabs" id="period-tabs">
           <button type="button" class="period-btn" data-period="month" onclick="setPeriod('month')">החודש</button>
           <button type="button" class="period-btn" data-period="year" onclick="setPeriod('year')">השנה</button>
+          <button type="button" class="period-btn" data-period="prevyear" onclick="setPeriod('prevyear')">שנה שעברה</button>
           <button type="button" class="period-btn active" data-period="all" onclick="setPeriod('all')">הכל</button>
           <button type="button" class="period-btn" data-period="custom" onclick="setPeriod('custom')">טווח מותאם</button>
         </div>
@@ -906,7 +907,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
       <div class="form-grid form-grid-4">
         <div class="form-group">
           <label>מספר הצעה</label>
-          <input type="text" id="f-number" placeholder="2025-001">
+          <input type="text" id="f-number" placeholder="YYYY-001">
         </div>
         <div class="form-group">
           <label>תאריך</label>
@@ -2058,7 +2059,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.4.7';
+  window.TW_APP_VERSION = '7.5.0';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2432,9 +2433,13 @@ function ensureRemarksSets() {
 // ================================================================
 function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
 function genNum() {
-  const y = new Date().getFullYear();
-  const nums = quotes.filter(q => q.number && q.number.startsWith(y+'-')).map(q => parseInt(q.number.split('-')[1])||0);
-  return y + '-' + String((Math.max(0,...nums)+1)).padStart(3,'0');
+  // 7.5.0: השנה לפי today() (שעון ישראל, תומך בתאריך מדומה לבדיקות), לא לפי שעון המכשיר. בכל שנה המספור מתחיל מחדש ב-YYYY-001.
+  // מספרים עם אות (2026-H17) לא נספרים ברצף. נספרים גם מספרי הזמנה (orderNumber) מאותה שנה, כדי לא לשכפל מספר.
+  const y = String(today()).slice(0, 4);
+  const seq = n => { const m = /^(\d{4})-(\d+)$/.exec(String(n || '').trim()); return (m && m[1] === y) ? (parseInt(m[2], 10) || 0) : 0; };
+  const nums = [];
+  quotes.forEach(q => { nums.push(seq(q.number)); nums.push(seq(q.orderNumber)); nums.push(seq(q.order && q.order.orderNumber)); });
+  return y + '-' + String(Math.max(0, ...nums) + 1).padStart(3, '0');
 }
 function fmt(n) { const v = parseFloat(n||0)||0; const t = '₪' + Math.abs(v).toLocaleString('he-IL',{minimumFractionDigits:2,maximumFractionDigits:2}); return (v < -0.004) ? '\u2066−' + t + '\u2069' : t; } // סכום שלילי (זיכוי): מינוס לפני הסכום
 function fmtS(n) { const v = Math.round((parseFloat(n)||0)*100)/100; return Number.isInteger(v) ? (v<0 ? '\u2066−₪' + Math.abs(v).toLocaleString('he-IL') + '\u2069' : '₪' + v.toLocaleString('he-IL')) : fmt(v); } // קצר: בלי אגורות כשהסכום עגול
@@ -2605,7 +2610,14 @@ function archiveKindOf(q) {
   return 'הזמנות ששולמו';
 }
 let archiveYear = '';
-function archiveYearSel() { return archiveYear || String(curYear()); }
+function archiveYearSel() {
+  if (archiveYear) return archiveYear;
+  // 7.5.0: בתחילת שנה חדשה הארכיון של השנה הנוכחית ריק; ברירת המחדל היא השנה האחרונה שיש בה פריטים (אפשר לבחור שנה אחרת)
+  const y = curYear();
+  let best = 0;
+  for (const q of quotes) { if (inArchive(q)) { const iy = itemYear(q); if (iy === y) return String(y); if (iy > best && iy < y) best = iy; } }
+  return String(best || y);
+}
 function archiveYears() {
   const set = new Set([curYear()]);
   quotes.forEach(q => { if (inArchive(q)) set.add(itemYear(q)); });
@@ -2822,6 +2834,7 @@ function renderExpAssets() {
   h += '</div>' + stockRegisterHtml(snap);
   h += equipRegisterHtml();
   h += assetRegisterHtml();
+  h += depByYearHtml();
   box.innerHTML = h;
   try { stockCountRefresh(); stockFilter(); } catch (x) {}
 }
@@ -3311,7 +3324,7 @@ const PERIOD_KEY = 'tw_period';
 function loadPeriodFilter() {
   try {
     const p = JSON.parse(localStorage.getItem(PERIOD_KEY) || 'null');
-    if (!p || !['all','month','year','custom'].includes(p.mode)) return { mode:'all', from:'', to:'' };
+    if (!p || !['all','month','year','prevyear','custom'].includes(p.mode)) return { mode:'all', from:'', to:'' };
     return { mode:p.mode, from:p.from||'', to:p.to||'' };
   } catch(e) { return { mode:'all', from:'', to:'' }; }
 }
@@ -3337,6 +3350,7 @@ function periodBounds() {
   const t = israelToday();
   if (periodFilter.mode==='month') return monthBounds(t);
   if (periodFilter.mode==='year') return yearBounds(t);
+  if (periodFilter.mode==='prevyear') return yearBounds((parseInt(t.slice(0,4),10)-1)+'-01-01');
   if (periodFilter.mode==='custom') return { from: periodFilter.from||'', to: periodFilter.to||'' };
   return null;
 }
@@ -3359,6 +3373,7 @@ function periodLabel() {
   if (m==='all' || !b) return 'הכל';
   if (m==='month') return 'החודש (' + expMonthLabel((b.from||israelToday()).slice(0,7)) + ')';
   if (m==='year') return 'השנה ' + (b.from||israelToday()).slice(0,4);
+  if (m==='prevyear') return 'שנה שעברה ' + (b.from||israelToday()).slice(0,4);
   return 'טווח מותאם: ' + (b.from||'…') + ' – ' + (b.to||'…');
 }
 function funnelItems(which) {
@@ -5488,6 +5503,7 @@ function labelAmtTable(title, items) {
 }
 
 function buildDashDrill(kind, key) {
+  if (/^dep(yr|acc|book)$/.test(kind)) return buildDepDrill(kind, key);
   const period = dashPeriodLabel(key);
   const sum = (arr, f) => round2((arr || []).reduce((s, x) => s + (f ? f(x) : (x.amt || 0)), 0));
   const jobs = () => incomeJobsOfKey(key);
@@ -8150,6 +8166,61 @@ function assetBookAtSale(row) {
   const fig = assetFigures(row.net, row.date, row.rate, row.soldAt);
   // ערך בספרים ערב הגריעה: עלות פחות פחת עד חודש המכירה (כולל)
   return fig.sold ? round2(row.net - fig.acc) : fig.left;
+}
+
+// ---------- 7.5.0: פחת ופריסה לפי שנה (ציוד וכלים + רכוש קבוע). קריאה בלבד, לפני מע"מ, כל מספר ניתן לפירוט ----------
+var DEP_YEAR = '';
+function depYearSel() { return DEP_YEAR || String(curYear()); }
+function depSetYear(v) { DEP_YEAR = v; renderExpAssets(); }
+function depItems() {
+  const out = [];
+  typedAssetItems('equip').forEach(x => out.push({ key: 'x:' + x.e.id, name: (x.e.supplier || 'ציוד') + (x.e.number ? ' · ' + x.e.number : ''), kind: 'ציוד וכלים', date: x.e.date || '', net: x.net, lines: x.lines || [], soldYm: '' }));
+  assetRegisterItems().forEach(x => out.push({ key: x.key, name: x.name, kind: 'רכוש קבוע', date: x.date || '', net: x.net, lines: x.lines || [], soldYm: x.soldAt ? String(x.soldAt).slice(0, 7) : '' }));
+  return out;
+}
+function depFig(it, Y) {
+  const yy = String(Y), sumL = arr => round2(arr.reduce((s0, L) => s0 + (+L.net || 0), 0));
+  const inY = it.lines.filter(L => (L.ym || '').slice(0, 4) === yy), upTo = it.lines.filter(L => (L.ym || '').slice(0, 4) <= yy);
+  const started = !!it.date && it.date.slice(0, 4) <= yy;
+  const gone = !!it.soldYm && it.soldYm.slice(0, 4) <= yy;
+  const acc = sumL(upTo);
+  return { dep: sumL(inY), acc: acc, book: (!started || gone) ? 0 : round2(it.net - acc), gone: gone, started: started, lines: inY };
+}
+function depYears() {
+  const set = new Set([curYear()]);
+  depItems().forEach(it => it.lines.forEach(L => { const y = +(L.ym || '').slice(0, 4); if (y) set.add(y); }));
+  return [...set].sort((a, b) => b - a);
+}
+function depByYearHtml() {
+  const items = depItems(); if (!items.length) return '';
+  const ys = depYears(); let Y = depYearSel(); if (!ys.includes(+Y)) Y = String(ys[0]);
+  const rows = items.map(it => ({ it: it, f: depFig(it, Y) })).filter(r => r.f.started);
+  const tdep = round2(rows.reduce((s0, r) => s0 + r.f.dep, 0)), tacc = round2(rows.reduce((s0, r) => s0 + r.f.acc, 0)), tbook = round2(rows.reduce((s0, r) => s0 + r.f.book, 0));
+  const tcost = round2(rows.reduce((s0, r) => s0 + r.it.net, 0));
+  let h = `<div class="pt-sec" id="pt-depyear"><h3>📅 פחת ופריסה לפי שנה</h3>
+    <div class="dash-yearbar"><label for="dep-year">שנה:</label><select id="dep-year" onchange="depSetYear(this.value)">${ys.map(y => `<option value="${y}"${String(y) === Y ? ' selected' : ''}>${y}</option>`).join('')}</select><span class="dash-vatnote">לפני מע"מ · פחת בקו ישר · עד סוף השנה שנבחרה (בשנה הנוכחית: עד היום)</span></div>`;
+  if (!rows.length) return h + '<p class="dash-empty">אין ציוד או רכוש קבוע שנרכשו עד השנה שנבחרה</p></div>';
+  h += `<div class="dash-tw"><table class="dash-table" id="pt-depyear-table"><thead><tr><th>פריט</th><th>סוג</th><th>תאריך</th><th class="n">עלות</th><th class="n">פחת / פריסה ב-${esc(Y)}</th><th class="n">שנצבר עד סוף ${esc(Y)}</th><th class="n">ערך בספרים בסוף ${esc(Y)}</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(r.it.name)}${r.f.gone ? ' <span class="reg-badge man">נגרע</span>' : ''}</td><td>${esc(r.it.kind)}</td><td>${r.it.date ? fmtDate(r.it.date) : '—'}</td><td class="n">${fmtS(r.it.net)}</td>${drillCell(r.f.dep, 'depyr', Y + '|' + r.it.key)}${drillCell(r.f.acc, 'depacc', Y + '|' + r.it.key)}${drillCell(r.f.book, 'depbook', Y + '|' + r.it.key)}</tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="3">סה"כ</td><td class="n">${fmtS(tcost)}</td>${drillCell(tdep, 'depyr', Y + '|all')}${drillCell(tacc, 'depacc', Y + '|all')}${drillCell(tbook, 'depbook', Y + '|all', { strong: true })}</tr></tfoot></table></div>
+    <p class="dash-note">מאפשר לראות פחת של שנים קודמות (למשל 2026) גם אחרי שהשנה התחלפה. הערך בספרים הוא עלות פחות פחת שנצבר; נכס שנגרע עד סוף השנה מוצג כ-0. הטיפול החשבונאי והמס נקבע מול שירה.</p></div>`;
+  return h;
+}
+function buildDepDrill(kind, key) {
+  const parts = String(key || '').split('|'), Y = parts[0], k = parts.slice(1).join('|') || 'all';
+  const items = depItems().filter(it => (k === 'all' || it.key === k) && depFig(it, Y).started);
+  const names = { depyr: 'פחת / פריסה ב-' + Y, depacc: 'פחת שנצבר עד סוף ' + Y, depbook: 'ערך בספרים בסוף ' + Y };
+  const fld = { depyr: 'dep', depacc: 'acc', depbook: 'book' }[kind];
+  if (kind === 'depyr' && k !== 'all' && items.length === 1) {
+    const f = depFig(items[0], Y);
+    return { title: names[kind] + ' · ' + items[0].name, sub: 'חודש אחר חודש · לפני מע"מ', mode: 'list',
+      sections: [{ title: '', cols: ['חודש', 'פירוט', 'סכום'], rows: f.lines.map(L => dRow(L.net, [esc(expMonthLabel(L.ym)), esc(L.note || ''), fmtS(L.net)], '')) }],
+      total: f.dep, totalLabel: 'סה"כ ' + names[kind] };
+  }
+  const rows = items.map(it => { const f = depFig(it, Y); return dRow(f[fld], [esc(it.name), esc(it.kind), it.date ? fmtDate(it.date) : '—', fmtS(f[fld])], ''); });
+  return { title: names[kind], sub: 'ציוד וכלים + רכוש קבוע · לפני מע"מ', mode: 'list',
+    sections: [{ title: '', cols: ['פריט', 'סוג', 'תאריך', 'סכום'], rows: rows }],
+    total: round2(rows.reduce((s0, r) => s0 + r.amt, 0)), totalLabel: 'סה"כ ' + names[kind] };
 }
 
 function equipRegisterHtml() {
