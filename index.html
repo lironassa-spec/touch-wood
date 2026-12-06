@@ -547,9 +547,10 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
 .exp-proj-menu { position: absolute; inset-inline-start: 0; inset-inline-end: 0; top: 100%; z-index: 40; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 260px; overflow: auto; margin-top: 4px; }
 .exp-proj-menu button { display: block; width: 100%; text-align: right; background: none; border: 0; padding: 8px 12px; font-family: inherit; font-size: 13.5px; cursor: pointer; }
 .exp-proj-menu button:hover, .exp-proj-menu button.active { background: #f0fdf4; }
-#dash-debts-table .debt-gross { display:block; }
-#dash-debts-table .debt-net { display:block; font-size:11px; font-weight:500; color:#64748b; margin-top:2px; }
-#dash-debts .dash-grand { background:#f8fafc; color:#1a3a2a; margin-top:12px; padding:12px 14px; border:1px solid #e2e8f0; }
+#dash-debts-table .debt-gross, #dash-open-table .debt-gross { display:block; }
+#dash-debts-table .debt-net, #dash-open-table .debt-net { display:block; font-size:11px; font-weight:500; color:#64748b; margin-top:2px; }
+#dash-debts h3:not(:first-of-type) { margin-top: 22px; }
+#dash-debts .dash-grand { background:#f8fafc; color:#1a3a2a; margin-top:16px; padding:12px 14px; border:1px solid #e2e8f0; }
 #dash-debts .dash-grand small { color:#475569; font-size:13px; } #dash-debts .dash-grand b { font-size:22px; color:#1a3a2a; } #dash-debts .dash-grand span { color:#64748b; }
 .exp-viewbar { display:inline-flex; gap:0; background:#e2e8f0; border-radius:10px; padding:3px; margin:0 0 14px; }
 .exp-vtab, .exp-sum-kind { border:0; background:transparent; padding:8px 18px; border-radius:8px; font-family:inherit; font-size:14px; font-weight:600; color:#475569; cursor:pointer; }
@@ -1706,7 +1707,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.17';
+  window.TW_APP_VERSION = '7.3.18';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -5200,7 +5201,7 @@ function buildDashDrill(kind, key) {
   if (/^c(inc|cost|profit|exp|fix|direct|gross|gen|fin|opprofit)$/.test(kind)) {
     return buildDashCumulative(kind, key);
   }
-  if (kind === 'debt-due' || kind === 'debt-rec' || kind === 'debt-bal' || kind === 'debts-due' || kind === 'debts-rec' || kind === 'debts-bal' || kind === 'debts-grand') {
+  if (kind === 'debts-grand' || /^(debt|debts|opens)-/.test(kind || '')) {
     return buildDashDebts(kind, key);
   }
   if ((kind || '').startsWith('funnel-')) return buildDashFunnel(kind, key);
@@ -5380,19 +5381,21 @@ function buildDashCumulative(kind, key) {
   return { title: (labels[src] || src) + ' מצטבר' + (end ? ' עד ' + expMonthLabel(end) : ''), sub: 'חודש אחר חודש מתחילת השנה · לפני מע"מ', mode: 'list', sections: [sec], total: tot, totalLabel: 'סה"כ מצטבר' };
 }
 function dashDebtLists() {
-  const openOrders = quotes.filter(q => orderStage(q) === 'open');
-  const partialOpen = openOrders.filter(q => receiptsTotal(q) > 0 && balanceOf(q) > 0.005);
-  const doneDebts = quotes.filter(q => q.status === 'done' && balanceOf(q) > 0.005).sort((a, b) => (a.executedAt || '').localeCompare(b.executedAt || ''));
-  const debts = partialOpen.concat(doneDebts);
+  const openOrders = quotes.filter(q => orderStage(q) === 'open').sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.number || '').localeCompare(a.number || ''));
   const openBal = openOrders.filter(q => balanceOf(q) > 0.005);
-  const grand = openBal.concat(doneDebts.filter(q => !openBal.some(o => o.id === q.id)));
-  return { debts, grand, openBal, doneDebts };
+  const doneDebts = quotes.filter(q => q.status === 'done' && balanceOf(q) > 0.005).sort((a, b) => (a.executedAt || '').localeCompare(b.executedAt || ''));
+  // יתרות לתשלום: רק הזמנות שבוצעו וטרם שולמו. הזמנות פתוחות (גם עם מקדמה) נספרות רק בשורת ההזמנות הפתוחות.
+  const debts = doneDebts;
+  const openIds = new Set(openBal.map(q => q.id));
+  const grand = openBal.concat(doneDebts.filter(q => !openIds.has(q.id)));
+  return { debts, grand, openBal, doneDebts, openOrders };
 }
 function buildDashDebts(kind, key) {
-  const { debts, grand } = dashDebtLists();
+  const { debts, grand, openBal } = dashDebtLists();
   const one = (key || '').startsWith('debt:') ? quotes.find(x => x.id === key.slice(5)) : null;
   const field = kind.endsWith('due') ? 'due' : kind.endsWith('rec') ? 'rec' : 'bal';
   const label = field === 'due' ? 'סה"כ' : field === 'rec' ? 'שולם' : 'יתרה';
+  const isOpen = (kind || '').startsWith('opens-');
   if (one) {
     const i = payInfo(one);
     if (field === 'rec') {
@@ -5403,12 +5406,23 @@ function buildDashDebts(kind, key) {
     const amt = field === 'due' ? i.due : i.bal;
     return { title: label + ' · ' + dashPeriodLabel(key), sub: 'כולל מע"מ, כמו בפאנל התשלומים', mode: 'list', sections: [labelAmtTable('', [{ label: (payClientName(one) || '') + ' · ' + (one.number || ''), amt: amt }])], total: amt, totalLabel: label + ' (כולל מע"מ)' };
   }
-  const list = (kind === 'debts-grand') ? grand : debts;
+  const debtRow = q => dRow((field === 'due' ? payInfo(q).due : field === 'rec' ? payInfo(q).rec : balanceOf(q)), [esc((payClientName(q) || '') + (q.number ? ' · ' + q.number : '')), fmtS(field === 'due' ? payInfo(q).due : field === 'rec' ? payInfo(q).rec : balanceOf(q))], `<button type="button" class="btn btn-primary btn-sm" onclick="dashDrillOpenQuote('${q.id}')">פתח</button>`);
   const amtFn = q => field === 'due' ? payInfo(q).due : field === 'rec' ? payInfo(q).rec : balanceOf(q);
-  const filtered = list.filter(q => (kind === 'debts-rec' ? receiptsTotal(q) > 0 : true));
-  const sec = { title: '', cols: ['לקוח / פרויקט', 'סכום'], rows: (kind === 'debts-rec' ? filtered : list).map(q => dRow(amtFn(q), [esc((payClientName(q) || '') + (q.number ? ' · ' + q.number : '')), fmtS(amtFn(q))], `<button type="button" class="btn btn-primary btn-sm" onclick="dashDrillOpenQuote('${q.id}')">פתח</button>`)) };
-  const tot = sumArr(kind === 'debts-rec' ? filtered : list, amtFn);
-  return { title: (kind === 'debts-grand' ? 'צפוי להיכנס' : label) + ' · יתרות לתשלום', sub: 'כולל מע"מ, כמו בפאנל התשלומים', mode: 'list', sections: [sec], total: tot, totalLabel: (kind === 'debts-grand' ? 'סה"כ צפוי להיכנס (כולל מע"מ)' : 'סה"כ ' + label + ' (כולל מע"מ)') };
+  if (kind === 'debts-grand') {
+    const tot = sumArr(grand, balanceOf);
+    return { title: 'סה"כ צפוי להיכנס', sub: 'כולל מע"מ. הזמנות עבודה פתוחות (בניכוי מקדמות) + יתרות לתשלום על עבודות שבוצעו. כל הזמנה נספרת פעם אחת.', mode: 'list', sections: [
+      { title: 'הזמנות עבודה פתוחות', cols: ['לקוח / פרויקט', 'סכום'], rows: openBal.map(q => dRow(balanceOf(q), [esc((payClientName(q) || '') + (q.number ? ' · ' + q.number : '')), fmtS(balanceOf(q))], `<button type="button" class="btn btn-primary btn-sm" onclick="dashDrillOpenQuote('${q.id}')">פתח</button>`)) },
+      { title: 'יתרות לתשלום', cols: ['לקוח / פרויקט', 'סכום'], rows: debts.map(q => dRow(balanceOf(q), [esc((payClientName(q) || '') + (q.number ? ' · ' + q.number : '')), fmtS(balanceOf(q))], `<button type="button" class="btn btn-primary btn-sm" onclick="dashDrillOpenQuote('${q.id}')">פתח</button>`)) }
+    ], total: tot, totalLabel: 'סה"כ צפוי להיכנס (כולל מע"מ)' };
+  }
+  const list = isOpen ? openBal : debts;
+  const recKind = kind === 'debts-rec' || kind === 'opens-rec';
+  const filtered = list.filter(q => (recKind ? receiptsTotal(q) > 0 : true));
+  const use = recKind ? filtered : list;
+  const scope = isOpen ? 'הזמנות עבודה פתוחות' : 'יתרות לתשלום';
+  const sec = { title: '', cols: ['לקוח / פרויקט', 'סכום'], rows: use.map(debtRow) };
+  const tot = sumArr(use, amtFn);
+  return { title: label + ' · ' + scope, sub: 'כולל מע"מ, כמו בפאנל התשלומים', mode: 'list', sections: [sec], total: tot, totalLabel: 'סה"כ ' + label + ' (כולל מע"מ)' };
 }
 
 function dashFormatDrillTotal(spec, total) {
@@ -5588,16 +5602,14 @@ document.addEventListener('click', function (ev) {
 function renderPayments() {
   const body = document.getElementById('payments-body'); if (!body) return;
   const year = dashYearSel();
-  // יתרות לתשלום: הזמנות שבוצעו וטרם שולמו במלואן + הזמנות פתוחות ששולם בהן משהו (מקדמה) ועוד נשארה יתרה. עוברות אוטומטית משנה לשנה.
-  const openOrders = quotes.filter(q => orderStage(q)==='open');
-  const partialOpen = openOrders.filter(q => receiptsTotal(q) > 0 && balanceOf(q) > 0.005);
-  const doneDebts = quotes.filter(q => q.status==='done' && balanceOf(q) > 0.005).sort((a,b) => (a.executedAt||'').localeCompare(b.executedAt||''));
-  const debts = partialOpen.concat(doneDebts);
+  // צפוי להיכנס (כולל מע"מ): הזמנות עבודה פתוחות (יתרה אחרי מקדמות, כולל תוספות) + יתרות לתשלום על עבודות שבוצעו. כל הזמנה פעם אחת. עוברות אוטומטית משנה לשנה.
+  const { openBal: openBalList, doneDebts, debts } = dashDebtLists();
   const sum = (list, f) => round2(list.reduce((t,q) => t + f(q), 0));
-  // יתרות לתשלום: אותם סכומים כמו בפאנל התשלומים (כולל מע"מ) — סכום אחד, בלי שורת לפני מע"מ
+  // אותם סכומים כמו בפאנל התשלומים (כולל מע"מ) — סכום אחד, בלי שורת לפני מע"מ
   const dueG = q => payInfo(q).due, recG = q => payInfo(q).rec, balG = q => payInfo(q).bal;
-  const openBal = sum(openOrders, q => balanceOf(q) > 0.005 ? balanceOf(q) : 0), doneBal = sum(doneDebts, balG);
+  const openBal = sum(openBalList, balG), doneBal = sum(doneDebts, balG);
   const dueSum = sum(debts, dueG), paidSum = sum(debts, recG), balSum = sum(debts, balG);
+  const openDue = sum(openBalList, dueG), openRec = sum(openBalList, recG);
   const cellG = (g, kind, key, dashIfZero) => (dashIfZero && !(g > 0.005)) ? `<td class="n">—</td>` : `<td class="n dash-drill" data-drill="${kind}" data-key="${esc(key||'')}" data-amt="${g||0}" onclick="event.stopPropagation();openDashDrill(this)" title="לחצו לפירוט"><span class="debt-gross">${fmtS(g)}</span></td>`;
   const who = q => `<b>${esc(payClientName(q))}</b>${payProjectName(q)?`<small>${esc(payProjectName(q))}</small>`:''}`;
   const fs = financeSummary(year);
@@ -5605,7 +5617,7 @@ function renderPayments() {
   const pcell = n => `<td class="n" style="font-weight:700;color:${n<0?'#b91c1c':'#166534'}">${n?fmtS(n):'—'}</td>`;
   const yearLbl = year==='all' ? 'כל השנים' : year;
   const views = `<div class="exp-viewbar" role="tablist" id="dash-views"><button type="button" class="exp-vtab${dashView!=='profit'?' active':''}" id="dash-vt-sum" onclick="setDashView('sum')">סיכום</button><button type="button" class="exp-vtab${dashView==='profit'?' active':''}" id="dash-vt-profit" onclick="setDashView('profit')">📈 רווחיות</button></div>`;
-  const bar = views + `<div class="dash-yearbar"><label for="dash-year">שנה:</label>${yearSelectHtml('dash-year', year, 'setDashYear(this.value)')}<span class="dash-vatnote">בסיכום החודשי: לפני מע"מ. ביתרות לתשלום: כולל מע"מ (כמו בהזמנה)</span>${profitModeBarHtml()}</div>${profitModeNoteHtml()}`;
+  const bar = views + `<div class="dash-yearbar"><label for="dash-year">שנה:</label>${yearSelectHtml('dash-year', year, 'setDashYear(this.value)')}<span class="dash-vatnote">בסיכום החודשי: לפני מע"מ. בהזמנות הפתוחות וביתרות לתשלום: כולל מע"מ</span>${profitModeBarHtml()}</div>${profitModeNoteHtml()}`;
   if (dashView === 'profit') { body.innerHTML = bar + renderProfitView(year, fs); renderPfProjBody(); return; }
   const focus = dashFocusYm && fs.rows.find(r => r.ym === dashFocusYm);
   const tileKey = focus ? focus.ym : (year === 'all' ? 'all' : String(year));
@@ -5624,13 +5636,19 @@ function renderPayments() {
       </tbody><tfoot><tr><td>סה"כ</td>${drillCell(fs.tot.inc,'inc',year=== 'all'?'all':String(year))}${drillCell(fs.tot.cost,'cost',year==='all'?'all':String(year))}${drillCell(fs.tot.opProfit,'opprofit',year==='all'?'all':String(year),{pos:true})}${drillCell(fs.tot.fin,'fin',year==='all'?'all':String(year))}${drillCell(fs.tot.profit,'profit',year==='all'?'all':String(year),{strong:true,pos:true})}${drillCell(fs.tot.cOpProfit,'coprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{pos:true})}${drillCell(fs.tot.cFin,'cfin',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year))}${drillCell(fs.tot.cProfit,'cprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{strong:true,pos:true})}</tr></tfoot></table></div>
       <p class="dash-note">הכנסות: פרויקטים שבוצעו, בחודש הביצוע. הוצאות תפעוליות: חשבוניות (שאינן מימון) + הוצאות קבועות תפעוליות. רווח תפעולי = הכנסות פחות הוצאות תפעוליות. מימון: ריבית ועמלות (קטגוריה או סוג «מימון»). רווח נקי = רווח תפעולי פחות מימון. לחצו על סכום כדי לראות ממה הוא מורכב. פירוט לפי פרויקט ויום צוות: «📈 רווחיות» למעלה; פירוט ההוצאות: בלשונית הוצאות ← סיכומים.</p>`
     : '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>'}</div>`;
-  const t2 = `<div class="dash-sec" id="dash-debts"><h3><span>יתרות לתשלום</span><span class="dash-sub">בוצעו וטרם שולמו במלואן, או שכבר שולמה בהן מקדמה · ${debts.length}</span></h3>
-    ${debts.length ? `<div class="dash-tw"><table class="dash-table" id="dash-debts-table"><thead><tr><th>לקוח / פרויקט</th><th class="n">סה"כ</th><th class="n">שולם</th><th class="n">יתרה</th></tr></thead><tbody>
-      ${debts.map(q => `<tr data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}${q.status!=='done'?' <span class="pstate partial" style="font-size:11px">פתוחה</span>':''}</td>${cellG(dueG(q),'debt-due','debt:'+q.id)}${receiptsTotal(q)>0?cellG(recG(q),'debt-rec','debt:'+q.id):`<td class="n">—</td>`}${cellG(balG(q),'debt-bal','debt:'+q.id)}</tr>`).join('')}
-      </tbody><tfoot><tr><td>סה"כ</td>${cellG(dueSum,'debts-due','')}${cellG(paidSum,'debts-rec','')}${cellG(balSum,'debts-bal','')}</tr></tfoot></table></div>
+  const debtRow = (q, kindPfx) => `<tr data-route="/preview/${q.id}/auto" title="Ctrl + לחיצה: בחלון נפרד" onclick="openOrderPayments('${q.id}')"><td class="who">${who(q)}</td>${cellG(dueG(q),kindPfx+'-due','debt:'+q.id)}${receiptsTotal(q)>0?cellG(recG(q),kindPfx+'-rec','debt:'+q.id):`<td class="n">—</td>`}${cellG(balG(q),kindPfx+'-bal','debt:'+q.id)}</tr>`;
+  const debtTable = (id, list, pfx, d, r, b) => list.length ? `<div class="dash-tw"><table class="dash-table" id="${id}"><thead><tr><th>לקוח / פרויקט</th><th class="n">סה"כ</th><th class="n">שולם</th><th class="n">יתרה</th></tr></thead><tbody>
+      ${list.map(q => debtRow(q, pfx === 'opens' ? 'opens' : 'debt')).join('')}
+      </tbody><tfoot><tr><td>סה"כ</td>${cellG(d,pfx+'-due','')}${cellG(r,pfx+'-rec','')}${cellG(b,pfx+'-bal','')}</tr></tfoot></table></div>` : '';
+  const t2 = `<div class="dash-sec" id="dash-debts">
+    <h3><span>הזמנות עבודה פתוחות</span><span class="dash-sub">אושרו וטרם בוצעו · כולל מע"מ · ${openBalList.length}</span></h3>
+    ${openBalList.length ? debtTable('dash-open-table', openBalList, 'opens', openDue, openRec, openBal) + `
+      <p class="dash-note">הסכום כולל תוספות ומע"מ, בניכוי מקדמות שכבר התקבלו. לחצו על סכום לפירוט.</p>` : '<p class="dash-empty">אין הזמנות עבודה פתוחות</p>'}
+    <h3><span>יתרות לתשלום</span><span class="dash-sub">בוצעו וטרם שולמו במלואן · כולל מע"מ · ${debts.length}</span></h3>
+    ${debts.length ? debtTable('dash-debts-table', debts, 'debts', dueSum, paidSum, balSum) + `
       <p class="dash-note">כל הסכומים כולל מע"מ — אותם מספרים כמו בפאנל התשלומים בהזמנה. לחצו על סכום לפירוט.</p>` : '<p class="dash-empty">אין יתרות פתוחות 🎉</p>'}
     <div class="dash-grand dash-drill" data-drill="debts-grand" data-key="" data-amt="${round2(openBal + doneBal)}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>סה"כ צפוי להיכנס (כולל מע"מ)</small><b>${fmtS(round2(openBal + doneBal))}</b>
-    <span>יתרה בהזמנות פתוחות ${fmtS(openBal)} + יתרות שבוצעו ${fmtS(doneBal)}</span></div></div>`;
+    <span>הזמנות עבודה פתוחות ${fmtS(openBal)} + יתרות לתשלום ${fmtS(doneBal)}</span></div></div>`;
   body.innerHTML = bar + tiles + tMonth + t2;
 }
 
