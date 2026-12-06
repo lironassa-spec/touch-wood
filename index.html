@@ -753,6 +753,8 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
 #cf-cfg input[type=text], #cf-cfg input[type=number], #cf-cfg input[type=date], #cf-cfg select { padding:5px 6px; border:1px solid #cbd5e1; border-radius:7px; font-size:13.5px; }
 #cf-day-months { margin-bottom:10px; }
 .cf-invlink { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; color:#64748b; margin-top:4px; }
+#cf-quotes-table input[type=date], #cf-quotes-table input[type=number] { padding:4px 6px; border:1px solid #cbd5e1; border-radius:7px; font-size:13px; }
+#cf-quotes-table tr.cf-qon { background:#f0fdf4; }
 @media (max-width: 560px) { .cf-openbar input[type=text] { width:110px; } }
 </style>
 </head>
@@ -2034,7 +2036,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.4.1';
+  window.TW_APP_VERSION = '7.4.2';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -9980,7 +9982,7 @@ if (typeof BACKUP_KEYS !== 'undefined' && !BACKUP_KEYS.includes('tw_cashflow')) 
 screenLabels['screen-cashflow'] = 'תזרים מזומנים';
 
 function cfEmpty() {
-  return { v: 1, opening: null, items: [], card: { name: 'כרטיס אשראי עסקי', last4: '', day: 15, limit: 0, statements: [], usdRate: 0, futureEstimate: 'last' }, receipts: { include: true, doneDays: 7, openDays: 30 } };
+  return { v: 1, opening: null, items: [], card: { name: 'כרטיס אשראי עסקי', last4: '', day: 15, limit: 0, statements: [], usdRate: 0, futureEstimate: 'last' }, receipts: { include: true, doneDays: 7, openDays: 30, quoteAdvancePct: 30, quoteRemainderDays: 30, quotePicks: {} } };
 }
 function cfNormalize(c) {
   const d = cfEmpty();
@@ -9990,6 +9992,9 @@ function cfNormalize(c) {
   out.card = Object.assign({}, d.card, c.card || {});
   if (!Array.isArray(out.card.statements)) out.card.statements = [];
   out.receipts = Object.assign({}, d.receipts, c.receipts || {});
+  if (!out.receipts.quotePicks || typeof out.receipts.quotePicks !== 'object' || Array.isArray(out.receipts.quotePicks)) out.receipts.quotePicks = {};
+  if (out.receipts.quoteAdvancePct == null || out.receipts.quoteAdvancePct === '') out.receipts.quoteAdvancePct = 30;
+  if (out.receipts.quoteRemainderDays == null || out.receipts.quoteRemainderDays === '') out.receipts.quoteRemainderDays = 30;
   return out;
 }
 function cfLoad() {
@@ -10007,7 +10012,7 @@ function cfPersist(msg) {
   renderCashflow();
 }
 function cfSaveAll() {
-  if (!confirm('לשמור את הגדרות התזרים (פריטים קבועים, כרטיס אשראי, תקבולים) בענן?')) return;
+  if (!confirm('לשמור את הגדרות התזרים (פריטים קבועים, כרטיס אשראי, תקבולים והצעות צפויות להיסגר) בענן?')) return;
   cfPersist('הגדרות התזרים נשמרו');
 }
 function cfRevert() { CF_DRAFT = JSON.parse(JSON.stringify(CF || cfEmpty())); renderCashflow(); }
@@ -10097,6 +10102,97 @@ function cfItemResolve(it, ym) {
   return { amount, est: true, note: 'הערכה לפי החשבונית האחרונה' + (last.number ? ' #' + last.number : '') + (last.date ? ' מ-' + fmtDate(last.date) : '') + ' · ' + fmtS(amount) + (invYm ? ' (טרם נקלטה חשבונית ל-' + expMonthLabel(invYm) + ')' : ''), basis: it.basis || '', invoices: lastGroup };
 }
 
+
+function cfMonthEnd(ym) { return cfDayDate(ym || cfYm(today()), 31); }
+function cfOpenQuotes() {
+  return (typeof quotes !== 'undefined' && Array.isArray(quotes) ? quotes : [])
+    .filter(q => q && isQuoteStatus(q.status))
+    .sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.number || '').localeCompare(String(b.number || ''), 'he'));
+}
+function cfQuoteDurationDays(q) {
+  const s = String((q && ((q.order && q.order.tlDuration) || q.tlDuration)) || '');
+  const m = s.match(/(\d+(?:\.\d+)?)/);
+  const n = m ? Math.round(+m[1]) : 0;
+  return n > 0 ? n : 0;
+}
+function cfQuoteMilestones(q) {
+  const raw = (q && q.order && q.order.paymentMilestones) || (q && q.paymentMilestones) || [];
+  return (Array.isArray(raw) ? raw : []).map(m => ({ label: (m && m.label) || '', pct: +((m && m.pct) || 0) })).filter(m => m.pct > 0.005);
+}
+function cfQuoteDefs(c) {
+  const rc = (c && c.receipts) || (CF_DRAFT && CF_DRAFT.receipts) || {};
+  const adv = Math.max(0, Math.min(100, +rc.quoteAdvancePct || 30));
+  const days = Math.max(0, Math.round(+rc.quoteRemainderDays || 0));
+  return { advancePct: adv, remainderDays: days || 30 };
+}
+function cfQuoteTermsLabel(q, defs) {
+  const ms = cfQuoteMilestones(q);
+  if (ms.length) return ms.map(m => (m.label || 'שלב') + ' ' + m.pct + '%').join(' · ');
+  defs = defs || cfQuoteDefs();
+  return 'אין תנאים בהצעה — הנחה: מקדמה ' + defs.advancePct + '% בסגירה, יתרה ' + (100 - defs.advancePct) + '% אחרי ' + defs.remainderDays + ' ימים';
+}
+function cfQuotePickOf(id, c) {
+  const rc = (c || CF_DRAFT || {}).receipts || {};
+  const saved = (rc.quotePicks || {})[id] || {};
+  return {
+    on: !!saved.on,
+    closeDate: saved.closeDate || cfMonthEnd(),
+    prob: (saved.prob === 0 || saved.prob) ? saved.prob : ''
+  };
+}
+function cfQuotePlan(q, closeDate, defs) {
+  const total = round2((typeof dueTotal === 'function' ? dueTotal(q) : (q && q.total)) || 0);
+  defs = defs || cfQuoteDefs();
+  closeDate = closeDate || cfMonthEnd();
+  const ms = cfQuoteMilestones(q);
+  const dur = cfQuoteDurationDays(q);
+  const end = cfAddDays(closeDate, dur > 0 ? dur : defs.remainderDays);
+  let steps;
+  if (ms.length) {
+    const span = Math.max(0, Math.round((new Date(end + 'T12:00:00Z') - new Date(closeDate + 'T12:00:00Z')) / 86400000));
+    steps = ms.map((m, i, arr) => {
+      let date;
+      if (arr.length === 1) date = /הזמנה|מקדמה/.test(m.label || '') ? closeDate : end;
+      else if (i === 0) date = closeDate;
+      else if (i === arr.length - 1) date = end;
+      else date = cfAddDays(closeDate, Math.round(span * i / (arr.length - 1)));
+      return { date: date, label: m.label || ('שלב ' + (i + 1)), pct: m.pct, amt: round2(total * m.pct / 100), source: 'terms' };
+    });
+  } else {
+    steps = [];
+    if (defs.advancePct > 0) steps.push({ date: closeDate, label: 'מקדמה בסגירה', pct: defs.advancePct, amt: round2(total * defs.advancePct / 100), source: 'default' });
+    if (defs.advancePct < 100) steps.push({ date: end, label: 'יתרה', pct: 100 - defs.advancePct, amt: 0, source: 'default' });
+  }
+  const sum = round2(steps.slice(0, -1).reduce((t, x) => t + x.amt, 0));
+  if (steps.length) steps[steps.length - 1].amt = round2(total - sum);
+  return { total: total, steps: steps, usedDefault: !ms.length, end: end };
+}
+function cfQuoteExpectEvents(c, inR) {
+  const ev = [];
+  const defs = cfQuoteDefs(c);
+  cfOpenQuotes().forEach(q => {
+    const pick = cfQuotePickOf(q.id, c);
+    if (!pick.on) return;
+    const plan = cfQuotePlan(q, pick.closeDate, defs);
+    const prob = (pick.prob === '' || pick.prob == null) ? 100 : Math.max(0, Math.min(100, +pick.prob));
+    if (!(prob > 0) || !(plan.total > 0.005)) return;
+    const who = (typeof payClientName === 'function' ? payClientName(q) : (q.clientName || '')) || '';
+    const lab = (who ? who + ' · ' : '') + (q.number || 'הצעה');
+    plan.steps.forEach(st => {
+      if (!st.date || !inR(st.date)) return;
+      const amt = round2(st.amt * (prob / 100));
+      if (!(Math.abs(amt) > 0.005)) return;
+      ev.push({
+        date: st.date, kind: 'quote-expect', group: 'in', label: lab,
+        amt: amt, est: true, prob: prob, pct: st.pct,
+        note: 'הצעה צפויה להיסגר ב-' + fmtDate(pick.closeDate) + ' · ' + (st.label || '') + ' ' + st.pct + '%' + (plan.usedDefault ? ' (הנחת ברירת מחדל)' : '') + (prob < 100 ? ' · הסתברות ' + prob + '%' : ''),
+        src: { quote: q.id, expectedClose: true }
+      });
+    });
+  });
+  return ev;
+}
+
 function cfEvents() {
   const R = cfRange(), c = cfNormalize(CF_DRAFT), ev = [];
   const inR = d => d && d >= R.from && d <= R.to;
@@ -10157,6 +10253,8 @@ function cfEvents() {
       ev.push({ date: d, kind: 'receipt', group: 'in', label: (payClientName(q) || '') + (q.number ? ' · ' + q.number : ''), amt: bal, est: true, note: 'הזמנה פתוחה · ' + why, src: { quote: q.id } });
     });
   }
+  // הצעות מחיר שסומנו כצפויות להיסגר — לא כולל הזמנות עבודה (כבר בתקבולים למעלה)
+  cfQuoteExpectEvents(c, inR).forEach(e => ev.push(e));
   const order = { in: 0, card: 1, loan: 2, fixed: 3 };
   ev.sort((a, b) => a.date.localeCompare(b.date) || (order[a.group] - order[b.group]) || a.label.localeCompare(b.label, 'he'));
   const op = cfOpening();
@@ -10192,12 +10290,17 @@ function cfEvRow(e, signed) {
   if (e.kind === 'loan') det = 'קרן ' + fmtS(e.principal || 0) + ' · ריבית ' + fmtS(e.interest || 0) + (e.vat ? ' · מע"מ על הריבית ' + fmtS(e.vat) : '') + (e.note ? ' · ' + esc(e.note) : '');
   if (e.kind === 'item') det = (e.inclVat ? 'כולל מע"מ · לפני מע"מ ' + fmtS(e.net) : 'ללא מע"מ') + (e.est ? ' · הערכה' : '') + (e.basis ? ' · ' + esc(e.basis) : (e.note ? ' · ' + esc(e.note) : ''));
   if (e.kind === 'card') det = fmtS(e.ils) + (e.usd ? ' + $' + e.usd + (e.rate ? ' × ' + e.rate + ' = ' + fmtS(e.usd * e.rate) : ' (לא הוזן שער — הדולרים לא נספרו)') : '') + (e.note ? ' · ' + esc(e.note) : '');
+  if (e.kind === 'quote-expect') det = esc(e.note || 'הצעה צפויה להיסגר');
   return dRow(amt, [fmtDate(e.date), esc(e.label) + (e.est ? ' <small class="cf-est">הערכה</small>' : ''), det, fmtS(amt)], act);
 }
 const CF_GROUP_LABEL = { in: 'תקבולים צפויים', fixed: 'תשלומים קבועים', loan: 'הלוואות', card: 'כרטיס אשראי' };
 function cfDrillSpec(kind, data, arg) {
   const cols = ['תאריך', 'פריט', 'פרטים', 'סכום'];
   const rows = cfMonthRows(data);
+  if (kind === 'quotes-expect') {
+    const list = data.ev.filter(e => e.kind === 'quote-expect');
+    return { title: 'הצעות צפויות להיסגר', sub: 'תקבולים צפויים כולל מע"מ, לפי סימון ותנאי התשלום', mode: 'list', sections: [{ title: '', cols, rows: list.map(e => cfEvRow(e, false)) }], total: sumArr(list, e => e.amt), totalLabel: 'סה"כ צפוי (כולל מע"מ)' };
+  }
   if (kind === 'cell') { // arg = {ym, group}
     const list = data.ev.filter(e => (!arg.ym || cfYm(e.date) === arg.ym) && e.group === arg.group);
     const tot = sumArr(list, e => Math.abs(e.amt));
@@ -10332,7 +10435,7 @@ function renderCashflowBody() {
       <div class="pf-months" id="cf-day-months">${chip('all', 'כל התקופה')}${months.map(ym => chip(ym, expMonthLabel(ym))).join('')}</div>
       ${list.length ? `<div class="dash-tw"><table class="dash-table" id="cf-day-table"><thead><tr><th>תאריך</th><th>פריט</th><th>סוג</th><th class="n">סכום</th><th class="n">${op ? 'יתרה צפויה' : 'שינוי מצטבר'}</th></tr></thead><tbody>${trs}</tbody></table></div>` : '<p class="dash-empty">אין תנועות בתקופה שנבחרה</p>'}</div>`;
   }
-  body.innerHTML = (notices.length ? `<div class="cf-notices" id="cf-notices">${notices.map(n => `<p>${n}</p>`).join('')}</div>` : '') + opBar + bar + tiles + main + (CF_UI.cfg ? cfCfgHtml() : '');
+  body.innerHTML = (notices.length ? `<div class="cf-notices" id="cf-notices">${notices.map(n => `<p>${n}</p>`).join('')}</div>` : '') + opBar + bar + tiles + main + cfQuotesHtml(data) + (CF_UI.cfg ? cfCfgHtml() : '');
 }
 
 // ---- הגדרות תזרים (טיוטה בזיכרון עד "שמור") ----
@@ -10376,6 +10479,7 @@ function cfCfgHtml() {
     <div class="cf-cardrow"><label><input type="checkbox" ${rc.include !== false ? 'checked' : ''} onchange="cfRcSet('include',this.checked)"> לכלול יתרות לקוחות</label>
       <label>עבודות שבוצעו: גבייה בעוד <input type="number" min="0" value="${esc(String(rc.doneDays ?? 7))}" onchange="cfRcSet('doneDays',this.value)" style="width:60px"> ימים</label>
       <label>הזמנות פתוחות בלי תאריך סיום: בעוד <input type="number" min="0" value="${esc(String(rc.openDays ?? 30))}" onchange="cfRcSet('openDays',this.value)" style="width:60px"> ימים</label></div>
+    <p class="dash-note" style="margin:8px 0 4px"><b>הנחה להצעות בלי תנאי תשלום:</b> מקדמה <input type="number" min="0" max="100" value="${esc(String(rc.quoteAdvancePct ?? 30))}" onchange="cfRcSet('quoteAdvancePct',this.value)" style="width:60px"> % ביום הסגירה, ויתרה אחרי <input type="number" min="0" value="${esc(String(rc.quoteRemainderDays ?? 30))}" onchange="cfRcSet('quoteRemainderDays',this.value)" style="width:60px"> ימים. אם להצעה יש תנאים (מקדמה / גמר ביצוע), משתמשים בהם.</p>
     <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-primary" id="cf-save" onclick="cfSaveAll()" ${cfDirty() ? '' : 'disabled'}>שמור הגדרות</button><button type="button" class="btn btn-outline" onclick="cfRevert()" ${cfDirty() ? '' : 'disabled'}>בטל שינויים</button></div></div>`;
 }
 function cfItemSet(id, k, v) {
@@ -10393,7 +10497,60 @@ function cfCardSet(k, v) { const card = CF_DRAFT.card = CF_DRAFT.card || cfEmpty
 function cfStmtAdd() { const card = CF_DRAFT.card = CF_DRAFT.card || cfEmpty().card; card.statements = card.statements || []; const ym = cfYm(today()); let d = cfDayDate(ym, card.day || 15); if (d < today()) d = cfDayDate(addYm(ym, 1), card.day || 15); card.statements.push({ chargeDate: d, ils: 0, usd: 0, limit: card.limit || 0, available: 0, asOf: today() }); renderCashflowBody(); }
 function cfStmtSet(i, k, v) { const s = ((CF_DRAFT.card || {}).statements || [])[i]; if (!s) return; s[k] = (k === 'chargeDate' || k === 'asOf') ? v : (v === '' ? 0 : round2(+v || 0)); renderCashflowBody(); }
 function cfStmtDel(i) { const st = (CF_DRAFT.card || {}).statements || []; if (!confirm('למחוק את החיוב מהטיוטה?')) return; st.splice(i, 1); renderCashflowBody(); }
-function cfRcSet(k, v) { CF_DRAFT.receipts = CF_DRAFT.receipts || cfEmpty().receipts; CF_DRAFT.receipts[k] = k === 'include' ? !!v : Math.max(0, Math.round(+v || 0)); renderCashflowBody(); }
+function cfRcSet(k, v) {
+  CF_DRAFT.receipts = CF_DRAFT.receipts || cfEmpty().receipts;
+  if (k === 'include') CF_DRAFT.receipts[k] = !!v;
+  else if (k === 'quoteAdvancePct') CF_DRAFT.receipts[k] = Math.max(0, Math.min(100, round2(+v || 0)));
+  else CF_DRAFT.receipts[k] = Math.max(0, Math.round(+v || 0));
+  renderCashflowBody();
+}
+function cfQuotePickSet(id, k, v) {
+  const sa = document.getElementById('scroll-area'); const top = sa ? sa.scrollTop : 0;
+  const rc = CF_DRAFT.receipts = CF_DRAFT.receipts || cfEmpty().receipts;
+  rc.quotePicks = rc.quotePicks || {};
+  const cur = Object.assign({ on: false, closeDate: cfMonthEnd(), prob: '' }, rc.quotePicks[id] || {});
+  if (k === 'on') cur.on = !!v;
+  if (k === 'closeDate') cur.closeDate = v || cfMonthEnd();
+  if (k === 'prob') cur.prob = (v === '' || v == null) ? '' : Math.max(0, Math.min(100, round2(+v || 0)));
+  rc.quotePicks[id] = cur;
+  renderCashflowBody();
+  if (sa) sa.scrollTop = top;
+}
+function cfQuotesHtml(data) {
+  const list = cfOpenQuotes();
+  const c = (data && data.c) || cfNormalize(CF_DRAFT);
+  const defs = cfQuoteDefs(c);
+  const openBal = (typeof dashDebtLists === 'function') ? sumArr(dashDebtLists().openBal || [], q => balanceOf(q)) : 0;
+  const evQ = (data && data.ev || []).filter(e => e.kind === 'quote-expect');
+  const markedTot = sumArr(evQ, e => e.amt);
+  const markedN = new Set(evQ.map(e => e.src && e.src.quote)).size;
+  const rows = list.map(q => {
+    const pick = cfQuotePickOf(q.id, c);
+    const plan = cfQuotePlan(q, pick.closeDate, defs);
+    const prob = (pick.prob === '' || pick.prob == null) ? 100 : Math.max(0, Math.min(100, +pick.prob));
+    const preview = plan.steps.map(st => fmtDate(st.date) + ' ' + fmtS(round2(st.amt * (pick.on ? prob / 100 : 1)))).join(' · ');
+    const exp = q.expiry && q.expiry < today() ? ' <small class="cf-est">פג תוקף ' + fmtDate(q.expiry) + '</small>' : (q.expiry ? ' <small>תוקף ' + fmtDate(q.expiry) + '</small>' : '');
+    const net = (typeof toExVat === 'function') ? toExVat(plan.total, q) : round2(plan.total / 1.18);
+    return `<tr class="${pick.on ? 'cf-qon' : ''}">
+      <td style="text-align:center"><input type="checkbox" ${pick.on ? 'checked' : ''} onchange="cfQuotePickSet('${esc(q.id)}','on',this.checked)" title="צפויה להיסגר"></td>
+      <td><button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenQuote('${q.id}')">${esc(q.number || '—')}</button></td>
+      <td>${esc((typeof payClientName === 'function' ? payClientName(q) : q.clientName) || q.clientName || '—')}${exp}</td>
+      <td class="n">${fmtS(plan.total)}<br><small>לפני מע"מ ${fmtS(net)}</small></td>
+      <td>${q.date ? fmtDate(q.date) : '—'}</td>
+      <td><small>${esc(cfQuoteTermsLabel(q, defs))}</small></td>
+      <td><input type="date" value="${esc(pick.closeDate)}" onchange="cfQuotePickSet('${esc(q.id)}','closeDate',this.value)"></td>
+      <td><input type="number" min="0" max="100" step="1" value="${esc(String(pick.prob))}" placeholder="100" onchange="cfQuotePickSet('${esc(q.id)}','prob',this.value)" style="width:64px" title="ריק = 100%"></td>
+      <td class="n"><small>${pick.on ? preview : '—'}</small></td>
+    </tr>`;
+  }).join('');
+  const totCell = markedN ? `<div class="dash-grand dash-drill"${cfDrillAttr('quotes-expect', {}, markedTot, true)} title="לחצו לפירוט"><small>מסומנות ${markedN} · תקבולים צפויים מהן (כולל מע"מ)</small><b>${fmtS(markedTot)}</b></div>` : '<p class="dash-empty">אף הצעה לא סומנה. סמנו הצעה שצפויה להיסגר, בחרו תאריך, ואז שמרו את ההגדרות.</p>';
+  return `<div class="dash-sec" id="cf-quotes"><h3><span>הצעות צפויות להיסגר</span><span class="dash-sub">הצעות מחיר שעדיין לא אושרו כהזמנה · כולל מע"מ</span></h3>
+    <p class="dash-note">הזמנות עבודה פתוחות כבר כלולות בתקבולים (${fmtS(openBal)}) ולא מופיעות כאן, כדי שלא ייספרו פעמיים. סמנו הצעה שצפויה להיסגר — יופיעו מקדמה ביום הסגירה (ברירת מחדל: סוף החודש) ויתרה בגמר העבודה לפי משך הביצוע שבהצעה או לפי ההנחה בהגדרות. הסתברות ריקה = 100%. השינויים מוצגים מיד ונשמרים רק בלחיצה על "שמור הגדרות".</p>
+    ${list.length ? `<div class="dash-tw"><table class="dash-table" id="cf-quotes-table"><thead><tr>
+      <th>צפויה להיסגר</th><th>מספר</th><th>לקוח</th><th class="n">סכום</th><th>תאריך הצעה</th><th>תנאי תשלום</th><th>תאריך סגירה צפוי</th><th>הסתברות %</th><th class="n">תקבולים צפויים</th>
+    </tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="dash-empty">אין הצעות מחיר פתוחות</p>'}
+    ${totCell}</div>`;
+}
 
 </script>
 <script>
