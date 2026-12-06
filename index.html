@@ -1999,6 +1999,14 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
       <label>חודש תשלום ראשון<input type="month" id="ln-first" oninput="loanFormPreview()"></label>
       <label>הערה<input type="text" id="ln-note"></label>
     </div>
+    <label>מקור הריבית ברווח והפסד
+      <select id="ln-intsrc" onchange="loanFormPreview()">
+        <option value="">אוטומטי (לפי שם ההלוואה)</option>
+        <option value="schedule">לוח סילוקין (עד שתקושר חשבונית ריבית)</option>
+        <option value="invoices">חשבוניות ריבית בלבד</option>
+      </select>
+    </label>
+    <p class="reg-hint">ברירת המחדל: BTB ומימון ישיר לפי לוח סילוקין, שרוני לפי חשבוניות. רק הריבית נספרת כהוצאה (בלי קרן). אם תקושר חשבונית ריבית להלוואה לחודש מסוים, הריבית מהלוח לא תיספר באותו חודש.</p>
     <div id="ln-sched-wrap" style="display:none">
       <p class="reg-hint">בשיטה מותאמת אפשר לייבא לוח סילוקין רשמי מקובץ CSV או להדביק את התוכן. עמודות נתמכות: תאריך, תשלום, ריבית, קרן, יתרה, מע״מ, הערה — וגם הפורמט n,date,opening,interest,principal,payment,remaining. בלי לוח מיובא יש למלא תשלום חודשי קבוע.</p>
       <label class="reg-l">ייבוא מקובץ CSV
@@ -2073,7 +2081,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.5.1';
+  window.TW_APP_VERSION = '7.5.2';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2720,8 +2728,9 @@ function expTypedCount() { return expCounted().filter(e => expPType(e) !== 'cur'
 function profitModeNoteHtml() {
   const n = expTypedCount();
   const hasFin = expCounted().some(e => isFinExp(e) && !expAbsorbedByFixed(e)) || fcItems().some(fcItemIsFin);
-  if (!n && !hasFin) return '';
-  const finNote = hasFin ? ' הוצאות מימון (קטגוריה «מימון» או סוג «מימון», וסעיף קבוע שסומן מימון) מוצגות מתחת לרווח התפעולי ואינן בתוך הוצאות כלליות או קבועות תפעוליות.' : '';
+  const hasSched = typeof loanSchedIntLines === 'function' && loanSchedIntLines().length > 0;
+  if (!n && !hasFin && !hasSched) return '';
+  const finNote = (hasFin || hasSched) ? ' הוצאות מימון (קטגוריה «מימון» או סוג «מימון», וסעיף קבוע שסומן מימון) מוצגות מתחת לרווח התפעולי ואינן בתוך הוצאות כלליות או קבועות תפעוליות. ריבית לפי לוח סילוקין (BTB ומימון ישיר) נספרת בחודש הלוח עד שתקושר חשבונית ריבית לאותו חודש; עמלת הקמה נשארת בנפרד. קרן אינה הוצאה.' : '';
   return `<div class="pt-note">${pnlMgmtOn()
     ? `מוצג <b>רווח ניהולי</b>${n?`: ${n} חשבוניות מטופלות כמלאי / ציוד / רכוש קבוע / מימון (מלאי נספר רק כשמשתמשים בו, ציוד ועמלת הקמה נפרסים, רכוש קבוע מופחת, ריבית נפרסת על התקופה שהחשבונית מכסה)`:''}.${finNote} אלה אומדנים ניהוליים; הטיפול החשבונאי והמס מתואם עם שירה.`
     : `מוצג <b>רווח לפי חשבוניות</b>: כל חשבונית נספרת במלואה בחודש החשבונית, בלי מלאי / פריסה / פחת.${finNote}`}</div>`;
@@ -2871,6 +2880,19 @@ function renderExpFin() {
     h += `</tbody><tfoot><tr><td colspan="4">סה"כ</td>${drillCell(tcost, 'fincost', 'all')}${drillCell(tmon, 'finmon', 'all')}${drillCell(tacc, 'finacc', 'all')}${drillCell(tleft, 'finleft', 'all', { strong: true })}<td></td></tr></tfoot></table></div>`;
     h += `<p class="dash-note">ברווח ניהולי עמלה נפרסת מחודש החשבונית, וריבית נפרסת על התקופה שנבחרה (גם חודשים שקדמו לחשבונית). ברווח לפי חשבוניות כל סכום נספר בחודש החשבונית. החזר קרן אינו הוצאה ולא מופיע כאן.</p>`;
   } else h += `<p class="dash-empty">אין עדיין חשבוניות מימון. בעריכת חשבונית בחרו «סוג חשבונאי: מימון», או שייכו לקטגוריה שיש בה את המילה «מימון» — ואז הן יופיעו מתחת לרווח התפעולי.</p>`;
+  const sched = (typeof loanSchedIntLines === 'function') ? loanSchedIntLines() : [];
+  if (sched.length) {
+    const curYm = today().slice(0, 7);
+    const tAll = round2(sched.reduce((s0, L) => s0 + L.net, 0));
+    const tMon = round2(sched.filter(L => L.ym === curYm).reduce((s0, L) => s0 + L.net, 0));
+    h += `<h4 style="margin:18px 0 6px;font-size:15px">ריבית לפי לוח סילוקין</h4>
+      <p class="dash-note">נכללת ברווח החודשי (לפני מע"מ, בלי קרן). אם תקושר חשבונית ריבית להלוואה ולחודשים שהיא מכסה, השורות מהלוח לחודשים האלה ירדו אוטומטית.</p>
+      <div class="dash-tw"><table class="dash-table"><thead><tr><th>חודש</th><th>הלוואה</th><th>מקור</th><th class="n">סכום</th></tr></thead><tbody>`;
+    sched.forEach(L => {
+      h += `<tr><td>${esc(expMonthLabel(L.ym))}</td><td>${esc(L.name)}</td><td>ריבית לפי לוח סילוקין</td><td class="n">${fmtS(L.net)}</td></tr>`;
+    });
+    h += `</tbody><tfoot><tr><td colspan="3">סה"כ עד היום · מזה החודש ${fmtS(tMon)}</td><td class="n"><b>${fmtS(tAll)}</b></td></tr></tfoot></table></div>`;
+  }
   h += '</div>';
   box.innerHTML = h;
 }
@@ -2930,6 +2952,7 @@ function financeBuckets() {
     });
   });
   fcMonthsRange().forEach(ym => { const f = fcForMonth(ym); addMonthAmt(fix, ym, f.total); addMonthAmt(fin, ym, f.finTotal); });
+  if (typeof loanSchedIntLines === 'function') loanSchedIntLines().forEach(L => addMonthAmt(fin, L.ym, L.net));
   return { inc, exp, direct, fix, fin, days };
 }
 function financeVisibleMonths(inc, exp, year) {
@@ -5604,16 +5627,22 @@ function buildDashDrill(kind, key) {
   if (kind === 'fin') {
     const list = invFin();
     const lines = fixedLinesOfKey(key, 'fin');
-    const tot = round2(sum(list, lnNet) + sum(lines, r => r.amount));
+    const sched = (typeof loanSchedIntLinesOfKey === 'function') ? loanSchedIntLinesOfKey(key) : [];
+    const tot = round2(sum(list, lnNet) + sum(lines, r => r.amount) + sum(sched, L => L.net));
     const secs = [];
-    if (list.length || !lines.length) secs.push({ ...invTable(list), title: 'חשבוניות מימון' });
+    if (list.length || (!lines.length && !sched.length)) secs.push({ ...invTable(list), title: 'חשבוניות מימון' });
     if (lines.length) secs.push({ ...fixTable(lines, 'counted'), title: 'סעיפים קבועים שסומנו מימון' });
-    return { title: 'הוצאות מימון ' + period, sub: 'ריבית ועמלות (קטגוריה או סוג «מימון») · לפני מע"מ. ברווח ניהולי עמלת הקמה וריבית נפרסות לפי התקופה שנקבעה. ברווח לפי חשבוניות כל חשבונית נספרת בחודשה.', mode: 'list', sections: secs, total: tot, totalLabel: 'סה"כ הוצאות מימון' };
+    if (sched.length) secs.push({ title: 'ריבית לפי לוח סילוקין', cols: ['חודש', 'הלוואה', 'מקור', 'סכום'], rows: sched.map(L => dRow(L.net, [esc(expMonthLabel(L.ym)), esc(L.name), 'ריבית לפי לוח סילוקין', fmtS(L.net)], L.loanId ? `<button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-dash-drill');loanOpenSched('${L.loanId}')">לוח סילוקין</button>` : '')) });
+    return { title: 'הוצאות מימון ' + period, sub: 'ריבית ועמלות (קטגוריה או סוג «מימון») · לפני מע"מ, בלי קרן. ריבית לפי לוח סילוקין (BTB ומימון ישיר) נספרת עד שתקושר חשבונית ריבית לאותו חודש. עמלת הקמה נשארת בנפרד.', mode: 'list', sections: secs, total: tot, totalLabel: 'סה"כ הוצאות מימון' };
   }
   if (kind === 'costfin') {
     const list = invAll(), fins = invFin(), lines = fixedLinesOfKey(key, 'counted'), flines = fixedLinesOfKey(key, 'fin');
-    const tot = round2(sum(list, lnNet) + sum(lines, r => r.amount) + sum(fins, lnNet) + sum(flines, r => r.amount));
-    return { title: 'הוצאות כולל מימון ' + period, sub: 'תפעול + מימון · לפני מע"מ', mode: 'list', sections: [{ ...invTable(list), title: 'חשבוניות תפעוליות' }, { ...fixTable(lines, 'counted'), title: 'הוצאות קבועות תפעוליות' }, { ...invTable(fins), title: 'חשבוניות מימון' }].concat(flines.length ? [{ ...fixTable(flines, 'counted'), title: 'סעיפי מימון קבועים' }] : []), total: tot, totalLabel: 'סה"כ כולל מימון' };
+    const sched = (typeof loanSchedIntLinesOfKey === 'function') ? loanSchedIntLinesOfKey(key) : [];
+    const tot = round2(sum(list, lnNet) + sum(lines, r => r.amount) + sum(fins, lnNet) + sum(flines, r => r.amount) + sum(sched, L => L.net));
+    const secs = [{ ...invTable(list), title: 'חשבוניות תפעוליות' }, { ...fixTable(lines, 'counted'), title: 'הוצאות קבועות תפעוליות' }, { ...invTable(fins), title: 'חשבוניות מימון' }];
+    if (flines.length) secs.push({ ...fixTable(flines, 'counted'), title: 'סעיפי מימון קבועים' });
+    if (sched.length) secs.push({ title: 'ריבית לפי לוח סילוקין', cols: ['חודש', 'הלוואה', 'מקור', 'סכום'], rows: sched.map(L => dRow(L.net, [esc(expMonthLabel(L.ym)), esc(L.name), 'ריבית לפי לוח סילוקין', fmtS(L.net)], '')) });
+    return { title: 'הוצאות כולל מימון ' + period, sub: 'תפעול + מימון · לפני מע"מ, בלי קרן. ריבית לפי לוח סילוקין נכללת עד שתקושר חשבונית ריבית לאותו חודש.', mode: 'list', sections: secs, total: tot, totalLabel: 'סה"כ כולל מימון' };
   }
   if (kind === 'opprofit') {
     const inc = sum(jobs(), incomeNetOf), direct = sum(invDir(), lnNet), gen = sum(invGen(), lnNet), fix = sum(fixedLinesOfKey(key, 'counted'), r => r.amount);
@@ -5651,10 +5680,10 @@ function buildDashDrill(kind, key) {
     direct = sum(invDir(), lnNet);
     gen = sum(invGen(), lnNet);
     fix = sum(fixedLinesOfKey(key, 'counted'), r => r.amount);
-    const fin = round2(sum(invFin(), lnNet) + sum(fixedLinesOfKey(key, 'fin'), r => r.amount));
+    const fin = round2(sum(invFin(), lnNet) + sum(fixedLinesOfKey(key, 'fin'), r => r.amount) + sum((typeof loanSchedIntLinesOfKey === 'function') ? loanSchedIntLinesOfKey(key) : [], L => L.net));
     const op = round2(inc - direct - gen - fix);
     profit = round2(op - fin);
-    return { title: 'רווח נקי ' + period, sub: 'רווח תפעולי − הוצאות מימון · לפני מע"מ', mode: 'list', sections: [labelAmtTable('', [{ label: 'הכנסות', amt: inc }, { label: 'עלות ישירה', amt: -direct }, { label: 'הוצאות כלליות', amt: -gen }, { label: 'הוצאות קבועות', amt: -fix }, { label: 'הוצאות מימון', amt: -fin }])], total: profit, totalLabel: 'רווח נקי', note: 'לחצו על הכנסות / עלות ישירה / הוצאות / מימון בטבלה לפירוט.' };
+    return { title: 'רווח נקי ' + period, sub: 'רווח תפעולי − הוצאות מימון · לפני מע"מ. ריבית לפי לוח סילוקין נכללת במימון (בלי קרן).', mode: 'list', sections: [labelAmtTable('', [{ label: 'הכנסות', amt: inc }, { label: 'עלות ישירה', amt: -direct }, { label: 'הוצאות כלליות', amt: -gen }, { label: 'הוצאות קבועות', amt: -fix }, { label: 'הוצאות מימון', amt: -fin }])], total: profit, totalLabel: 'רווח נקי', note: 'לחצו על הכנסות / עלות ישירה / הוצאות / מימון בטבלה לפירוט.' };
   }
   if (kind === 'days') {
     const rows = (key === 'pf' || (key || '').startsWith('proj:'))
@@ -8548,6 +8577,57 @@ function loanMatchName(loan, name) {
   const a = loanNorm(loan && loan.name), b = loanNorm(name);
   return !!a && !!b && (a === b || a.includes(b) || b.includes(a));
 }
+// 7.5.2: מקור ריבית ברווח — שרוני לפי חשבוניות רבעוניות; BTB ומימון ישיר לפי לוח סילוקין, עד שתקושר חשבונית ריבית לחודש.
+function loanIntSource(loan) {
+  const s = loan && loan.intSource;
+  if (s === 'schedule' || s === 'invoices') return s;
+  const n = loanNorm(loan && loan.name);
+  if (/שרוני|sharoni/.test(n)) return 'invoices';
+  if (/(^| )btb( |$)|מימון ישיר|mimun|5555/.test(n)) return 'schedule';
+  return 'invoices';
+}
+function loanExpLinkedTo(loan, e) {
+  if (!loan || !e) return false;
+  if (expLoanName(e) && loanMatchName(loan, expLoanName(e))) return true;
+  if (e.loanId && loan.id && String(e.loanId) === String(loan.id)) return true;
+  if (loanMatchName(loan, e.supplier)) return true;
+  return false;
+}
+function loanIntInvoiceMonths(loan) {
+  const set = new Set();
+  (typeof expCounted === 'function' ? expCounted() : []).forEach(e => {
+    if (expAbsorbedByFixed(e) || !isFinExp(e)) return;
+    if (expPType(e) === 'fin' && expFinKind(e) === 'fee') return; // עמלת הקמה / עמלת מימון לא מחליפה ריבית
+    if (expPType(e) === 'fin' && expFinKind(e) !== 'int') return;
+    if (expPType(e) !== 'fin' && !expLoanName(e)) return;
+    if (!loanExpLinkedTo(loan, e)) return;
+    const months = expFinKind(e) === 'int' ? expFinPeriodMonths(e) : [];
+    const list = months.length ? months : expPnlLines(e).map(L => L.ym).filter(Boolean);
+    list.forEach(ym => { if (ym) set.add(ym); });
+  });
+  return set;
+}
+function loanSchedIntLines(asOfYm) {
+  const cur = asOfYm || today().slice(0, 7);
+  const out = [];
+  ((typeof LOAN_REG !== 'undefined' && LOAN_REG.loans) || []).forEach(loan => {
+    if (loanIntSource(loan) !== 'schedule') return;
+    const covered = loanIntInvoiceMonths(loan);
+    (loanSchedule(loan) || []).forEach(s => {
+      const ym = s.ym || String(s.date || '').slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(ym) || ym > cur) return;
+      if (covered.has(ym)) return;
+      const interest = round2(+s.interest || 0);
+      if (!(interest > 0.004)) return;
+      out.push({ loanId: loan.id, name: loan.name || '', ym: ym, date: s.date || '', net: interest, source: 'sched', note: 'ריבית לפי לוח סילוקין' });
+    });
+  });
+  out.sort((a, b) => (a.ym || '').localeCompare(b.ym || '') || (a.name || '').localeCompare(b.name || '', 'he'));
+  return out;
+}
+function loanSchedIntLinesOfKey(key) {
+  return loanSchedIntLines().filter(L => dashYmMatches(L.ym, key));
+}
 function loanOf(id) { return (LOAN_REG.loans || []).find(l => l.id === id) || null; }
 function loanDay(loan) {
   const d = (loan && loan.date) || '';
@@ -8864,6 +8944,8 @@ function loanOpenForm(id) {
   document.getElementById('ln-grace').value = l ? (l.grace || 0) : 0;
   document.getElementById('ln-first').value = l ? (l.firstYm || '') : '';
   document.getElementById('ln-note').value = l ? (l.note || '') : '';
+  const srcEl = document.getElementById('ln-intsrc');
+  if (srcEl) srcEl.value = (l && (l.intSource === 'schedule' || l.intSource === 'invoices')) ? l.intSource : '';
   window._loanFormSched = (l && Array.isArray(l.sched) && l.sched.length) ? l.sched.map(s => Object.assign({}, s)) : null;
   const paste = document.getElementById('ln-sched-paste');
   if (paste) paste.value = '';
@@ -8885,6 +8967,7 @@ function loanFormDraft() {
     grace: Math.round(+document.getElementById('ln-grace').value) || 0,
     firstYm: document.getElementById('ln-first').value || '',
     note: document.getElementById('ln-note').value.trim(),
+    intSource: (document.getElementById('ln-intsrc') && document.getElementById('ln-intsrc').value) || '',
     sched: (document.getElementById('ln-method').value === 'custom' && Array.isArray(window._loanFormSched) && window._loanFormSched.length) ? window._loanFormSched : null
   };
 }
@@ -8967,11 +9050,13 @@ function loanFormSave() {
     method: d.method, payment: d.payment > 0 ? round2(d.payment) : 0, grace: d.grace,
     firstYm: d.firstYm || '', note: d.note
   };
+  if (d.intSource === 'schedule' || d.intSource === 'invoices') payload.intSource = d.intSource;
   if (d.method === 'custom' && d.sched && d.sched.length) payload.sched = d.sched.map(s => Object.assign({}, s));
   else payload.sched = [];
   if (d.id && d.id !== 'tmp' && loanOf(d.id)) {
     const cur = loanOf(d.id);
     Object.assign(cur, payload);
+    if (!payload.intSource) delete cur.intSource;
   } else {
     LOAN_REG.loans.push(Object.assign({ id: 'ln-' + genId(), payments: [] }, payload));
   }
