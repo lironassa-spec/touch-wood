@@ -134,6 +134,9 @@ header { background: #1a3a2a; color: white; padding: 0 24px; height: 64px; displ
 .sum-row .sum-inner { position: sticky; inset-inline-start: 0; width: 100cqi; box-sizing: border-box; padding: 9px 16px; white-space: normal; line-height: 1.5; }
 @media (max-width: 560px) { .sum-row .sum-inner { font-size: 12.5px; padding: 8px 10px; } }
 .sum-row .sum-note { color: #64748b; font-weight: 500; } .sum-row .sum-amt, .sum-row .sum-note { white-space: nowrap; }
+.sum-row-grand td { background: #eef6f1 !important; border-top: 2px solid #1a3a2a; border-bottom: 2px solid #1a3a2a; }
+.sum-row-grand .sum-inner { font-size: 14px; }
+.grp-row-orders td { background: #eef2f7 !important; }
 @media (max-width: 900px) { #quote-doc-wrap { overflow-x: auto; max-width: 100%; } #quote-doc { min-width: 0; } #payments-panel, #additions-panel { max-width: 100%; box-sizing: border-box; } }
 .dash-tw { overflow-x: auto; }
 .dash-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -2081,7 +2084,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.5.2';
+  window.TW_APP_VERSION = '7.5.3';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2594,14 +2597,37 @@ function listSumQuotesHtml(items, allN) {
   const of = (allN>n) ? ' מתוך ' + allN : '';
   return `<tr class="sum-row" id="sum-open-quotes"><td colspan="7"><div class="sum-inner">סה"כ ${drillSpan('list-quotes','count',n, n+of+' '+noun)} · ${drillSpan('list-quotes','amt',tot, `<span class="sum-amt">${fmtS(tot)}</span>`)} <span class="sum-note">לפני מע"מ</span></div></td></tr>`;
 }
+// סכום שורת סיכום ברשימת הזמנות: תמיד לפי הזמנת העבודה (לא ההצעה). בביצוע עם סכום בפועל — כמו ביתרת הגבייה.
+function listOrderSumNet(q) {
+  if (q && q.status === 'done' && hasActualTotal(q)) return incomeNetOf(q);
+  return orderNetOf(q);
+}
+function listOrderSumGross(q) { return dueTotal(q); }
+function listOrdersOpenOf(items) { return (items || []).filter(q => orderStage(q) === 'open'); }
+function listOrdersDoneBalOf(items) { return (items || []).filter(q => inOrdersOpenTab(q) && orderStage(q) !== 'open'); }
+function listSumOrdersKind(id) {
+  if (id === 'sum-paid-orders') return 'list-paid';
+  if (id === 'sum-done-balances') return 'list-orders-done';
+  if (id === 'sum-orders-grand') return 'list-orders-all';
+  return 'list-orders-open';
+}
 function listSumOrdersHtml(items, id, allN) {
-  const n = items.length, tot = round2(items.reduce((s,q)=>s+incomeNetOf(q),0));
+  const n = items.length, tot = round2(items.reduce((s,q)=>s+listOrderSumNet(q),0));
+  const gross = round2(items.reduce((s,q)=>s+listOrderSumGross(q),0));
   const rec = round2(items.reduce((s,q)=>s+payInfo(q).rec,0));
   const bal = round2(items.reduce((s,q)=>s+balanceOf(q),0));
   const noun = n===1 ? 'הזמנה' : 'הזמנות';
   const of = (allN>n) ? ' מתוך ' + allN : '';
-  const kind = id==='sum-paid-orders' ? 'list-paid' : 'list-orders';
-  return `<tr class="sum-row" id="${id||'sum-open-orders'}"><td colspan="7"><div class="sum-inner">סה"כ ${drillSpan(kind,'count',n, n+of+' '+noun)} · ${drillSpan(kind,'amt',tot, `<span class="sum-amt">${fmtS(tot)}</span>`)} <span class="sum-note">לפני מע"מ</span> · ${drillSpan(kind,'rec',rec, `<span class="sum-amt">שולם ${fmtS(rec)}</span>`)} <span class="sum-note">(כולל מע"מ)</span> · ${drillSpan(kind,'bal',bal, `<span class="sum-amt">יתרה לתשלום ${fmtS(bal)}</span>`)} <span class="sum-note">(כולל מע"מ)</span></div></td></tr>`;
+  const kind = listSumOrdersKind(id);
+  const cls = id === 'sum-orders-grand' ? 'sum-row sum-row-grand' : 'sum-row';
+  return `<tr class="${cls}" id="${id||'sum-open-orders'}"><td colspan="7"><div class="sum-inner">סה"כ ${drillSpan(kind,'count',n, n+of+' '+noun)} · ${drillSpan(kind,'amt',tot, `<span class="sum-amt">${fmtS(tot)}</span>`)} <span class="sum-note">לפני מע"מ</span> · ${drillSpan(kind,'gross',gross, `<span class="sum-amt">${fmtS(gross)}</span>`)} <span class="sum-note">כולל מע"מ</span> · ${drillSpan(kind,'rec',rec, `<span class="sum-amt">שולם ${fmtS(rec)}</span>`)} <span class="sum-note">(כולל מע"מ)</span> · ${drillSpan(kind,'bal',bal, `<span class="sum-amt">יתרה לתשלום ${fmtS(bal)}</span>`)} <span class="sum-note">(כולל מע"מ)</span></div></td></tr>`;
+}
+function listSumOrdersGrandHtml(openItems, doneItems) {
+  const items = (openItems || []).concat(doneItems || []);
+  const n = items.length;
+  const bal = round2(items.reduce((s,q)=>s+balanceOf(q),0));
+  const noun = n===1 ? 'הזמנה' : 'הזמנות';
+  return `<tr class="sum-row sum-row-grand" id="sum-orders-grand"><td colspan="7"><div class="sum-inner">יתרה לתשלום כוללת ${drillSpan('list-orders-all','count',n, n+' '+noun)} · ${drillSpan('list-orders-all','bal',bal, `<span class="sum-amt">${fmtS(bal)}</span>`)} <span class="sum-note">(כולל מע"מ) · פתוחות + שבוצעו עם יתרה</span></div></td></tr>`;
 }
 // הזמנה ששולמה במלואה (בוצעה והיתרה אפס). בלי כתיבה לנתון.
 function isOrdersArchiveItem(q) { return isOrderLike(q.status) && orderStage(q)!=='open' && balNetOf(q)<=0; }
@@ -3710,7 +3736,7 @@ function filterQuotes(f, el) {
   currentFilter = f;
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   if(el) el.classList.add('active');
-  const titles={quotes:'הצעות מחיר פתוחות',orders:'הזמנות עבודה פתוחות — שלא שולמו במלואן',paid:'הזמנות ששולמו — שנת '+curYear(),archive:'🗄 ארכיון — היסטוריה לפי שנה (אפשר לפתוח, לחפש ולערוך)'};
+  const titles={quotes:'הצעות מחיר פתוחות',orders:'הזמנות עבודה — פתוחות, ואחריהן שבוצעו עם יתרה לתשלום',paid:'הזמנות ששולמו — שנת '+curYear(),archive:'🗄 ארכיון — היסטוריה לפי שנה (אפשר לפתוח, לחפש ולערוך)'};
   document.getElementById('list-title').textContent = titles[f]||'';
   renderList();
 }
@@ -3924,25 +3950,28 @@ function renderList() {
   // קבוצה ריקה = הרשימה הראשית של הטאב; תוצאות חיפוש מהארכיון מקבלות כותרת נפרדת
   const grpLabel = q => {
     if (f==='quotes') return inQuotesTab(q) ? '' : 'בארכיון (תוצאות חיפוש)';
-    if (f==='orders') return inOrdersOpenTab(q) ? '' : 'ששולמו (תוצאות חיפוש)';
+    if (f==='orders') return inOrdersOpenTab(q) ? (orderStage(q)==='open' ? 'הזמנות פתוחות' : 'הזמנות שבוצעו עם יתרה לתשלום') : 'ששולמו (תוצאות חיפוש)';
     if (f==='paid') return inPaidTab(q) ? '' : 'ששולמו בשנים קודמות (תוצאות חיפוש)';
     if (f==='archive') return archiveKindOf(q);
     return '';
   };
+  const openAllN = quotes.filter(q => matchesFilter(q, f) && orderStage(q)==='open').length;
+  const doneAllN = quotes.filter(q => matchesFilter(q, f) && inOrdersOpenTab(q) && orderStage(q)!=='open').length;
   const parts = [];
   let lastGrp = null, grpItems = [];
   const flushSum = () => {
-    if (lastGrp!=='') return;
-    if (f==='quotes') parts.push(listSumQuotesHtml(grpItems, tabAllN));
-    else if (f==='orders') parts.push(listSumOrdersHtml(grpItems, 'sum-open-orders', tabAllN));
-    else if (f==='paid') parts.push(listSumOrdersHtml(grpItems, 'sum-paid-orders', tabAllN));
+    if (lastGrp===null) return;
+    if (f==='quotes' && lastGrp==='') parts.push(listSumQuotesHtml(grpItems, tabAllN));
+    else if (f==='orders' && lastGrp==='הזמנות פתוחות') parts.push(listSumOrdersHtml(grpItems, 'sum-open-orders', openAllN));
+    else if (f==='orders' && lastGrp==='הזמנות שבוצעו עם יתרה לתשלום') parts.push(listSumOrdersHtml(grpItems, 'sum-done-balances', doneAllN));
+    else if (f==='paid' && lastGrp==='') parts.push(listSumOrdersHtml(grpItems, 'sum-paid-orders', tabAllN));
   };
   list.forEach(q=>{
     const g = grpLabel(q);
     if (g!==lastGrp) {
       flushSum();
       lastGrp = g; grpItems = [];
-      if (g) parts.push(`<tr class="grp-row"><td colspan="7">${g} (${list.filter(x=>grpLabel(x)===g).length})</td></tr>`);
+      if (g) parts.push(`<tr class="grp-row${f==='orders' && g!=='ששולמו (תוצאות חיפוש)' ? ' grp-row-orders' : ''}"><td colspan="7">${g} (${list.filter(x=>grpLabel(x)===g).length})</td></tr>`);
     }
     grpItems.push(q);
     parts.push(`
@@ -3958,6 +3987,11 @@ function renderList() {
   `);
   });
   flushSum();
+  if (f==='orders') {
+    const openItems = listOrdersOpenOf(list.filter(inOrdersOpenTab));
+    const doneItems = listOrdersDoneBalOf(list);
+    if (openItems.length && doneItems.length) parts.push(listSumOrdersGrandHtml(openItems, doneItems));
+  }
   tbody.innerHTML = parts.join('');
 }
 
@@ -5756,18 +5790,30 @@ function buildDashFunnel(kind, key) {
 }
 function buildDashList(kind, key) {
   const f = kind === 'list-quotes' ? 'quotes' : kind === 'list-paid' ? 'paid' : 'orders';
-  const items = currentListMainItems(f);
-  const tabLab = f === 'quotes' ? 'הצעות' : f === 'paid' ? 'הזמנות ששולמו' : 'הזמנות פתוחות';
+  let items = currentListMainItems(f);
+  if (kind === 'list-orders-open' || kind === 'list-orders') items = listOrdersOpenOf(items);
+  else if (kind === 'list-orders-done') items = listOrdersDoneBalOf(items);
+  else if (kind === 'list-orders-all') items = listOrdersOpenOf(items).concat(listOrdersDoneBalOf(currentListMainItems(f)));
+  const tabLab = kind === 'list-orders-done' ? 'הזמנות שבוצעו עם יתרה לתשלום' : kind === 'list-orders-all' ? 'יתרה לתשלום כוללת' : f === 'quotes' ? 'הצעות' : f === 'paid' ? 'הזמנות ששולמו' : 'הזמנות פתוחות';
   const dateOf = q => listDateOf(q, f) || q.date;
-  const amtFn = key === 'rec' ? (q => payInfo(q).rec) : key === 'bal' ? (q => balanceOf(q)) : (f === 'quotes' ? orderNetOf : incomeNetOf);
+  const amtFn = key === 'rec' ? (q => payInfo(q).rec) : key === 'bal' ? (q => balanceOf(q)) : key === 'gross' ? listOrderSumGross : (f === 'quotes' ? orderNetOf : listOrderSumNet);
   const cols = ['מספר', 'לקוח', 'תאריך', 'סכום'];
   const cells = q => [esc(q.number||'—'), esc(q.clientName||'—'), esc(dateOf(q) ? fmtDate(dateOf(q)) : '—'), fmtS(amtFn(q))];
   if (key === 'count') {
     const rows = items.map(q => dRow(1, cells(q), drillOpenBtn(q.id)));
     return { title: 'סה"כ ' + tabLab, sub: 'לפי הסינון הנוכחי בטאב', mode: 'count', sections: [{ title: '', cols, rows }], total: items.length, totalLabel: 'מספר פריטים' };
   }
-  const vat = (key === 'rec' || key === 'bal') ? 'כולל מע"מ' : 'לפני מע"מ';
-  const title = key === 'rec' ? ('שולם · ' + tabLab) : key === 'bal' ? ('יתרה לתשלום · ' + tabLab) : ('סכום · ' + tabLab);
+  const vat = (key === 'rec' || key === 'bal' || key === 'gross') ? 'כולל מע"מ' : 'לפני מע"מ';
+  const title = key === 'rec' ? ('שולם · ' + tabLab) : key === 'bal' ? ('יתרה לתשלום · ' + tabLab) : key === 'gross' ? ('סכום כולל מע"מ · ' + tabLab) : ('סכום לפני מע"מ · ' + tabLab);
+  if (kind === 'list-orders-all' && key === 'bal') {
+    const open = listOrdersOpenOf(currentListMainItems(f)), done = listOrdersDoneBalOf(currentListMainItems(f));
+    const tot = round2(open.concat(done).reduce((s,q) => s + balanceOf(q), 0));
+    const rowOf = q => dRow(balanceOf(q), [esc(q.number||'—'), esc(q.clientName||'—'), esc(dateOf(q) ? fmtDate(dateOf(q)) : '—'), fmtS(balanceOf(q))], drillOpenBtn(q.id));
+    return { title: 'יתרה לתשלום כוללת', sub: 'כולל מע"מ · הזמנות פתוחות + שבוצעו עם יתרה · לפי הסינון הנוכחי', mode: 'list', sections: [
+      { title: 'הזמנות פתוחות', cols, rows: open.map(rowOf) },
+      { title: 'הזמנות שבוצעו עם יתרה לתשלום', cols, rows: done.map(rowOf) }
+    ], total: tot, totalLabel: 'סה"כ יתרה לתשלום (כולל מע"מ)' };
+  }
   const tot = round2(items.reduce((s,q) => s + amtFn(q), 0));
   const rows = items.map(q => dRow(amtFn(q), cells(q), drillOpenBtn(q.id)));
   return { title, sub: items.length + ' פריטים · ' + vat + ' · לפי הסינון הנוכחי', mode: 'list', sections: [{ title: '', cols, rows }], total: tot, totalLabel: 'סה"כ' };
