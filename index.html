@@ -519,6 +519,16 @@ a.btn { text-decoration:none; }
 .pf-margin-pair .neg b { color:#b91c1c; }
 .pf-margin-pair .pos b { color:#166534; }
 .dash-tile.pf-margin-tile { border-right-color:#1a3a2a; }
+#pf-month-table th.n.pf-has-margin { white-space:normal; min-width:7.2em; vertical-align:bottom; }
+#pf-month-table th.n .pf-th-margin { display:block; font-size:12.5px; font-weight:800; margin-top:2px; color:#166534; }
+#pf-month-table th.n .pf-th-margin.neg { color:#b91c1c; }
+#pf-month-table th.n .pf-th-margin.na { color:#94a3b8; font-weight:700; }
+#pf-month-table th.n .pf-th-range { display:block; font-size:10.5px; font-weight:600; color:#64748b; }
+.pf-margin { display:inline-block; margin-inline-start:6px; font-size:11.5px; font-weight:800; color:#166534; }
+.pf-margin.neg { color:#b91c1c; }
+.pf-margin.na, .pf-margin.open { color:#94a3b8; font-weight:700; }
+tr.pf-open-row td { color:#64748b; }
+.dash-table tfoot tr.pf-closed-foot td { background:#f0fdf4; }
 .pf-rate { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; margin:0 0 14px; font-size:13.5px; color:#334155; display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; }
 .pf-rate b { color:#1a3a2a; }
 .pf-rate a, .pf-link { color:#1a3a2a; font-weight:700; text-decoration:underline; cursor:pointer; background:none; border:0; font-family:inherit; font-size:inherit; padding:0; }
@@ -2103,7 +2113,8 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.5.8';
+  window.TW_APP_VERSION = '7.5.9';
+  window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2218,20 +2229,32 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   window.twSaveCashflow = twSaveCashflow;
 
   async function cloudPull() {
-    let changed = false;
-    for (const k of CLOUD_KEYS) {
-      const snap = await cloud.fs.getDoc(docRef(k));
-      const local = _getItem.call(localStorage, k);
-      if (snap.exists()) {
-        const v = snap.data().value;
-        if (k === 'tw_cashflow') cloud._cfRaw = v;
-        if (v !== local) { _setItem.call(localStorage, k, v); changed = true; }
-      } else if (local !== null) {
-        if (k === 'tw_cashflow') await twSaveCashflow(local, { mode: 'full' });
-        else await cloudSave(k, local);
+    window.twCloudPullState = 'pending';
+    try {
+      let changed = false;
+      for (const k of CLOUD_KEYS) {
+        const snap = await cloud.fs.getDoc(docRef(k));
+        const local = _getItem.call(localStorage, k);
+        if (snap.exists()) {
+          const v = snap.data().value;
+          if (k === 'tw_cashflow') cloud._cfRaw = v;
+          if (v !== local) { _setItem.call(localStorage, k, v); changed = true; }
+        } else if (local !== null) {
+          if (k === 'tw_cashflow') await twSaveCashflow(local, { mode: 'full' });
+          else await cloudSave(k, local);
+        }
       }
+      if (changed) {
+        window.twCloudPullState = 'reload';
+        location.reload();
+        return 'reload';
+      }
+      window.twCloudPullState = 'ready';
+      return 'ok';
+    } catch (e) {
+      window.twCloudPullState = 'ready';
+      throw e;
     }
-    if (changed) location.reload();
   }
 
   window.copySyncLink = function() {
@@ -2298,10 +2321,12 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
       const app = appMod.initializeApp(FB_CONFIG);
       cloud.app = app;
       cloud.db = cloud.fs.getFirestore(app);
-      if (shareId) { window.twFirebaseReady = true; return; }
-      await cloudPull();
+      if (shareId) { window.twCloudPullState = 'ready'; window.twFirebaseReady = true; return; }
+      const pull = await cloudPull();
+      if (pull === 'reload') return;
       try { if (window.twOnCloudReady) window.twOnCloudReady(); } catch (e2) {}
     } catch (e) {
+      window.twCloudPullState = 'ready';
       if (!shareId) { try { if (window.twOnCloudReady) window.twOnCloudReady(); } catch (e3) {} }
       if (!shareId) alert('שגיאה בחיבור לענן: ' + e.message);
       else window.twFirebaseError = e.message||String(e);
@@ -5483,6 +5508,7 @@ function dashPeriodLabel(key) {
   if (dashKeyIsYm(key)) return expMonthLabel(key);
   if (/^\d{4}$/.test(key)) return key;
   if ((key || '').startsWith('ytd:')) return 'מתחילת ' + key.slice(4, 8) + ' עד ' + expMonthLabel(key.slice(4));
+  if ((key || '').startsWith('thru:')) return 'עד ' + expMonthLabel(key.slice(5)) + ' (בלי החודש הפתוח)';
   if (key === 'pf') return 'הפרויקטים המוצגים';
   if ((key || '').startsWith('proj:')) {
     const q = quotes.find(x => x.id === key.slice(5));
@@ -5503,6 +5529,7 @@ function dashYmMatches(ym, key) {
     const end = key.slice(4), y = end.slice(0, 4);
     return ym.slice(0, 4) === y && ym <= end;
   }
+  if ((key || '').startsWith('thru:')) return ym <= key.slice(5);
   return ym === key;
 }
 function dashYearMonths(year) {
@@ -5527,6 +5554,7 @@ function fixedLinesOfKey(key, mode) {
   const allowed = fcMonthsRange();
   const months = (dashKeyIsYm(key) ? [key]
     : (key || '').startsWith('ytd:') ? dashYearMonths(key.slice(4, 8)).filter(ym => ym <= key.slice(4))
+    : (key || '').startsWith('thru:') ? allowed.filter(ym => ym <= key.slice(5))
     : /^\d{4}$/.test(key || '') ? dashYearMonths(key)
     : allowed.filter(ym => dashYmMatches(ym, key))).filter(ym => allowed.indexOf(ym) >= 0);
   const out = [];
@@ -5571,7 +5599,22 @@ function drillCell(n, kind, key, opt) {
   else shown = nOk ? fmtS(nOk) : '—';
   const cls = ['n', 'dash-drill', opt.strong ? 'strong' : '', nOk < 0 ? 'neg' : '', opt.pos && nOk > 0 ? 'pos' : '', opt.cls || ''].filter(Boolean).join(' ');
   const title = opt.title || 'לחצו לפירוט';
-  return `<td class="${cls}" data-drill="${esc(kind)}" data-key="${esc(key || '')}" data-amt="${nOk}" onclick="event.stopPropagation();openDashDrill(this)" title="${esc(title)}">${shown}</td>`;
+  let extra = '';
+  const mg = opt.margin;
+  if (mg) {
+    if (mg.open) {
+      extra = `<span class="pf-margin open" title="החודש עוד לא הסתיים, שיעור הרווח יוצג כשייסגר">—</span>`;
+    } else {
+      const inc = mg.inc || 0, profit = (mg.profit != null) ? mg.profit : nOk;
+      const ratio = inc ? profit / inc : 0;
+      const mcls = !inc ? 'na' : (profit < 0 ? 'neg' : 'pos');
+      const mkind = mg.kind || 'npct';
+      const mkey = mg.key != null ? mg.key : key;
+      const mtitle = inc ? (fmtPct(profit, inc) + ' = רווח ÷ הכנסות · לחצו לפירוט') : 'אין הכנסות, השיעור אינו מוגדר';
+      extra = `<span class="pf-margin dash-drill ${mcls}" data-drill="${esc(mkind)}" data-key="${esc(mkey)}" data-amt="${ratio}" onclick="event.stopPropagation();openDashDrill(this)" title="${esc(mtitle)}">${fmtPct(profit, inc)}</span>`;
+    }
+  }
+  return `<td class="${cls}" data-drill="${esc(kind)}" data-key="${esc(key || '')}" data-amt="${nOk}" onclick="event.stopPropagation();openDashDrill(this)" title="${esc(title)}">${shown}${extra}</td>`;
 }
 function drillTile(kind, key, n, label, extra, id, cls) {
   const nOk = +n || 0;
@@ -6259,27 +6302,54 @@ function renderPayments() {
 }
 
 // ---- רווחיות נטו (7.3.8): חודשי, מצטבר, לפי פרויקט ולפי יום צוות ----
-function pfMarginMonth(fs) {
-  const rows = (fs && fs.rows) || [];
-  if (dashFocusYm && rows.some(r => r.ym === dashFocusYm)) return dashFocusYm;
+function pfLastClosedYm() {
   const cur = today().slice(0, 7);
-  if (rows.some(r => r.ym === cur)) return cur;
-  return rows.length ? rows[rows.length - 1].ym : '';
+  const y = +cur.slice(0, 4), m = +cur.slice(5, 7);
+  if (!(y > 0) || !(m >= 1 && m <= 12)) return '';
+  if (m === 1) return (y - 1) + '-12';
+  return y + '-' + String(m - 1).padStart(2, '0');
 }
-function pfMarginPair(kind, mKey, yKey, mProfit, mInc, yProfit, yInc, mLbl, yLbl) {
-  const side = (key, profit, inc, lbl) => {
-    const ratio = inc ? profit / inc : 0;
-    const cls = !inc ? '' : (profit < 0 ? ' neg' : ' pos');
-    const title = inc ? (lbl + ' = רווח ÷ הכנסות = ' + fmtPct(profit, inc) + ' · לחצו לפירוט') : (lbl + ': אין הכנסות, השיעור אינו מוגדר');
-    return `<div class="dash-drill${cls}" data-drill="${esc(kind)}" data-key="${esc(key)}" data-amt="${ratio}" onclick="event.stopPropagation();openDashDrill(this)" title="${esc(title)}"><em>${esc(lbl)}</em><b>${fmtPct(profit, inc)}</b></div>`;
-  };
-  return `<div class="pf-margin-pair">${side(mKey, mProfit, mInc, 'חודשי · ' + mLbl)}${side(yKey, yProfit, yInc, 'מצטבר · ' + yLbl)}</div>`;
+function pfMonthShort(ym) {
+  const names = ['ינו׳','פבר׳','מרץ','אפר׳','מאי','יוני','יולי','אוג׳','ספט׳','אוק׳','נוב׳','דצמ׳'];
+  const mo = +String(ym || '').slice(5, 7);
+  return (mo >= 1 && mo <= 12) ? names[mo - 1] : '';
+}
+function pfClosedRangeLabel(year, rows) {
+  if (!rows.length) return '';
+  const b = rows[rows.length - 1].ym;
+  const sb = pfMonthShort(b);
+  if (!sb) return '';
+  if (year && year !== 'all') return 'ינו׳–' + sb + ' ' + year;
+  const a = rows[0].ym;
+  if (a.slice(0, 4) === b.slice(0, 4)) return 'ינו׳–' + sb + ' ' + b.slice(0, 4);
+  return 'ינו׳ ' + a.slice(0, 4) + '–' + sb + ' ' + b.slice(0, 4);
+}
+function pfClosedRowsOf(fs, year) {
+  const end = pfLastClosedYm();
+  return ((fs && fs.rows) || []).filter(r => end && r.ym <= end && (year === 'all' || r.ym.slice(0, 4) === String(year)));
+}
+function pfSumRows(rows) {
+  const sum = k => round2((rows || []).reduce((t, r) => t + (r[k] || 0), 0));
+  return { inc: sum('inc'), direct: sum('direct'), gross: sum('gross'), gen: sum('gen'), fix: sum('fix'), opProfit: sum('opProfit'), fin: sum('fin'), profit: sum('profit'), days: sum('days') };
+}
+function pfClosedKey(year, rows) {
+  if (!rows.length) return '';
+  const end = rows[rows.length - 1].ym;
+  if (year === 'all') {
+    const y0 = rows[0].ym.slice(0, 4);
+    return (rows.every(r => r.ym.slice(0, 4) === y0)) ? ('ytd:' + end) : ('thru:' + end);
+  }
+  return 'ytd:' + end;
+}
+function pfThMargin(kind, key, profit, inc, rangeLbl) {
+  if (!rangeLbl || !key) return '';
+  const ratio = inc ? profit / inc : 0;
+  const cls = !inc ? 'na' : (profit < 0 ? 'neg' : 'pos');
+  const title = inc ? (rangeLbl + ' = רווח ÷ הכנסות = ' + fmtPct(profit, inc) + ' · לחצו לפירוט') : (rangeLbl + ': אין הכנסות, השיעור אינו מוגדר');
+  return `<span class="pf-th-margin dash-drill ${cls}" data-drill="${esc(kind)}" data-key="${esc(key)}" data-amt="${ratio}" onclick="event.stopPropagation();openDashDrill(this)" title="${esc(title)}">${fmtPct(profit, inc)}</span><span class="pf-th-range">${esc(rangeLbl)}</span>`;
 }
 function renderProfitView(year, fs) {
   const yearLbl = year==='all' ? 'כל השנים' : year;
-  const sc = (n, strong) => `<td class="n${strong?' strong':''}${n<0?' neg':''}">${n?fmtS(n):'—'}</td>`;
-  const pc = n => `<td class="n strong ${n<0?'neg':'pos'}">${n?fmtS(n):'—'}</td>`;
-  const dc = n => `<td class="n">${n ? String(round2(n)).replace(/\.0+$/,'') : '—'}</td>`;
   const T = fs.tot;
   const perDay = T.days > 0 ? round2(T.profit / T.days) : 0;
   const cur = today().slice(0,7);
@@ -6288,30 +6358,28 @@ function renderProfitView(year, fs) {
   const tiles = `<div class="dash-tiles five" id="pf-tiles">
     <div class="dash-tile dash-drill" data-drill="inc" data-key="${pfKey}" data-amt="${T.inc}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>הכנסות ${yearLbl}</small><b id="pf-tile-inc">${fmtS(T.inc)}</b></div>
     <div class="dash-tile dash-drill ${T.gross<0?'neg':'pos'}" data-drill="gross" data-key="${pfKey}" data-amt="${T.gross}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>רווח גולמי</small><b id="pf-tile-gross">${fmtS(T.gross)}</b><span class="tsub">הכנסות פחות עלות ישירה</span></div>
-    <div class="dash-tile dash-drill ${T.opProfit<0?'neg':'pos'}" data-drill="opprofit" data-key="${pfKey}" data-amt="${T.opProfit}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>רווח תפעולי</small><b id="pf-tile-op">${fmtS(T.opProfit)}</b><span class="tsub">לפני מימון · ${fmtPct(T.opProfit, T.inc)}</span></div>
+    <div class="dash-tile dash-drill ${T.opProfit<0?'neg':'pos'}" data-drill="opprofit" data-key="${pfKey}" data-amt="${T.opProfit}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>רווח תפעולי</small><b id="pf-tile-op">${fmtS(T.opProfit)}</b><span class="tsub">לפני מימון</span></div>
     <div class="dash-tile dash-drill" data-drill="fin" data-key="${pfKey}" data-amt="${T.fin}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>הוצאות מימון</small><b id="pf-tile-fin">${fmtS(T.fin)}</b><span class="tsub">ריבית ועמלות</span></div>
-    <div class="dash-tile dash-drill ${T.profit<0?'neg':'pos'}" data-drill="profit" data-key="${pfKey}" data-amt="${T.profit}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>רווח נקי</small><b id="pf-tile-net">${fmtS(T.profit)}</b><span class="tsub">אחרי מימון · ${fmtPct(T.profit, T.inc)}</span></div></div>`;
-  const pfM = pfMarginMonth(fs);
-  const mRow = pfM ? fs.rows.find(r => r.ym === pfM) : null;
-  const ytdKey = (year === 'all') ? 'all' : (pfM ? ('ytd:' + pfM) : pfKey);
-  const yInc = mRow ? mRow.cInc : T.inc, yGross = mRow ? mRow.cGross : T.gross, yOp = mRow ? mRow.cOpProfit : T.opProfit, yNet = mRow ? mRow.cProfit : T.profit;
-  const yLbl = year === 'all' ? 'כל השנים' : (pfM ? (yearLbl + ' עד ' + (mRow ? mRow.label : expMonthLabel(pfM))) : yearLbl);
-  const mLbl = mRow ? mRow.label : '—';
-  const mInc = mRow ? mRow.inc : 0, mGross = mRow ? mRow.gross : 0, mOp = mRow ? mRow.opProfit : 0, mNet = mRow ? mRow.profit : 0;
-  const marginTiles = `<div class="dash-sec pf-margin-sec" id="pf-margins"><h3><span>שיעורי רווח</span><span class="dash-sub">לפני מע"מ · לחודש הנבחר ומצטבר מתחילת השנה. לחצו על אחוז לפירוט, ועל חודש בטבלה למטה לבחירה</span></h3>
-    <div class="dash-tiles pf-margin-tiles" id="pf-margin-tiles">
-      <div class="dash-tile pf-margin-tile" id="pf-tile-gpct"><small>שיעור רווח גולמי</small>${pfMarginPair('gpct', pfM, ytdKey, mGross, mInc, yGross, yInc, mLbl, yLbl)}</div>
-      <div class="dash-tile pf-margin-tile" id="pf-tile-opct"><small>שיעור רווח תפעולי</small>${pfMarginPair('opct', pfM, ytdKey, mOp, mInc, yOp, yInc, mLbl, yLbl)}</div>
-      <div class="dash-tile pf-margin-tile" id="pf-tile-npct"><small>שיעור רווח נקי</small>${pfMarginPair('npct', pfM, ytdKey, mNet, mInc, yNet, yInc, mLbl, yLbl)}</div>
-    </div>
-    <p class="dash-note">שיעור = רווח ÷ הכנסות (מוצג «—» כשאין הכנסות). רווח גולמי = הכנסות − עלות ישירה (חשבוניות שהוקצו לפרויקט: חומרים, קבלני משנה וכו׳). רווח תפעולי = גולמי − הוצאות כלליות − הוצאות קבועות תפעוליות. רווח נקי = תפעולי − מימון.</p></div>`;
+    <div class="dash-tile dash-drill ${T.profit<0?'neg':'pos'}" data-drill="profit" data-key="${pfKey}" data-amt="${T.profit}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>רווח נקי</small><b id="pf-tile-net">${fmtS(T.profit)}</b><span class="tsub">אחרי מימון</span></div></div>`;
+  const closedRows = pfClosedRowsOf(fs, year);
+  const C = pfSumRows(closedRows);
+  const rangeLbl = pfClosedRangeLabel(year, closedRows);
+  const closedKey = pfClosedKey(year, closedRows);
+  const hasOpen = fs.rows.some(r => r.ym === cur);
+  const thG = pfThMargin('gpct', closedKey, C.gross, C.inc, rangeLbl);
+  const thO = pfThMargin('opct', closedKey, C.opProfit, C.inc, rangeLbl);
+  const thN = pfThMargin('npct', closedKey, C.profit, C.inc, rangeLbl);
   const rateBox = `<div class="pf-rate" id="pf-rate"><span>הוצאות קבועות לחודש: <b class="dash-drill" data-drill="fixstd" data-key="${cur}" data-amt="${stdMonth}" onclick="openDashDrill(this)" title="לחצו לפירוט">${fmtS(stdMonth)}</b></span><span>÷ ${String(fcDays())} ימי צוות בחודש = <b class="dash-drill" data-drill="rate" data-key="${cur}" data-amt="${rate}" onclick="openDashDrill(this)" title="לחצו לפירוט">${fmtS(rate)}</b> עלות קבועה ליום צוות</span><button type="button" class="pf-link" onclick="goFixedCostsSettings()">עריכה בהגדרות</button></div>`;
-  const tMonth = `<div class="dash-sec" id="pf-month"><h3><span>רווח נקי חודשי ומצטבר</span></h3>
+  const closedFoot = (closedRows.length && hasOpen) ? `<tr class="pf-closed-foot"><td>${esc(rangeLbl)}</td>${drillCell(C.inc,'inc',closedKey)}${drillCell(C.direct,'direct',closedKey)}${drillCell(C.gross,'gross',closedKey,{margin:{kind:'gpct',inc:C.inc}})}${drillCell(C.gen,'gen',closedKey)}${drillCell(C.fix,'fix',closedKey)}${drillCell(C.opProfit,'opprofit',closedKey,{pos:true,margin:{kind:'opct',inc:C.inc}})}${drillCell(C.fin,'fin',closedKey)}${drillCell(C.profit,'profit',closedKey,{strong:true,pos:true,margin:{kind:'npct',inc:C.inc}})}${drillCell(C.days,'days',closedKey,{fmt:'days'})}${drillCell(C.days>0?round2(C.profit/C.days):0,'perday',closedKey)}${drillCell(closedRows[closedRows.length-1].cProfit,'cprofit','ytd:'+closedRows[closedRows.length-1].ym,{strong:true,pos:true})}</tr>` : '';
+  const totMargin = (!hasOpen && closedRows.length) ? { inc: T.inc } : null;
+  const totKey = year==='all'?'all':String(year);
+  const totLabel = (hasOpen && closedRows.length) ? 'סה"כ כולל החודש הנוכחי' : 'סה"כ';
+  const tMonth = `<div class="dash-sec" id="pf-month"><h3><span>רווח נקי חודשי ומצטבר</span><span class="dash-sub">${rangeLbl ? ('שיעורי הרווח ליד הסכום · שנתי לפי ' + rangeLbl + ' (בלי החודש הפתוח)') : 'שיעורי הרווח ליד הסכום, לחודשים שכבר נסגרו'}</span></h3>
     ${fs.rows.length ? `<div class="dash-tw"><table class="dash-table" id="pf-month-table"><thead><tr>
-      <th>חודש</th><th class="n">הכנסות</th><th class="n">עלות ישירה</th><th class="n">רווח גולמי</th><th class="n">הוצאות כלליות</th><th class="n">הוצאות קבועות</th><th class="n">רווח תפעולי</th><th class="n">מימון</th><th class="n">רווח נקי</th><th class="n">ימי צוות</th><th class="n">נקי ליום</th><th class="n">נקי מצטבר</th></tr></thead><tbody>
-      ${fs.rows.map(r => `<tr data-ym="${r.ym}" class="${r.ym===pfM?'dash-row-focus':''}"><td class="dash-m-lab" onclick="selectDashMonth('${r.ym}')" title="בחירת החודש — שיעורי הרווח למעלה יציגו אותו">${esc(r.label)}${r.ym===cur?' <span class="pf-miss" title="החודש עוד לא הסתיים">חודש נוכחי</span>':''}</td>${drillCell(r.inc,'inc',r.ym)}${drillCell(r.direct,'direct',r.ym)}${drillCell(r.gross,'gross',r.ym)}${drillCell(r.gen,'gen',r.ym)}${drillCell(r.fix,'fix',r.ym)}${drillCell(r.opProfit,'opprofit',r.ym,{pos:true})}${drillCell(r.fin,'fin',r.ym)}${drillCell(r.profit,'profit',r.ym,{strong:true,pos:true})}${drillCell(r.days,'days',r.ym,{fmt:'days'})}${drillCell(r.days>0?round2(r.profit/r.days):0,'perday',r.ym)}${drillCell(r.cProfit,'cprofit',r.ym,{strong:true,pos:true})}</tr>`).join('')}
-      </tbody><tfoot><tr><td>סה"כ</td>${drillCell(T.inc,'inc',year==='all'?'all':String(year))}${drillCell(T.direct,'direct',year==='all'?'all':String(year))}${drillCell(T.gross,'gross',year==='all'?'all':String(year))}${drillCell(T.gen,'gen',year==='all'?'all':String(year))}${drillCell(T.fix,'fix',year==='all'?'all':String(year))}${drillCell(T.opProfit,'opprofit',year==='all'?'all':String(year),{pos:true})}${drillCell(T.fin,'fin',year==='all'?'all':String(year))}${drillCell(T.profit,'profit',year==='all'?'all':String(year),{strong:true,pos:true})}${drillCell(T.days,'days',year==='all'?'all':String(year),{fmt:'days'})}${drillCell(perDay,'perday',year==='all'?'all':String(year))}${drillCell(T.cProfit,'cprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{strong:true,pos:true})}</tr></tfoot></table></div>
-      <p class="dash-note">עלות ישירה: חשבוניות שהוקצו לפרויקט. הוצאות כלליות: שאר החשבוניות התפעוליות (ציוד, רכב וכו׳), בלי מימון. הוצאות קבועות: סעיפי תפעול מההגדרות (שכר, שכירות, ביטוחים…). רווח תפעולי = הכנסות − עלות ישירה − הוצאות כלליות − הוצאות קבועות. מימון: ריבית ועמלות (קטגוריה או סוג «מימון», וסעיף קבוע שסומן מימון) — מתחת לרווח התפעולי. רווח נקי = רווח תפעולי − מימון. ברווח ניהולי עמלת הקמה נפרסת על תקופת ההלוואה, וריבית נפרסת שווה בשווה על החודשים שהחשבונית מכסה (אפשר גם חודשים שקדמו לתאריך החשבונית). חשבונית שסומנה «חודש קודם» (כמו וויזן) נספרת בחודש שלפני תאריך החשבונית; התאריך עצמו לא משתנה.</p>`
+      <th>חודש</th><th class="n">הכנסות</th><th class="n">עלות ישירה</th><th class="n pf-has-margin">רווח גולמי${thG}</th><th class="n">הוצאות כלליות</th><th class="n">הוצאות קבועות</th><th class="n pf-has-margin">רווח תפעולי${thO}</th><th class="n">מימון</th><th class="n pf-has-margin">רווח נקי${thN}</th><th class="n">ימי צוות</th><th class="n">נקי ליום</th><th class="n">נקי מצטבר</th></tr></thead><tbody>
+      ${fs.rows.map(r => { const open = r.ym===cur; return `<tr data-ym="${r.ym}" class="${open?'pf-open-row':''}"><td>${esc(r.label)}${open?' <span class="pf-miss" title="החודש עוד לא הסתיים, שיעורי הרווח יוצגו כשייסגר">חודש פתוח</span>':''}</td>${drillCell(r.inc,'inc',r.ym)}${drillCell(r.direct,'direct',r.ym)}${drillCell(r.gross,'gross',r.ym,{margin:{kind:'gpct',inc:r.inc,open}})}${drillCell(r.gen,'gen',r.ym)}${drillCell(r.fix,'fix',r.ym)}${drillCell(r.opProfit,'opprofit',r.ym,{pos:true,margin:{kind:'opct',inc:r.inc,open}})}${drillCell(r.fin,'fin',r.ym)}${drillCell(r.profit,'profit',r.ym,{strong:true,pos:true,margin:{kind:'npct',inc:r.inc,open}})}${drillCell(r.days,'days',r.ym,{fmt:'days'})}${drillCell(r.days>0?round2(r.profit/r.days):0,'perday',r.ym)}${drillCell(r.cProfit,'cprofit',r.ym,{strong:true,pos:true})}</tr>`; }).join('')}
+      </tbody><tfoot>${closedFoot}<tr><td>${totLabel}</td>${drillCell(T.inc,'inc',totKey)}${drillCell(T.direct,'direct',totKey)}${drillCell(T.gross,'gross',totKey, totMargin ? {margin:{kind:'gpct',inc:T.inc}} : {})}${drillCell(T.gen,'gen',totKey)}${drillCell(T.fix,'fix',totKey)}${drillCell(T.opProfit,'opprofit',totKey, totMargin ? {pos:true,margin:{kind:'opct',inc:T.inc}} : {pos:true})}${drillCell(T.fin,'fin',totKey)}${drillCell(T.profit,'profit',totKey, totMargin ? {strong:true,pos:true,margin:{kind:'npct',inc:T.inc}} : {strong:true,pos:true})}${drillCell(T.days,'days',totKey,{fmt:'days'})}${drillCell(perDay,'perday',totKey)}${drillCell(T.cProfit,'cprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{strong:true,pos:true})}</tr></tfoot></table></div>
+      <p class="dash-note">עלות ישירה: חשבוניות שהוקצו לפרויקט. הוצאות כלליות: שאר החשבוניות התפעוליות (ציוד, רכב וכו׳), בלי מימון. הוצאות קבועות: סעיפי תפעול מההגדרות (שכר, שכירות, ביטוחים…). רווח תפעולי = הכנסות − עלות ישירה − הוצאות כלליות − הוצאות קבועות. מימון: ריבית ועמלות (קטגוריה או סוג «מימון», וסעיף קבוע שסומן מימון) — מתחת לרווח התפעולי. רווח נקי = רווח תפעולי − מימון. שיעור רווח = רווח ÷ הכנסות של אותה תקופה (מוצג «—» כשאין הכנסות). שיעורי החודש הפתוח מוסתרים כי החודש עוד לא התמלא; השיעור השנתי בכותרת ובשורה ${rangeLbl ? '«' + rangeLbl + '»' : 'הסגורה'} הוא עד החודש הקודם בלבד. ברווח ניהולי עמלת הקמה נפרסת על תקופת ההלוואה, וריבית נפרסת שווה בשווה על החודשים שהחשבונית מכסה (אפשר גם חודשים שקדמו לתאריך החשבונית). חשבונית שסומנה «חודש קודם» (כמו וויזן) נספרת בחודש שלפני תאריך החשבונית; התאריך עצמו לא משתנה.</p>`
     : '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>'}</div>`;
   const P = projectProfitRows(year);
   const missing = P.rows.filter(r => !(r.days > 0)).length;
@@ -6319,7 +6387,7 @@ function renderProfitView(year, fs) {
     ${P.rows.length ? pfToolsHtml(P.rows) + '<div id="pf-proj-table-holder"></div>' +
       `<p class="dash-note">רווח נקי לפרויקט = הכנסות − עלות ישירה − (ימי צוות × עלות קבועה ליום צוות של חודש הביצוע). ימי הצוות נלקחים מניתוח הרווחיות של ההזמנה (או ממשך העבודה). הוצאות כלליות והוצאות מימון לא מתחלקות לפרויקטים, ולכן סכום הפרויקטים אינו הרווח הנקי של החברה. לחצו על כותרת למיון, ועל סכום לפירוט.</p>`
     : '<p class="dash-empty">אין פרויקטים שבוצעו בשנה שנבחרה</p>'}</div>`;
-  return tiles + marginTiles + rateBox + tMonth + tProj;
+  return tiles + rateBox + tMonth + tProj;
 }
 
 // ---- סיכומי הוצאות (לשונית הוצאות ← סיכומים): חודשי / לפי ספק / לפי קטגוריה. הכול לפני מע"מ, מאותו מקור כמו לוח הבקרה ----
@@ -7696,6 +7764,9 @@ function renderExpRules() {
 }
 // מיזוג תיבת הקלט (ייבוא אוטומטי): פריט שכבר קיים (גם אם נמחק) לא נכנס שוב
 function expMergeInbox(save) {
+  // לא ממזגים ולא שומרים כל עוד משיכת הענן רצה, או שעומדים לרענן אחרי עדכון מהענן — כדי לא לשמור מערך כפול לפני שהזיכרון תואם את המסמך בענן
+  const st = window.twCloudPullState;
+  if (st === 'pending' || st === 'reload') return 0;
   let added = 0;
   try { expInbox = JSON.parse(localStorage.getItem('tw_expenses_inbox') || '[]'); } catch(e) { expInbox = []; }
   const have = new Set(expenses.map(e => e.key));
@@ -7708,7 +7779,10 @@ function expMergeInbox(save) {
     added++;
   });
   if (added) expDirty = true;
-  if (expDirty && save) { expDirty = false; expSave(); }
+  if (expDirty && save) {
+    if (st && st !== 'ready') return added;
+    expDirty = false; expSave();
+  }
   return added;
 }
 function expFromImport(it, key, source) {
@@ -7986,7 +8060,7 @@ function expShowProject(num) {
   const sel = document.getElementById('exp-f-proj'); if (sel) sel.value = 'p:' + num; document.getElementById('exp-f-month').value = ''; const fyEl = document.getElementById('exp-f-year'); if (fyEl) { fyEl.value = ''; fyEl.dataset.init = '1'; } expShowView('assign'); renderExpenses();
 }
 function expRefresh() {
-  if (window.twCloudPull) { window.twCloudPull().then(() => { expMergeInbox(true); renderExpenses(); toast('עודכן'); }).catch(() => { expMergeInbox(true); renderExpenses(); toast('אין חיבור לענן, מוצג מה שיש במכשיר'); }); }
+  if (window.twCloudPull) { window.twCloudPull().then((r) => { if (r === 'reload' || window.twCloudPullState === 'reload') return; expMergeInbox(true); renderExpenses(); toast('עודכן'); }).catch(() => { window.twCloudPullState = 'ready'; expMergeInbox(true); renderExpenses(); toast('אין חיבור לענן, מוצג מה שיש במכשיר'); }); }
   else { expMergeInbox(true); renderExpenses(); toast('עודכן'); }
 }
 function expMonthOf(e) { return (e.date||'').slice(0,7); }
