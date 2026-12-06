@@ -697,6 +697,36 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   .pt-use-row { grid-template-columns: 1fr 1fr 34px; }
   .pt-use-row .exp-picker-host, .pt-use-row .exp-picker { grid-column: 1 / -1; }
 }
+/* 7.3.20: רשימת רכוש קבוע + יתרות הלוואות */
+.reg-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+.reg-tools .btn { font-size:13px; }
+.reg-grid, .reg-grid3 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:8px 0; }
+.reg-grid3 { grid-template-columns:1fr 1fr 1fr; }
+.reg-grid label, .reg-grid3 label, .reg-l { display:block; font-size:13px; color:#334155; font-weight:600; }
+.reg-l { margin:10px 0 0; }
+.reg-grid input, .reg-grid select, .reg-grid3 input, .reg-grid3 select,
+.reg-l input[type=text], .reg-l input[type=number], .reg-l input[type=month], .reg-l input[type=date], .reg-l select, .reg-l textarea {
+  display:block; width:100%; box-sizing:border-box; margin-top:4px; font:inherit; font-size:13.5px; padding:7px 8px; border:1.5px solid #cbd5e1; border-radius:8px;
+}
+.reg-l textarea { min-height:64px; resize:vertical; }
+.reg-hint { font-size:13px; color:#57534e; line-height:1.5; margin:6px 0; }
+.reg-preview { background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; font-size:13px; line-height:1.5; margin:8px 0; color:#334155; }
+.reg-badge { display:inline-block; border-radius:999px; padding:1px 9px; font-size:12px; font-weight:700; }
+.reg-badge.man { background:#e0f2fe; color:#075985; }
+.reg-badge.sold { background:#f1f5f9; color:#475569; }
+.reg-badge.linked { background:#ecfccb; color:#3f6212; }
+.reg-sub { display:block; color:#64748b; font-size:11.5px; font-weight:400; }
+.reg-act { display:flex; flex-wrap:wrap; gap:4px; }
+.reg-act .btn { padding:4px 8px; font-size:12.5px; }
+.reg-table td.act { white-space:normal; }
+.reg-arch { margin-top:16px; padding-top:8px; border-top:1px dashed #cbd5e1; }
+.reg-arch h4 { margin:0 0 8px; font-size:14px; color:#475569; }
+.reg-empty-cta { background:#f8fafc; border:1px dashed #cbd5e1; border-radius:12px; padding:16px 18px; margin:8px 0 4px; }
+.reg-empty-cta p { margin:0 0 10px; color:#475569; font-size:14px; line-height:1.55; }
+#modal-asset-form .modal, #modal-asset-sale .modal, #modal-loan-form .modal, #modal-loan-pay .modal, #modal-loan-sched .modal { max-width:560px; width:92%; }
+#modal-loan-sched .modal { max-width:800px; }
+@media (max-width:640px) { .reg-grid3 { grid-template-columns:1fr 1fr; } }
+
 </style>
 </head>
 <body>
@@ -1818,6 +1848,124 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-asset-form" onclick="if(event.target===this)closeModal('modal-asset-form')">
+  <div class="modal">
+    <h3 id="asset-form-title">הוספת רכוש קבוע</h3>
+    <p class="reg-hint" id="asset-form-sub">פריט שלא נרשם כחשבונית במערכת, או פרטים נוספים על נכס קיים.</p>
+    <input type="hidden" id="ast-id">
+    <div class="reg-grid">
+      <label>שם הנכס *<input type="text" id="ast-name" placeholder="למשל מחשב נייד"></label>
+      <label>תאריך רכישה *<input type="date" id="ast-date"></label>
+    </div>
+    <div class="reg-grid3">
+      <label>עלות לפני מע"מ *<input type="number" id="ast-cost" min="0" step="0.01"></label>
+      <label>שיעור פחת שנתי
+        <select id="ast-prate-pre" onchange="assetPrateSelect()"></select>
+      </label>
+      <label>שיעור %<input type="number" id="ast-prate" min="1" max="100" step="0.5" value="15" oninput="assetPrateTyped();assetFormPreview()"></label>
+    </div>
+    <div class="reg-grid">
+      <label>ספק<input type="text" id="ast-supplier"></label>
+      <label>מספר חשבונית / סידורי<input type="text" id="ast-serial" placeholder="חשבונית או מספר סידורי"></label>
+    </div>
+    <label class="reg-l">הערה<textarea id="ast-note"></textarea></label>
+    <div class="reg-preview" id="ast-preview"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" onclick="closeModal('modal-asset-form')">ביטול</button>
+      <button type="button" class="btn btn-gold" id="ast-save-btn" onclick="assetFormSave()">שמירה</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-asset-sale" onclick="if(event.target===this)closeModal('modal-asset-sale')">
+  <div class="modal">
+    <h3 id="asset-sale-title">מכירה או גריעה</h3>
+    <p class="reg-hint" id="asset-sale-sub"></p>
+    <input type="hidden" id="asale-key">
+    <div class="reg-grid">
+      <label>תאריך מכירה / גריעה *<input type="date" id="asale-date"></label>
+      <label>תמורה לפני מע"מ<input type="number" id="asale-proceeds" min="0" step="0.01" value="0" oninput="assetSalePreview()"></label>
+    </div>
+    <label class="reg-l">הערה<textarea id="asale-note" placeholder="סיבת הגריעה או למי נמכר"></textarea></label>
+    <div class="reg-preview" id="asale-preview"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" onclick="closeModal('modal-asset-sale')">ביטול</button>
+      <button type="button" class="btn btn-gold" onclick="assetSaleSave()">אישור גריעה</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-loan-form" onclick="if(event.target===this)closeModal('modal-loan-form')">
+  <div class="modal">
+    <h3 id="loan-form-title">הוספת הלוואה</h3>
+    <p class="reg-hint">מלאו את פרטי ההלוואה. לוח הסילוקין והיתרה יחושבו לבד. החזר קרן אינו הוצאה — הריבית והעמלות ממשיכות להופיע בחשבוניות המימון.</p>
+    <input type="hidden" id="ln-id">
+    <div class="reg-grid">
+      <label>שם המלווה / ההלוואה *<input type="text" id="ln-name" placeholder="למשל BTB או נ. שרוני" oninput="loanFormPreview()"></label>
+      <label>תאריך קבלת ההלוואה *<input type="date" id="ln-date" oninput="loanFormPreview()"></label>
+    </div>
+    <div class="reg-grid3">
+      <label>קרן מקורית ₪ *<input type="number" id="ln-principal" min="0" step="0.01" oninput="loanFormPreview()"></label>
+      <label>תקופה (חודשים)<input type="number" id="ln-term" min="1" max="480" value="72" oninput="loanFormPreview()"></label>
+      <label>ריבית שנתית %<input type="number" id="ln-rate" min="0" max="80" step="0.01" value="0" oninput="loanFormPreview()"></label>
+    </div>
+    <div class="reg-grid3">
+      <label>שיטת החזר
+        <select id="ln-method" onchange="loanFormPreview()">
+          <option value="spitzer">שפיצר (תשלום קבוע)</option>
+          <option value="principal">קרן שווה</option>
+          <option value="interest">ריבית בלבד (קרן בסוף)</option>
+          <option value="custom">מותאם (תשלום שאקליד)</option>
+        </select>
+      </label>
+      <label>תשלום חודשי ₪<input type="number" id="ln-payment" min="0" step="0.01" placeholder="יחושב אוטומטית" oninput="loanFormPreview()"></label>
+      <label>גרייס (חודשים)<input type="number" id="ln-grace" min="0" max="360" value="0" oninput="loanFormPreview()"></label>
+    </div>
+    <div class="reg-grid">
+      <label>חודש תשלום ראשון<input type="month" id="ln-first" oninput="loanFormPreview()"></label>
+      <label>הערה<input type="text" id="ln-note"></label>
+    </div>
+    <div class="reg-preview" id="ln-preview"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" onclick="closeModal('modal-loan-form')">ביטול</button>
+      <button type="button" class="btn btn-gold" onclick="loanFormSave()">שמירה</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-loan-pay" onclick="if(event.target===this)closeModal('modal-loan-pay')">
+  <div class="modal">
+    <h3 id="loan-pay-title">רישום תשלום</h3>
+    <p class="reg-hint" id="loan-pay-sub">אפשר לתקן תשלום מתוכנן או להוסיף תשלום חד-פעמי. היתרה מתעדכנת לפי חלק הקרן.</p>
+    <input type="hidden" id="lp-loan">
+    <input type="hidden" id="lp-id">
+    <div class="reg-grid">
+      <label>תאריך *<input type="date" id="lp-date" oninput="loanPayPreview()"></label>
+      <label>סכום ששולם ₪ *<input type="number" id="lp-amount" min="0" step="0.01" oninput="loanPayPreview()"></label>
+    </div>
+    <div class="reg-grid">
+      <label>מזה קרן ₪<input type="number" id="lp-principal" min="0" step="0.01" oninput="loanPaySplitFlag()"></label>
+      <label>מזה ריבית ₪<input type="number" id="lp-interest" min="0" step="0.01" oninput="loanPaySplitFlag()"></label>
+    </div>
+    <label class="reg-l"><input type="checkbox" id="lp-skip" onchange="loanPaySkip()"> לא שולם / דלג על החודש הזה</label>
+    <label class="reg-l">הערה<input type="text" id="lp-note"></label>
+    <div class="reg-preview" id="lp-preview"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" onclick="closeModal('modal-loan-pay')">ביטול</button>
+      <button type="button" class="btn btn-gold" onclick="loanPaySave()">שמירה</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-loan-sched" onclick="if(event.target===this)closeModal('modal-loan-sched')">
+  <div class="modal">
+    <h3 id="loan-sched-title">לוח סילוקין</h3>
+    <p class="reg-hint" id="loan-sched-sub"></p>
+    <div class="dash-tw" id="loan-sched-body"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" onclick="loanSchedCsv()">ייצוא CSV</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal('modal-loan-sched')">סגירה</button>
+    </div>
+  </div>
+</div>
+
+
 <script>
 (function(){
   const FB_CONFIG = {
@@ -1828,14 +1976,14 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
     messagingSenderId: "325378459953",
     appId: "1:325378459953:web:6651c4b35ead5a59d10810"
   };
-  const CLOUD_KEYS = ['tw_quotes','tw_settings','tw_catalog','tw_materials','tw_fixed_costs','tw_expenses','tw_expenses_inbox','tw_exp_rules','tw_stock'];
+  const CLOUD_KEYS = ['tw_quotes','tw_settings','tw_catalog','tw_materials','tw_fixed_costs','tw_expenses','tw_expenses_inbox','tw_exp_rules','tw_stock','tw_assets','tw_loans'];
   const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
   const _setItem = Storage.prototype.setItem;
   const _getItem = Storage.prototype.getItem;
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.19';
+  window.TW_APP_VERSION = '7.3.20';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2440,9 +2588,12 @@ function expPnlLines(e, mode) {
     return out;
   }
   const rate = expAssetRate(e), mon = round2(A * rate / 100 / 12); let acc = 0, k = 0;
+  const soldYm = (typeof assetSoldYm === 'function') ? assetSoldYm(e) : '';
   if (!(mon > 0)) return out;
   while (acc < A - 0.004 && k < 1200) {
-    const amt = Math.min(mon, round2(A - acc)), ym = addYm(base, k); acc = round2(acc + amt);
+    const amt = Math.min(mon, round2(A - acc)), ym = addYm(base, k);
+    if (soldYm && ym > soldYm) break;
+    acc = round2(acc + amt);
     if (ym <= cur) out.push({ e: e, ym: ym, net: round2(sg * amt), direct: false, lk: 'asset', note: 'פחת ' + rate + '% לשנה' });
     k++;
   }
@@ -2476,8 +2627,10 @@ function typedAssetItems(t) {
     const lines = expPnlLines(e, 'mgmt'), net = expNet(e);
     const acc = round2(lines.reduce((s, L) => s + L.net, 0));
     const thisMonth = round2(lines.filter(L => L.ym === cur).reduce((s, L) => s + L.net, 0));
+    const thisYear = round2(lines.filter(L => (L.ym || '').slice(0, 4) === cur.slice(0, 4)).reduce((s, L) => s + L.net, 0));
     const monthly = t === 'equip' ? round2(net / expEquipMonths(e)) : round2(net * expAssetRate(e) / 100 / 12);
-    return { e, net, acc, left: round2(net - acc), thisMonth, monthly, lines };
+    const sold = t === 'asset' && !!(typeof assetSoldYm === 'function' && assetSoldYm(e));
+    return { e, net, acc, left: sold ? 0 : round2(net - acc), thisMonth, thisYear, monthly, lines, sold };
   }).sort((a, b) => (a.e.date || '').localeCompare(b.e.date || ''));
 }
 
@@ -2514,26 +2667,8 @@ function renderExpAssets() {
   h += stockNeedHtml(snap);
   if (!stock.length && !snap.rows.length) h += `<p class="dash-empty">עוד לא סומנה חשבונית כמלאי. פתחו חשבונית (✏ עריכה) ובחרו «סוג חשבונאי: מלאי», או הוסיפו פריט ידני ברשימה.</p>`;
   h += '</div>' + stockRegisterHtml(snap);
-  // ציוד וכלים
-  const eq = typedAssetItems('equip');
-  const sum = (arr, k) => round2(arr.reduce((s0, x) => s0 + x[k], 0));
-  h += `<div class="pt-sec" id="pt-equip"><h3>🛠 ציוד וכלים (נפרס על כמה חודשים)</h3>`;
-  if (eq.length) {
-    h += `<div class="dash-tw"><table class="dash-table" id="pt-equip-table"><thead><tr><th>תאריך</th><th>ספק</th><th>חשבונית</th><th class="n">עלות</th><th class="n">חודשים</th><th class="n">חיוב החודש</th><th class="n">חויב עד היום</th><th class="n">נשאר לפריסה</th><th></th></tr></thead><tbody>
-      ${eq.map(x => `<tr data-id="${x.e.id}">${base(x)}${plain(x.net)}<td class="n">${expEquipMonths(x.e)}</td>${plain(x.thisMonth)}${drillCell(x.acc, 'schedacc', 'x:' + x.e.id)}${plain(x.left)}<td>${editBtn(x.e)}</td></tr>`).join('')}
-      </tbody><tfoot><tr><td colspan="3">סה"כ</td>${drillCell(sum(eq, 'net'), 'eqcost', 'all')}<td></td>${drillCell(sum(eq, 'thisMonth'), 'eqmon', 'all')}${drillCell(sum(eq, 'acc'), 'eqacc', 'all')}${drillCell(sum(eq, 'left'), 'eqleft', 'all')}<td></td></tr></tfoot></table></div>`;
-  } else h += `<p class="dash-empty">עוד לא סומן ציוד. בעריכת חשבונית בחרו «סוג חשבונאי: ציוד וכלים» ומספר חודשי פריסה (ברירת מחדל 12).</p>`;
-  h += '</div>';
-  // רכוש קבוע
-  const as = typedAssetItems('asset');
-  h += `<div class="pt-sec" id="pt-assets"><h3>🏭 רכוש קבוע (פחת שנתי)</h3>`;
-  if (as.length) {
-    h += `<div class="dash-tw"><table class="dash-table" id="pt-assets-table"><thead><tr><th>תאריך</th><th>ספק</th><th>חשבונית</th><th class="n">עלות</th><th class="n">פחת שנתי</th><th class="n">פחת החודש</th><th class="n">פחת שנצבר</th><th class="n">ערך בספרים</th><th></th></tr></thead><tbody>
-      ${as.map(x => `<tr data-id="${x.e.id}">${base(x)}${plain(x.net)}<td class="n">${expAssetRate(x.e)}%</td>${plain(x.thisMonth)}${drillCell(x.acc, 'schedacc', 'x:' + x.e.id)}${plain(x.left)}<td>${editBtn(x.e)}</td></tr>`).join('')}
-      </tbody><tfoot><tr><td colspan="3">סה"כ</td>${drillCell(sum(as, 'net'), 'astcost', 'all')}<td></td>${drillCell(sum(as, 'thisMonth'), 'astmon', 'all')}${drillCell(sum(as, 'acc'), 'astacc', 'all')}${drillCell(sum(as, 'left'), 'astleft', 'all', { strong: true })}<td></td></tr></tfoot></table></div>
-      <p class="dash-note">פחת בקו ישר מחודש החשבונית, לפני מע"מ. השיעורים הם אומדן ניהולי בלבד; הטיפול החשבונאי והמס נקבע מול שירה.</p>`;
-  } else h += `<p class="dash-empty">עוד לא סומן רכוש קבוע (מכונות, כלי רכב, ציוד משמעותי). בעריכת חשבונית בחרו «סוג חשבונאי: רכוש קבוע» ושיעור פחת שנתי.</p>`;
-  h += '</div>';
+  h += equipRegisterHtml();
+  h += assetRegisterHtml();
   box.innerHTML = h;
   try { stockCountRefresh(); stockFilter(); } catch (x) {}
 }
@@ -2544,6 +2679,7 @@ function renderExpFin() {
   const tcost = sum(items, 'net'), tmon = sum(items, 'thisMonth'), tacc = sum(items, 'acc'), tleft = sum(items, 'left');
   const editBtn = e => `<button type="button" class="btn btn-outline btn-sm" onclick="expOpenEdit('${e.id}')">עריכה</button>`;
   let h = profitModeBarHtml() + profitModeNoteHtml();
+  h += loanRegisterHtml();
   h += `<div class="pt-sec"><h3>💸 מימון (ריבית ועמלות, מתחת לרווח התפעולי)</h3>
     <div class="dash-tiles four">${drillTile('fincost', 'all', tcost, 'סה\"כ בחשבוניות', '<span class="tsub">לפני מע"מ</span>', 'pt-t-in')}${drillTile('finmon', 'all', tmon, 'חיוב החודש', '<span class="tsub">רווח ניהולי</span>', 'pt-t-out')}${drillTile('finacc', 'all', tacc, 'חויב עד היום', '<span class="tsub">לפני מע"מ</span>', 'pt-t-acc')}${drillTile('finleft', 'all', tleft, 'נשאר לפריסה', '<span class="tsub">עמלות וריבית שטרם נספרו</span>', 'pt-t-bal', 'pos')}</div>`;
   if (items.length) {
@@ -2561,6 +2697,25 @@ function renderExpFin() {
 function buildDashAssets(kind, key) {
   const openBtn = e => e.id ? `<button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenExp('${e.id}')">פתח</button>` : '';
   const D = e => e.date ? fmtDate(e.date) : '—';
+  if (/^loan(prin|bal|next)$/.test(kind)) {
+    const rows = loanRows();
+    const list = key && key !== 'all' ? rows.filter(x => x.id === key) : rows;
+    const fld = kind === 'loanprin' ? 'principal' : (kind === 'loanbal' ? 'balance' : 'nextAmt');
+    const names = { loanprin: 'קרן מקורית', loanbal: 'יתרה לסילוק', loannext: 'התשלום הבא' };
+    const items = list.map(x => Object.assign({}, x, { nextAmt: x.next ? x.next.pmt : 0 }));
+    return { title: names[kind], sub: 'הלוואות · יתרת קרן (החזר קרן אינו הוצאה)', mode: 'list',
+      sections: [{ title: '', cols: ['הלוואה', 'תאריך', 'פרטים', 'סכום'], rows: items.map(x => dRow(x[fld], [esc(x.name), x.date ? fmtDate(x.date) : '—', esc((LOAN_METHOD_LABEL[x.method] || '') + (x.next && kind==='loannext' ? ' · ' + fmtDate(x.next.date) : '')), fmtS(x[fld])], `<button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-dash-drill');loanOpenSched('${x.id}')">לוח סילוקין</button>`)) }],
+      total: round2(items.reduce((s0, x) => s0 + x[fld], 0)), totalLabel: 'סה"כ ' + names[kind] };
+  }
+  if (/^ast(cost|year|mon|acc|left)$/.test(kind)) {
+    const all = assetRegisterItems();
+    const one = key && key !== 'all' ? all.filter(x => x.key === key) : all.filter(x => !x.sold);
+    const fm = { cost: 'net', year: 'thisYear', mon: 'thisMonth', acc: 'acc', left: 'left' }[kind.slice(3)];
+    const names = { cost: 'עלות רכוש קבוע', year: 'פחת השנה', mon: 'פחת החודש', acc: 'פחת שנצבר', left: 'ערך בספרים' };
+    return { title: names[kind.slice(3)], sub: 'רכוש קבוע (פחת בקו ישר) · לפני מע"מ' + (key && key !== 'all' ? '' : ' · פריטים פעילים'), mode: 'list',
+      sections: [{ title: '', cols: ['שם', 'תאריך', 'פרטים', 'סכום'], rows: one.map(x => dRow(x[fm], [esc(x.name), x.date ? fmtDate(x.date) : '—', esc((x.rate + '%') + (x.supplier ? ' · ' + x.supplier : '') + (x.number ? ' · ' + x.number : '')), fmtS(x[fm])], x.kind==='exp' ? openBtn(x.e) : '')) }],
+      total: round2(one.reduce((s0, x) => s0 + x[fm], 0)), totalLabel: 'סה"כ ' + names[kind.slice(3)] };
+  }
   if (kind === 'schedacc') {
     const e = expenses.find(x => 'x:' + x.id === key);
     const lines = e ? expPnlLines(e, 'mgmt') : [];
@@ -7681,6 +7836,777 @@ var STOCK_REG = { v: 1, items: [], log: [] };
 var STOCK_COUNT = {};
 var STOCK_SHOW_ARCH = false;
 if (typeof BACKUP_KEYS !== 'undefined' && !BACKUP_KEYS.includes('tw_stock')) BACKUP_KEYS.push('tw_stock');
+
+// ===== 7.3.20: רשימת רכוש קבוע + יתרות הלוואות =====
+// נשמר במפתחות tw_assets / tw_loans (סנכרון ענן כמו שאר הנתונים). אין כתיבה בטעינה.
+var ASSET_REG = { v: 1, items: [], log: [] };
+var LOAN_REG = { v: 1, loans: [] };
+var ASSET_SHOW_SOLD = false;
+const LOAN_METHOD_LABEL = { spitzer: 'שפיצר', principal: 'קרן שווה', interest: 'ריבית בלבד', custom: 'מותאם' };
+if (typeof BACKUP_KEYS !== 'undefined' && !BACKUP_KEYS.includes('tw_assets')) BACKUP_KEYS.push('tw_assets');
+if (typeof BACKUP_KEYS !== 'undefined' && !BACKUP_KEYS.includes('tw_loans')) BACKUP_KEYS.push('tw_loans');
+(function loadRegisters() {
+  try {
+    const a = JSON.parse(localStorage.getItem('tw_assets') || 'null');
+    if (a && Array.isArray(a.items)) { ASSET_REG = a; if (!Array.isArray(ASSET_REG.log)) ASSET_REG.log = []; }
+  } catch (x) {}
+  try {
+    const l = JSON.parse(localStorage.getItem('tw_loans') || 'null');
+    if (l && Array.isArray(l.loans)) { LOAN_REG = l; }
+    if (!Array.isArray(LOAN_REG.loans)) LOAN_REG.loans = [];
+  } catch (x) {}
+})();
+function assetRegSave() { localStorage.setItem('tw_assets', JSON.stringify(ASSET_REG)); }
+function loanRegSave() { localStorage.setItem('tw_loans', JSON.stringify(LOAN_REG)); }
+function assetLog(kind, itemId, text, extra) {
+  ASSET_REG.log = ASSET_REG.log || [];
+  ASSET_REG.log.push(Object.assign({ at: today(), ts: Date.now(), kind: kind, itemId: itemId, text: text }, extra || {}));
+}
+function assetSoldYm(e) {
+  try {
+    if (!e || typeof ASSET_REG === 'undefined' || !ASSET_REG || !Array.isArray(ASSET_REG.items)) return '';
+    const it = ASSET_REG.items.find(i => i.expId === e.id && i.soldAt);
+    const d = it && it.soldAt;
+    return /^\d{4}-\d{2}/.test(d || '') ? d.slice(0, 7) : '';
+  } catch (x) { return ''; }
+}
+function assetOverlay(expId) {
+  return (ASSET_REG.items || []).find(i => i.expId === expId) || null;
+}
+function assetManItem(id) {
+  return (ASSET_REG.items || []).find(i => i.id === id && !i.expId) || null;
+}
+function assetByKey(key) {
+  const s = String(key || '');
+  if (s.startsWith('e:')) {
+    const e = (typeof expenses !== 'undefined' ? expenses : []).find(x => x.id === s.slice(2));
+    return e ? { kind: 'exp', e: e, ov: assetOverlay(e.id), key: s } : null;
+  }
+  if (s.startsWith('m:')) {
+    const it = assetManItem(s.slice(2));
+    return it ? { kind: 'man', it: it, key: s } : null;
+  }
+  return null;
+}
+function assetNameOf(e, ov) {
+  if (ov && ov.name) return ov.name;
+  return String((e && (e.note || e.supplier)) || '').trim() || 'רכוש קבוע';
+}
+
+// לוח פחת זהה ל-expPnlLines (קו ישר, חודש החשבונית/רכישה, עיגול אגורה, עצירה בחודש מכירה)
+function assetDepLinesFrom(cost, date, rate, soldAt, asOfYm) {
+  const base = (date || '').slice(0, 7);
+  const A = Math.abs(round2(+cost || 0)), sg = (+cost || 0) < 0 ? -1 : 1;
+  const r = (+rate > 0 && +rate <= 100) ? +rate : 15;
+  const mon = round2(A * r / 100 / 12);
+  const cur = asOfYm || today().slice(0, 7);
+  const soldYm = /^\d{4}-\d{2}/.test(soldAt || '') ? String(soldAt).slice(0, 7) : '';
+  const out = [];
+  if (!base || !(mon > 0) || !A) return { lines: out, mon: mon, rate: r, net: round2(sg * A) };
+  let acc = 0, k = 0;
+  while (acc < A - 0.004 && k < 1200) {
+    const amt = Math.min(mon, round2(A - acc)), ym = addYm(base, k);
+    if (soldYm && ym > soldYm) break;
+    acc = round2(acc + amt);
+    if (ym && ym <= cur) out.push({ ym: ym, net: round2(sg * amt), note: 'פחת ' + r + '% לשנה' });
+    k++;
+    if (ym > cur && !soldYm) break;
+  }
+  return { lines: out, mon: mon, rate: r, net: round2(sg * A) };
+}
+function assetFigures(cost, date, rate, soldAt) {
+  const cur = today().slice(0, 7), year = cur.slice(0, 4);
+  const d = assetDepLinesFrom(cost, date, rate, soldAt, cur);
+  const acc = round2(d.lines.reduce((s, L) => s + L.net, 0));
+  const thisYear = round2(d.lines.filter(L => (L.ym || '').slice(0, 4) === year).reduce((s, L) => s + L.net, 0));
+  const thisMonth = round2(d.lines.filter(L => L.ym === cur).reduce((s, L) => s + L.net, 0));
+  const sold = !!(soldAt && /^\d{4}-\d{2}/.test(soldAt));
+  const left = sold ? 0 : round2(d.net - acc);
+  return { net: d.net, acc: acc, thisYear: thisYear, thisMonth: thisMonth, monthly: d.mon, left: left, rate: d.rate, lines: d.lines, sold: sold };
+}
+
+function assetRegisterItems() {
+  const rows = [];
+  if (typeof expCounted === 'function') {
+    expCounted().filter(e => expPType(e) === 'asset' && !expAbsorbedByFixed(e)).forEach(e => {
+      const ov = assetOverlay(e.id);
+      const fig = assetFigures(expNet(e), e.date, expAssetRate(e), ov && ov.soldAt);
+      // התאמה לרווחיות: אותן שורות כמו expPnlLines במצב ניהולי
+      const lines = expPnlLines(e, 'mgmt');
+      const acc = round2(lines.reduce((s, L) => s + L.net, 0));
+      const cur = today().slice(0, 7), year = cur.slice(0, 4);
+      const thisYear = round2(lines.filter(L => (L.ym || '').slice(0, 4) === year).reduce((s, L) => s + L.net, 0));
+      const thisMonth = round2(lines.filter(L => L.ym === cur).reduce((s, L) => s + L.net, 0));
+      const sold = !!(ov && ov.soldAt);
+      rows.push({
+        key: 'e:' + e.id, kind: 'exp', e: e, ov: ov, id: e.id, expId: e.id,
+        name: assetNameOf(e, ov), supplier: e.supplier || '', number: e.number || '',
+        date: e.date || '', serial: (ov && ov.serial) || '', note: (ov && ov.note) || e.note || '',
+        net: expNet(e), rate: expAssetRate(e), acc: acc, thisYear: thisYear, thisMonth: thisMonth,
+        monthly: fig.monthly, left: sold ? 0 : round2(expNet(e) - acc), sold: sold,
+        soldAt: ov && ov.soldAt || '', proceeds: ov && ov.proceeds, lines: lines
+      });
+    });
+  }
+  (ASSET_REG.items || []).filter(i => !i.expId).forEach(it => {
+    const fig = assetFigures(it.cost, it.date, it.prate, it.soldAt);
+    rows.push({
+      key: 'm:' + it.id, kind: 'man', it: it, id: it.id,
+      name: it.name || 'רכוש קבוע', supplier: it.supplier || '', number: it.number || '',
+      date: it.date || '', serial: it.serial || '', note: it.note || '',
+      net: fig.net, rate: fig.rate, acc: fig.acc, thisYear: fig.thisYear, thisMonth: fig.thisMonth,
+      monthly: fig.monthly, left: fig.left, sold: fig.sold,
+      soldAt: it.soldAt || '', proceeds: it.proceeds, lines: fig.lines
+    });
+  });
+  rows.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.name || '').localeCompare(b.name || '', 'he'));
+  return rows;
+}
+function assetActiveItems() { return assetRegisterItems().filter(x => !x.sold); }
+function assetSoldItems() { return assetRegisterItems().filter(x => x.sold); }
+function assetSum(arr, k) { return round2((arr || []).reduce((s, x) => s + (+x[k] || 0), 0)); }
+
+function assetBookAtSale(row) {
+  if (!row || !row.soldAt) return row ? row.left : 0;
+  const fig = assetFigures(row.net, row.date, row.rate, row.soldAt);
+  // ערך בספרים ערב הגריעה: עלות פחות פחת עד חודש המכירה (כולל)
+  return fig.sold ? round2(row.net - fig.acc) : fig.left;
+}
+
+function equipRegisterHtml() {
+  const eq = typedAssetItems('equip');
+  const sum = (arr, k) => round2(arr.reduce((s0, x) => s0 + x[k], 0));
+  const editBtn = e => `<button type="button" class="btn btn-outline btn-sm" onclick="expOpenEdit('${e.id}')">עריכה</button>`;
+  const base = x => `<td>${x.e.date ? fmtDate(x.e.date) : '—'}</td><td>${esc(x.e.supplier || '—')}</td><td>${esc(x.e.number || '—')}</td>`;
+  const plain = n => `<td class="n">${n ? fmtS(n) : '—'}</td>`;
+  let h = `<div class="pt-sec" id="pt-equip"><h3>🛠 ציוד וכלים (נפרס על כמה חודשים)</h3>`;
+  if (eq.length) {
+    const tcost = sum(eq, 'net'), tmon = sum(eq, 'thisMonth'), tacc = sum(eq, 'acc'), tleft = sum(eq, 'left');
+    h += `<div class="dash-tiles" id="pt-equip-tiles">${drillTile('eqcost', 'all', tcost, 'עלות הציוד', '<span class="tsub">לפני מע"מ</span>', 'pt-eq-cost')}${drillTile('eqacc', 'all', tacc, 'חויב עד היום', '<span class="tsub">פריסה ברווח ניהולי</span>', 'pt-eq-acc')}${drillTile('eqleft', 'all', tleft, 'יתרה לפריסה', '<span class="tsub">עדיין לא נפרס</span>', 'pt-eq-left', 'pos')}</div>`;
+    h += `<div class="stk-tools"><button type="button" class="btn btn-outline btn-sm" onclick="equipExportCsv()">⬇ Excel / CSV</button><button type="button" class="btn btn-outline btn-sm" onclick="equipPrint()">🖨 הדפסה</button></div>`;
+    h += `<div class="dash-tw" id="pt-equip-print"><table class="dash-table" id="pt-equip-table"><thead><tr><th>תאריך</th><th>ספק</th><th>חשבונית</th><th class="n">עלות</th><th class="n">חודשים</th><th class="n">חיוב החודש</th><th class="n">חויב עד היום</th><th class="n">יתרה לפריסה</th><th class="reg-noprint"></th></tr></thead><tbody>
+      ${eq.map(x => `<tr data-id="${x.e.id}">${base(x)}${plain(x.net)}<td class="n">${expEquipMonths(x.e)}</td>${plain(x.thisMonth)}${drillCell(x.acc, 'schedacc', 'x:' + x.e.id)}${drillCell(x.left, 'eqleft', 'x:' + x.e.id)}<td class="reg-noprint">${editBtn(x.e)}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="3">סה"כ</td>${drillCell(tcost, 'eqcost', 'all')}<td></td>${drillCell(tmon, 'eqmon', 'all')}${drillCell(tacc, 'eqacc', 'all')}${drillCell(tleft, 'eqleft', 'all', { strong: true })}<td class="reg-noprint"></td></tr></tfoot></table></div>
+      <p class="dash-note">הפריסה זהה לזו שבניתוח הרווחיות הניהולי, לפני מע"מ. היתרה לפריסה היא הסכום שעדיין לא נספר כהוצאה.</p>`;
+  } else h += `<p class="dash-empty">עוד לא סומן ציוד. בעריכת חשבונית בחרו «סוג חשבונאי: ציוד וכלים» ומספר חודשי פריסה (ברירת מחדל 12).</p>`;
+  h += '</div>';
+  return h;
+}
+
+function assetRegisterHtml() {
+  const all = assetRegisterItems(), act = all.filter(x => !x.sold), sold = all.filter(x => x.sold);
+  const tcost = assetSum(act, 'net'), tyear = assetSum(act, 'thisYear'), tacc = assetSum(act, 'acc'), tleft = assetSum(act, 'left');
+  let h = `<div class="pt-sec" id="pt-assets"><h3>🏭 רכוש קבוע</h3>
+    <div class="dash-tiles four" id="pt-assets-tiles">${drillTile('astcost', 'all', tcost, 'עלות', '<span class="tsub">לפני מע"מ · פעיל</span>', 'pt-ast-cost')}${drillTile('astyear', 'all', tyear, 'פחת השנה', '<span class="tsub">' + curYear() + '</span>', 'pt-ast-year')}${drillTile('astacc', 'all', tacc, 'פחת שנצבר', '<span class="tsub">עד היום</span>', 'pt-ast-acc')}${drillTile('astleft', 'all', tleft, 'ערך בספרים', '<span class="tsub">עלות פחות פחת</span>', 'pt-ast-left', 'pos')}</div>
+    <div class="stk-tools"><button type="button" class="btn btn-gold btn-sm" onclick="assetOpenForm()">➕ הוסף נכס</button><button type="button" class="btn btn-outline btn-sm" onclick="assetExportCsv()">⬇ Excel / CSV</button><button type="button" class="btn btn-outline btn-sm" onclick="assetPrint()">🖨 הדפסה</button></div>`;
+  if (!act.length && !sold.length) {
+    h += `<p class="dash-empty">עוד אין רכוש קבוע ברשימה. חשבונית שסומנה «רכוש קבוע» תופיע כאן אוטומטית, ואפשר גם להוסיף נכס ידנית (שם, תאריך, עלות ושיעור פחת).</p>`;
+  } else if (act.length) {
+    h += `<div class="dash-tw" id="pt-assets-print"><table class="dash-table" id="pt-assets-table"><thead><tr><th>שם</th><th>תאריך</th><th>ספק / חשבונית</th><th class="n">עלות</th><th class="n">שיעור</th><th class="n">פחת השנה</th><th class="n">פחת שנצבר</th><th class="n">ערך בספרים</th><th class="reg-noprint"></th></tr></thead><tbody>`;
+    act.forEach(x => {
+      const sub = [x.supplier || '', x.number ? 'חש׳ ' + x.number : '', x.serial && x.serial !== x.number ? 'ס״ד ' + x.serial : ''].filter(Boolean).join(' · ');
+      const badge = x.kind === 'man' ? ` <span class="reg-badge man">ידני</span>` : '';
+      h += `<tr data-key="${esc(x.key)}"><td>${esc(x.name)}${badge}${x.note ? `<span class="reg-sub">${esc(x.note)}</span>` : ''}</td><td>${x.date ? fmtDate(x.date) : '—'}</td><td>${esc(sub || '—')}</td><td class="n">${fmtS(x.net)}</td><td class="n">${x.rate}%</td>${drillCell(x.thisYear, 'astyear', x.key)}${drillCell(x.acc, 'astacc', x.key)}${drillCell(x.left, 'astleft', x.key, { strong: true })}<td class="act reg-noprint"><div class="reg-act">${x.kind === 'exp' ? `<button type="button" class="btn btn-outline btn-sm" onclick="expOpenEdit('${x.expId}')">חשבונית</button>` : ''}<button type="button" class="btn btn-outline btn-sm" onclick="assetOpenForm('${x.key}')">עריכה</button><button type="button" class="btn btn-outline btn-sm" onclick="assetOpenSale('${x.key}')">מכירה / גריעה</button>${x.kind === 'man' ? `<button type="button" class="btn btn-outline btn-sm" onclick="assetDeleteMan('${x.id}')">מחיקה</button>` : ''}</div></td></tr>`;
+    });
+    h += `</tbody><tfoot><tr><td colspan="3">סה"כ פעיל</td>${drillCell(tcost, 'astcost', 'all')}<td></td>${drillCell(tyear, 'astyear', 'all')}${drillCell(tacc, 'astacc', 'all')}${drillCell(tleft, 'astleft', 'all', { strong: true })}<td class="reg-noprint"></td></tr></tfoot></table></div>
+      <p class="dash-note">הפחת בקו ישר מחודש הרכישה, לפני מע"מ, וזהה לחישוב ברווח הניהולי. שיעורי הפחת הם אומדן ניהולי; הטיפול החשבונאי והמס נקבע מול שירה. נכס ידני נשמר ברשימה בלבד ואינו משנה את הרווח עד שתוזן גם חשבונית.</p>`;
+  }
+  if (sold.length) {
+    h += `<div class="reg-arch" id="pt-assets-sold"><h4>נמכר / נגרע</h4><div class="dash-tw"><table class="dash-table" id="pt-assets-sold-table"><thead><tr><th>שם</th><th>תאריך גריעה</th><th class="n">עלות</th><th class="n">פחת עד הגריעה</th><th class="n">תמורה</th><th></th></tr></thead><tbody>`;
+    sold.forEach(x => {
+      h += `<tr data-key="${esc(x.key)}"><td>${esc(x.name)}</td><td>${fmtDate(x.soldAt)}</td><td class="n">${fmtS(x.net)}</td><td class="n">${fmtS(x.acc)}</td><td class="n">${x.proceeds ? fmtS(x.proceeds) : '—'}</td><td class="act"><button type="button" class="btn btn-outline btn-sm" onclick="assetUndoSale('${x.key}')">בטל גריעה</button></td></tr>`;
+    });
+    h += `</tbody></table></div></div>`;
+  }
+  h += '</div>';
+  return h;
+}
+
+function assetPrateSelect() {
+  const v = document.getElementById('ast-prate-pre').value;
+  if (v !== 'x') document.getElementById('ast-prate').value = parseFloat(v);
+  assetFormPreview();
+}
+function assetPrateTyped() {
+  const r = String(parseFloat(document.getElementById('ast-prate').value));
+  const pre = document.getElementById('ast-prate-pre');
+  const hit = ASSET_RATE_PRESETS.find(p => p[0] !== 'x' && String(parseFloat(p[0])) === r);
+  pre.value = hit ? hit[0] : 'x';
+}
+function assetFormFillPresets() {
+  const pre = document.getElementById('ast-prate-pre');
+  pre.innerHTML = ASSET_RATE_PRESETS.map(p => `<option value="${p[0]}">${esc(p[1])}</option>`).join('');
+}
+function assetOpenForm(key) {
+  assetFormFillPresets();
+  const row = key ? assetRegisterItems().find(x => x.key === key) : null;
+  document.getElementById('ast-id').value = key || '';
+  document.getElementById('asset-form-title').textContent = row ? 'עריכת רכוש קבוע' : 'הוספת רכוש קבוע';
+  const locked = row && row.kind === 'exp';
+  document.getElementById('asset-form-sub').textContent = locked
+    ? 'השם, המספר הסידורי וההערה נשמרים ברשימה. עלות, תאריך ושיעור הפחת נקבעים בחשבונית — לחצו «חשבונית» בטבלה כדי לשנות אותם.'
+    : 'פריט ידני לרשימת הרכוש. הפחת יחושב באותה שיטה כמו בחשבונית, אבל לא ייכנס לרווח עד שתהיה גם חשבונית.';
+  document.getElementById('ast-name').value = row ? row.name : '';
+  document.getElementById('ast-date').value = row ? (row.date || '') : '';
+  document.getElementById('ast-cost').value = row ? row.net : '';
+  document.getElementById('ast-prate').value = row ? row.rate : 15;
+  document.getElementById('ast-supplier').value = row ? (row.supplier || '') : '';
+  document.getElementById('ast-serial').value = row ? (row.serial || row.number || '') : '';
+  document.getElementById('ast-note').value = row ? (row.note || '') : '';
+  ['ast-date', 'ast-cost', 'ast-prate', 'ast-prate-pre', 'ast-supplier'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.disabled = !!locked;
+  });
+  assetPrateTyped();
+  assetFormPreview();
+  openModal('modal-asset-form');
+}
+function assetFormPreview() {
+  const el = document.getElementById('ast-preview'); if (!el) return;
+  const cost = parseFloat(document.getElementById('ast-cost').value) || 0;
+  const date = document.getElementById('ast-date').value;
+  const rate = parseFloat(document.getElementById('ast-prate').value) || 0;
+  if (!(cost > 0) || !date || !(rate > 0)) { el.textContent = 'מלאו עלות, תאריך ושיעור כדי לראות את הפחת.'; return; }
+  const fig = assetFigures(cost, date, rate, '');
+  el.textContent = 'פחת חודשי: ' + fmtS(fig.monthly) + ' · שנתי: ' + fmtS(round2(cost * rate / 100)) + ' · פחת עד היום: ' + fmtS(fig.acc) + ' · ערך בספרים: ' + fmtS(fig.left);
+}
+function assetFormSave() {
+  const key = document.getElementById('ast-id').value;
+  const name = document.getElementById('ast-name').value.trim();
+  const date = document.getElementById('ast-date').value;
+  const cost = parseFloat(document.getElementById('ast-cost').value);
+  const prate = parseFloat(document.getElementById('ast-prate').value);
+  const supplier = document.getElementById('ast-supplier').value.trim();
+  const serial = document.getElementById('ast-serial').value.trim();
+  const note = document.getElementById('ast-note').value.trim();
+  if (!name) { toast('נא למלא שם לנכס'); return; }
+  const row = key ? assetRegisterItems().find(x => x.key === key) : null;
+  if (row && row.kind === 'exp') {
+    let ov = assetOverlay(row.expId);
+    if (!ov) { ov = { id: 'ao-' + genId(), expId: row.expId }; ASSET_REG.items.push(ov); }
+    ov.name = name; ov.serial = serial; ov.note = note;
+    assetLog('edit', ov.id, 'עודכנו פרטי רכוש לחשבונית ' + (row.number || ''));
+    assetRegSave();
+    closeModal('modal-asset-form');
+    renderExpAssets();
+    toast('הפרטים נשמרו');
+    return;
+  }
+  if (!date) { toast('נא למלא תאריך רכישה'); return; }
+  if (!(cost > 0)) { toast('נא למלא עלות לפני מע"מ'); return; }
+  if (!(prate > 0 && prate <= 100)) { toast('שיעור הפחת צריך להיות בין 1 ל-100'); return; }
+  if (row && row.kind === 'man') {
+    const it = assetManItem(row.id);
+    if (!it) { toast('הנכס לא נמצא'); return; }
+    Object.assign(it, { name, date, cost: round2(cost), prate, supplier, serial, number: it.number || serial, note });
+    assetLog('edit', it.id, 'עודכן נכס ידני: ' + name);
+  } else {
+    const it = { id: 'am-' + genId(), name, date, cost: round2(cost), prate, supplier, serial, number: serial, note };
+    ASSET_REG.items.push(it);
+    assetLog('add', it.id, 'נוסף נכס ידני: ' + name);
+  }
+  assetRegSave();
+  closeModal('modal-asset-form');
+  renderExpAssets();
+  toast('הרשימה עודכנה');
+}
+function assetOpenSale(key) {
+  const row = assetRegisterItems().find(x => x.key === key);
+  if (!row) return;
+  document.getElementById('asale-key').value = key;
+  document.getElementById('asset-sale-title').textContent = 'מכירה או גריעה · ' + row.name;
+  document.getElementById('asset-sale-sub').textContent = 'הנכס ירד מהרשימה הפעילה. הפחת ייעצר בחודש הגריעה. התמורה נרשמת כאן לצורך המעקב, ולא נכנסת אוטומטית לרווח.';
+  document.getElementById('asale-date').value = today();
+  document.getElementById('asale-proceeds').value = '';
+  document.getElementById('asale-note').value = '';
+  assetSalePreview();
+  openModal('modal-asset-sale');
+}
+function assetSalePreview() {
+  const el = document.getElementById('asale-preview'); if (!el) return;
+  const key = document.getElementById('asale-key').value;
+  const row = assetRegisterItems().find(x => x.key === key);
+  const d = document.getElementById('asale-date').value;
+  const proc = parseFloat(document.getElementById('asale-proceeds').value) || 0;
+  if (!row) { el.textContent = ''; return; }
+  const fig = assetFigures(row.net, row.date, row.rate, d);
+  const book = round2(row.net - fig.acc);
+  const res = round2(proc - book);
+  el.textContent = 'פחת עד חודש הגריעה: ' + fmtS(fig.acc) + ' · ערך בספרים במועד: ' + fmtS(book) + (proc ? (' · תוצאת מימוש: ' + fmtS(res) + (res >= 0 ? ' (רווח)' : ' (הפסד)')) : '');
+}
+function assetSaleSave() {
+  const key = document.getElementById('asale-key').value;
+  const row = assetRegisterItems().find(x => x.key === key);
+  const d = document.getElementById('asale-date').value;
+  const proc = parseFloat(document.getElementById('asale-proceeds').value);
+  const note = document.getElementById('asale-note').value.trim();
+  if (!row) return;
+  if (!d) { toast('נא למלא תאריך גריעה'); return; }
+  if (row.date && d < row.date) { toast('תאריך הגריעה לא יכול להיות לפני הרכישה'); return; }
+  const proceeds = isFinite(proc) && proc >= 0 ? round2(proc) : 0;
+  if (row.kind === 'exp') {
+    let ov = assetOverlay(row.expId);
+    if (!ov) { ov = { id: 'ao-' + genId(), expId: row.expId, name: row.name }; ASSET_REG.items.push(ov); }
+    ov.soldAt = d; ov.proceeds = proceeds; if (note) ov.saleNote = note;
+    assetLog('sale', ov.id, 'גריעת ' + row.name, { date: d, proceeds: proceeds });
+  } else {
+    const it = assetManItem(row.id);
+    if (!it) return;
+    it.soldAt = d; it.proceeds = proceeds; if (note) it.saleNote = note;
+    assetLog('sale', it.id, 'גריעת ' + row.name, { date: d, proceeds: proceeds });
+  }
+  assetRegSave();
+  closeModal('modal-asset-sale');
+  renderExpAssets();
+  const act = document.querySelector('.screen.active');
+  if (act && act.id === 'screen-payments') renderPayments();
+  toast('הנכס נגרע מהרשימה הפעילה');
+}
+function assetUndoSale(key) {
+  const row = assetRegisterItems().find(x => x.key === key);
+  if (!row || !confirm('להחזיר את «' + row.name + '» לרשימה הפעילה?')) return;
+  if (row.kind === 'exp') {
+    const ov = assetOverlay(row.expId);
+    if (ov) { delete ov.soldAt; delete ov.proceeds; delete ov.saleNote; }
+  } else {
+    const it = assetManItem(row.id);
+    if (it) { delete it.soldAt; delete it.proceeds; delete it.saleNote; }
+  }
+  assetLog('unsale', row.id, 'בוטלה גריעה: ' + row.name);
+  assetRegSave();
+  renderExpAssets();
+  toast('הנכס הוחזר לרשימה');
+}
+function assetDeleteMan(id) {
+  const it = assetManItem(id);
+  if (!it) return;
+  if (!confirm('למחוק את «' + (it.name || 'הנכס') + '» מהרשימה? הפעולה הזאת היא לרשימה הידנית בלבד.')) return;
+  ASSET_REG.items = ASSET_REG.items.filter(x => x.id !== id);
+  assetLog('del', id, 'נמחק נכס ידני: ' + (it.name || ''));
+  assetRegSave();
+  renderExpAssets();
+  toast('הנכס נמחק');
+}
+
+function downloadTextFile(name, text, mime) {
+  const blob = new Blob([text], { type: mime || 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function downloadCsv(name, rows) {
+  downloadTextFile(name, '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+}
+function regPrint(title, inner) {
+  const w = window.open('', '_blank');
+  if (!w) { toast('הדפדפן חסם את חלון ההדפסה'); return; }
+  w.document.write('<!doctype html><html dir="rtl" lang="he"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>body{font-family:sans-serif;padding:16px} table{border-collapse:collapse;width:100%;font-size:13px} th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:right} td.n,th.n{text-align:left} h2{margin:0 0 6px;font-size:18px} p{color:#475569;margin:0 0 12px} .reg-noprint,.act{display:none!important}</style></head><body><h2>' + esc(title) + '</h2><p>טאץ׳ ווד · ' + fmtDate(today()) + '</p>' + inner + '</body></html>');
+  w.document.close();
+  w.focus();
+  w.print();
+}
+function assetExportCsv() {
+  const rows = [['שם', 'סוג', 'תאריך רכישה', 'ספק', 'חשבונית / סידורי', 'עלות לפני מע"מ', 'שיעור פחת %', 'פחת השנה', 'פחת שנצבר', 'ערך בספרים', 'סטטוס', 'תאריך גריעה', 'תמורה', 'הערה']];
+  assetRegisterItems().forEach(x => {
+    rows.push([x.name, x.kind === 'man' ? 'ידני' : 'חשבונית', x.date || '', x.supplier || '', x.number || x.serial || '', x.net, x.rate, x.thisYear, x.acc, x.left, x.sold ? 'נגרע' : 'פעיל', x.soldAt || '', x.proceeds || '', x.note || '']);
+  });
+  const t = assetActiveItems();
+  rows.push(['סה"כ פעיל', '', '', '', '', assetSum(t, 'net'), '', assetSum(t, 'thisYear'), assetSum(t, 'acc'), assetSum(t, 'left'), '', '', '', '']);
+  downloadCsv('touch-wood-assets-' + today() + '.csv', rows);
+  toast('קובץ הרכוש הקבוע ירד');
+}
+function assetPrint() {
+  const el = document.getElementById('pt-assets-print');
+  const sold = document.getElementById('pt-assets-sold');
+  if (!el) { toast('אין עדיין רשימה להדפסה'); return; }
+  regPrint('רשימת רכוש קבוע', el.innerHTML + (sold ? sold.innerHTML : ''));
+}
+function equipExportCsv() {
+  const eq = typedAssetItems('equip');
+  if (!eq.length) { toast('אין ציוד לייצוא'); return; }
+  const rows = [['תאריך', 'ספק', 'חשבונית', 'עלות לפני מע"מ', 'חודשי פריסה', 'חיוב החודש', 'חויב עד היום', 'יתרה לפריסה']];
+  eq.forEach(x => rows.push([x.e.date || '', x.e.supplier || '', x.e.number || '', x.net, expEquipMonths(x.e), x.thisMonth, x.acc, x.left]));
+  const sum = (k) => round2(eq.reduce((s, x) => s + x[k], 0));
+  rows.push(['סה"כ', '', '', sum('net'), '', sum('thisMonth'), sum('acc'), sum('left')]);
+  downloadCsv('touch-wood-equipment-' + today() + '.csv', rows);
+  toast('קובץ הציוד ירד');
+}
+function equipPrint() {
+  const el = document.getElementById('pt-equip-print');
+  if (!el) { toast('אין עדיין רשימה להדפסה'); return; }
+  regPrint('ציוד וכלים', el.innerHTML);
+}
+
+// ---------- הלוואות ----------
+function loanNorm(s) {
+  return String(s || '').trim().toLowerCase().replace(/[.\-_]/g, ' ').replace(/\s+/g, ' ');
+}
+function loanMatchName(loan, name) {
+  const a = loanNorm(loan && loan.name), b = loanNorm(name);
+  return !!a && !!b && (a === b || a.includes(b) || b.includes(a));
+}
+function loanOf(id) { return (LOAN_REG.loans || []).find(l => l.id === id) || null; }
+function loanDay(loan) {
+  const d = (loan && loan.date) || '';
+  const n = /^\d{4}-\d{2}-\d{2}$/.test(d) ? +d.slice(8, 10) : 1;
+  return Math.min(28, Math.max(1, n));
+}
+function loanDateForYm(loan, ym) {
+  if (!/^\d{4}-\d{2}$/.test(ym || '')) return '';
+  const day = String(loanDay(loan)).padStart(2, '0');
+  return ym + '-' + day;
+}
+function loanMonthlyRate(loan) {
+  const r = (+(loan && loan.rate) || 0) / 100 / 12;
+  return r > 0 ? r : 0;
+}
+function loanSpitzerPmt(P, r, n) {
+  if (!(n > 0) || !(P > 0)) return 0;
+  if (!(r > 0)) return round2(P / n);
+  const x = Math.pow(1 + r, n);
+  return round2(P * r * x / (x - 1));
+}
+function loanStartYm(loan) {
+  if (/^\d{4}-\d{2}$/.test(loan && loan.firstYm || '')) return loan.firstYm;
+  return ((loan && loan.date) || '').slice(0, 7);
+}
+function loanSchedule(loan) {
+  const P0 = round2(+(loan && loan.principal) || 0);
+  const n = Math.round(+(loan && loan.term) || 72);
+  const N = (n >= 1 && n <= 480) ? n : 72;
+  const grace = Math.max(0, Math.min(N, Math.round(+(loan && loan.grace) || 0)));
+  const r = loanMonthlyRate(loan);
+  const method = (loan && loan.method) || 'spitzer';
+  const startYm = loanStartYm(loan);
+  const amortN = Math.max(1, N - grace);
+  let pmtAmort = 0;
+  if (method === 'spitzer' || method === 'custom') {
+    pmtAmort = (method === 'custom' || +(loan && loan.payment) > 0) && method !== 'spitzer'
+      ? round2(+loan.payment || 0)
+      : loanSpitzerPmt(P0, r, amortN);
+    if (method === 'spitzer' && +(loan && loan.payment) > 0) pmtAmort = round2(+loan.payment);
+  }
+  let bal = P0;
+  const rows = [];
+  const prinEq = round2(P0 / amortN);
+  for (let k = 0; k < N; k++) {
+    const ym = addYm(startYm, k);
+    const interest = round2(bal * r);
+    const inGrace = k < grace;
+    let prin = 0, pmt = 0;
+    if (inGrace) { pmt = interest; prin = 0; }
+    else if (method === 'principal') {
+      prin = (k === N - 1) ? bal : prinEq;
+      if (prin > bal) prin = bal;
+      pmt = round2(prin + interest);
+    } else if (method === 'interest') {
+      if (k === N - 1) { prin = bal; pmt = round2(prin + interest); }
+      else { prin = 0; pmt = interest; }
+    } else {
+      pmt = pmtAmort;
+      prin = round2(pmt - interest);
+      if (prin < 0) prin = 0;
+      if (k === N - 1 || prin > bal) { prin = bal; pmt = round2(prin + interest); }
+    }
+    prin = round2(prin);
+    pmt = round2(pmt);
+    bal = round2(bal - prin);
+    if (bal < 0.005) bal = 0;
+    rows.push({ k: k, ym: ym, date: loanDateForYm(loan, ym), pmt: pmt, interest: interest, principal: prin, balance: bal, grace: inGrace });
+  }
+  return rows;
+}
+function loanComputedPayment(loan) {
+  const sched = loanSchedule(loan);
+  const row = sched.find(s => !s.grace) || sched[0];
+  return row ? row.pmt : 0;
+}
+function loanApplied(loan, asOfDate) {
+  const asOf = asOfDate || today();
+  const sched = loanSchedule(loan);
+  const mans = (loan.payments || []).slice();
+  const used = new Set();
+  const applied = [];
+  sched.forEach(s => {
+    if ((s.date || (s.ym + '-99')) > asOf) return;
+    const ov = mans.find(p => p.id && !used.has(p.id) && (p.ym === s.ym || (p.date || '').slice(0, 7) === s.ym));
+    if (ov) {
+      used.add(ov.id);
+      applied.push({ ym: s.ym, date: ov.date || s.date, pmt: +ov.amount || 0, principal: +ov.principal || 0, interest: +ov.interest || 0, source: 'override', note: ov.note || '', id: ov.id, grace: s.grace });
+    } else {
+      applied.push(Object.assign({}, s, { source: 'sched' }));
+    }
+  });
+  mans.forEach(p => {
+    if (used.has(p.id)) return;
+    const d = p.date || ((p.ym || '') + '-01');
+    if (d && d <= asOf) applied.push({ ym: p.ym || d.slice(0, 7), date: d, pmt: +p.amount || 0, principal: +p.principal || 0, interest: +p.interest || 0, source: 'extra', note: p.note || '', id: p.id });
+  });
+  applied.sort((a, b) => (a.date || a.ym || '').localeCompare(b.date || b.ym || ''));
+  let bal = round2(+loan.principal || 0);
+  applied.forEach(a => { bal = round2(bal - (+a.principal || 0)); if (bal < 0.005) bal = 0; a.balance = bal; });
+  return { applied: applied, balance: bal, sched: sched };
+}
+function loanNext(loan, asOfDate) {
+  const t = asOfDate || today();
+  const sched = loanSchedule(loan);
+  return sched.find(s => (s.date || (s.ym + '-99')) > t) || null;
+}
+function loanLinkedExps(loan) {
+  if (typeof typedFinItems !== 'function') return [];
+  return typedFinItems().filter(x => loanMatchName(loan, x.loan) || loanMatchName(loan, x.e.supplier));
+}
+function loanRows() {
+  return (LOAN_REG.loans || []).map(l => {
+    const st = loanApplied(l);
+    const next = loanNext(l);
+    const linked = loanLinkedExps(l);
+    return { l: l, id: l.id, name: l.name || '', principal: round2(+l.principal || 0), date: l.date || '', term: l.term || 72, rate: +l.rate || 0, method: l.method || 'spitzer', payment: loanComputedPayment(l), grace: +l.grace || 0, balance: st.balance, repaid: round2(round2(+l.principal || 0) - st.balance), next: next, linked: linked, st: st };
+  }).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.name || '').localeCompare(b.name || '', 'he'));
+}
+function unmatchedFinItems() {
+  const loans = LOAN_REG.loans || [];
+  return typedFinItems().filter(x => {
+    const n = x.loan || x.e.supplier || '';
+    return n && !loans.some(l => loanMatchName(l, x.loan) || loanMatchName(l, x.e.supplier));
+  });
+}
+
+function loanRegisterHtml() {
+  const rows = loanRows();
+  const tprin = round2(rows.reduce((s, x) => s + x.principal, 0));
+  const tbal = round2(rows.reduce((s, x) => s + x.balance, 0));
+  const tnext = round2(rows.reduce((s, x) => s + (x.next ? x.next.pmt : 0), 0));
+  let h = `<div class="pt-sec" id="pt-loans"><h3>🏦 הלוואות — יתרות לסילוק</h3>
+    <div class="dash-tiles" id="pt-loan-tiles">${drillTile('loanprin', 'all', tprin, 'קרן מקורית', '<span class="tsub">סכום שנלקח</span>', 'pt-ln-prin')}${drillTile('loanbal', 'all', tbal, 'יתרה לסילוק', '<span class="tsub">קרן שנותרה</span>', 'pt-ln-bal', 'pos')}${drillTile('loannext', 'all', tnext, 'התשלום הבא', '<span class="tsub">לפי לוח הסילוקין</span>', 'pt-ln-next')}</div>
+    <div class="stk-tools"><button type="button" class="btn btn-gold btn-sm" onclick="loanOpenForm()">➕ הוסף הלוואה</button><button type="button" class="btn btn-outline btn-sm" onclick="loanExportCsv()" ${rows.length ? '' : 'disabled'}>⬇ Excel / CSV</button><button type="button" class="btn btn-outline btn-sm" onclick="loanPrint()" ${rows.length ? '' : 'disabled'}>🖨 הדפסה</button></div>`;
+  if (!rows.length) {
+    h += `<div class="reg-empty-cta" id="pt-loans-empty"><p>עדיין לא נרשמו הלוואות. לחצו «הוסף הלוואה» ומלאו שם מלווה, סכום קרן, תאריך קבלה, תקופה, ריבית ושיטת החזר (שפיצר, קרן שווה, ריבית בלבד או תשלום מותאם). לוח הסילוקין והיתרה יחושבו לבד, ואפשר יהיה לתקן או להוסיף תשלומים ידנית.</p><p>פרטי ההלוואות (BTB, שרוני ואחרות) עדיין לא הוזנו — כשיהיו ביד, אפשר להוסיף אותן כאן. חשבוניות המימון שכבר סווגו יוצגו מתחת ויקושרו אוטומטית לפי שם ההלוואה.</p></div>`;
+  } else {
+    h += `<div class="dash-tw" id="pt-loans-print"><table class="dash-table" id="pt-loans-table"><thead><tr><th>הלוואה</th><th>תאריך</th><th>שיטה</th><th class="n">קרן מקורית</th><th class="n">יתרה</th><th>תשלום הבא</th><th class="n">תשלום חודשי</th><th class="reg-noprint"></th></tr></thead><tbody>`;
+    rows.forEach(x => {
+      const nextTxt = x.next ? (fmtDate(x.next.date) + ' · ' + fmtS(x.next.pmt)) : 'סולקה';
+      const meta = (x.rate ? (x.rate + '%') : 'ללא ריבית') + ' · ' + (x.l.term || 72) + ' ח׳' + (x.grace ? (' · גרייס ' + x.grace) : '') + (x.linked.length ? ' · ' + x.linked.length + ' חשבוניות מימון' : '');
+      h += `<tr data-id="${esc(x.id)}"><td>${esc(x.name)}<span class="reg-sub">${esc(meta)}</span></td><td>${x.date ? fmtDate(x.date) : '—'}</td><td>${esc(LOAN_METHOD_LABEL[x.method] || x.method)}</td>${drillCell(x.principal, 'loanprin', x.id)}${drillCell(x.balance, 'loanbal', x.id, { strong: true })}<td>${esc(nextTxt)}</td><td class="n">${fmtS(x.payment)}</td><td class="act reg-noprint"><div class="reg-act"><button type="button" class="btn btn-outline btn-sm" onclick="loanOpenSched('${x.id}')">לוח סילוקין</button><button type="button" class="btn btn-outline btn-sm" onclick="loanOpenPay('${x.id}')">תשלום</button><button type="button" class="btn btn-outline btn-sm" onclick="loanOpenForm('${x.id}')">עריכה</button><button type="button" class="btn btn-outline btn-sm" onclick="loanDelete('${x.id}')">מחיקה</button></div></td></tr>`;
+    });
+    h += `</tbody><tfoot><tr><td colspan="3">סה"כ</td>${drillCell(tprin, 'loanprin', 'all')}${drillCell(tbal, 'loanbal', 'all', { strong: true })}<td></td>${drillCell(tnext, 'loannext', 'all')}<td class="reg-noprint"></td></tr></tfoot></table></div>
+      <p class="dash-note">היתרה היא הקרן שנותרה: הסכום המקורי פחות החזרי קרן עד היום. תשלומים מתוכננים עד היום נספרים אוטומטית, ואפשר לתקן אותם. ריבית ועמלות בחשבוניות מופיעות למטה ואינן חלק מהיתרה.</p>`;
+  }
+  const un = unmatchedFinItems();
+  if (un.length && !rows.length) {
+    const names = [...new Set(un.map(x => x.loan || x.e.supplier).filter(Boolean))];
+    h += `<p class="dash-note">חשבוניות מימון שכבר קיימות במערכת (עדיין בלי כרטיס הלוואה): ${esc(names.join(', '))}. כשתוסיפו הלוואה באותו שם, הן יקושרו אליה.</p>`;
+  }
+  h += '</div>';
+  return h;
+}
+
+function loanOpenForm(id) {
+  const l = id ? loanOf(id) : null;
+  document.getElementById('ln-id').value = id || '';
+  document.getElementById('loan-form-title').textContent = l ? 'עריכת הלוואה' : 'הוספת הלוואה';
+  document.getElementById('ln-name').value = l ? (l.name || '') : '';
+  document.getElementById('ln-date').value = l ? (l.date || '') : '';
+  document.getElementById('ln-principal').value = l ? l.principal : '';
+  document.getElementById('ln-term').value = l ? (l.term || 72) : 72;
+  document.getElementById('ln-rate').value = l ? (l.rate || 0) : '';
+  document.getElementById('ln-method').value = l ? (l.method || 'spitzer') : 'spitzer';
+  document.getElementById('ln-payment').value = l && l.payment ? l.payment : '';
+  document.getElementById('ln-grace').value = l ? (l.grace || 0) : 0;
+  document.getElementById('ln-first').value = l ? (l.firstYm || '') : '';
+  document.getElementById('ln-note').value = l ? (l.note || '') : '';
+  loanFormPreview();
+  openModal('modal-loan-form');
+}
+function loanFormDraft() {
+  return {
+    id: document.getElementById('ln-id').value || 'tmp',
+    name: document.getElementById('ln-name').value.trim(),
+    date: document.getElementById('ln-date').value,
+    principal: parseFloat(document.getElementById('ln-principal').value) || 0,
+    term: Math.round(+document.getElementById('ln-term').value) || 72,
+    rate: parseFloat(document.getElementById('ln-rate').value) || 0,
+    method: document.getElementById('ln-method').value || 'spitzer',
+    payment: parseFloat(document.getElementById('ln-payment').value) || 0,
+    grace: Math.round(+document.getElementById('ln-grace').value) || 0,
+    firstYm: document.getElementById('ln-first').value || '',
+    note: document.getElementById('ln-note').value.trim()
+  };
+}
+function loanFormPreview() {
+  const el = document.getElementById('ln-preview'); if (!el) return;
+  const d = loanFormDraft();
+  if (!(d.principal > 0) || !d.date) { el.textContent = 'מלאו קרן ותאריך קבלה כדי לראות את לוח הסילוקין.'; return; }
+  if (d.method === 'custom' && !(d.payment > 0)) { el.textContent = 'בשיטה מותאמת יש למלא תשלום חודשי.'; return; }
+  const pmt = loanComputedPayment(d);
+  const st = loanApplied(d);
+  const next = loanNext(d);
+  const linked = d.name ? loanLinkedExps(d).length : 0;
+  el.innerHTML = 'תשלום חודשי (אחרי גרייס): <b>' + fmtS(pmt) + '</b> · יתרה להיום: <b>' + fmtS(st.balance) + '</b>' + (next ? (' · הבא: ' + fmtDate(next.date) + ' · ' + fmtS(next.pmt)) : '') + (linked ? (' · ' + linked + ' חשבוניות מימון יקושרו לפי השם') : '');
+}
+function loanFormSave() {
+  const d = loanFormDraft();
+  if (!d.name) { toast('נא למלא שם מלווה או שם הלוואה'); return; }
+  if (!d.date) { toast('נא למלא תאריך קבלת ההלוואה'); return; }
+  if (!(d.principal > 0)) { toast('נא למלא את סכום הקרן'); return; }
+  if (!(d.term >= 1 && d.term <= 480)) { toast('התקופה צריכה להיות בין 1 ל-480 חודשים'); return; }
+  if (d.rate < 0 || d.rate > 80) { toast('הריבית השנתית לא נראית תקינה'); return; }
+  if (d.grace > d.term) { toast('תקופת הגרייס לא יכולה להיות ארוכה מההלוואה'); return; }
+  if (d.method === 'custom' && !(d.payment > 0)) { toast('בשיטה מותאמת יש למלא תשלום חודשי'); return; }
+  const payload = {
+    name: d.name, date: d.date, principal: round2(d.principal), term: d.term, rate: d.rate,
+    method: d.method, payment: d.payment > 0 ? round2(d.payment) : 0, grace: d.grace,
+    firstYm: d.firstYm || '', note: d.note
+  };
+  if (d.id && d.id !== 'tmp' && loanOf(d.id)) {
+    const cur = loanOf(d.id);
+    Object.assign(cur, payload);
+  } else {
+    LOAN_REG.loans.push(Object.assign({ id: 'ln-' + genId(), payments: [] }, payload));
+  }
+  loanRegSave();
+  closeModal('modal-loan-form');
+  renderExpFin();
+  toast('ההלוואה נשמרה');
+}
+function loanDelete(id) {
+  const l = loanOf(id); if (!l) return;
+  if (!confirm('למחוק את ההלוואה «' + l.name + '» מהרשימה? התשלומים שנרשמו יימחקו איתה. חשבוניות המימון לא ייפגעו.')) return;
+  LOAN_REG.loans = LOAN_REG.loans.filter(x => x.id !== id);
+  loanRegSave();
+  renderExpFin();
+  toast('ההלוואה נמחקה');
+}
+function loanOpenSched(id) {
+  const l = loanOf(id); if (!l) return;
+  const st = loanApplied(l);
+  const next = loanNext(l);
+  document.getElementById('loan-sched-title').textContent = 'לוח סילוקין · ' + l.name;
+  document.getElementById('loan-sched-sub').textContent = 'קרן ' + fmtS(l.principal) + ' · יתרה ' + fmtS(st.balance) + (next ? (' · הבא ' + fmtDate(next.date) + ' ' + fmtS(next.pmt)) : '');
+  const ovYm = new Set((l.payments || []).map(p => p.ym || (p.date || '').slice(0, 7)));
+  let h = `<table class="dash-table" id="pt-loan-sched-table"><thead><tr><th>חודש</th><th>תאריך</th><th class="n">תשלום</th><th class="n">ריבית</th><th class="n">קרן</th><th class="n">יתרה</th><th></th></tr></thead><tbody>`;
+  st.sched.forEach(s => {
+    const ov = (l.payments || []).find(p => p.ym === s.ym || (p.date || '').slice(0, 7) === s.ym);
+    const shown = ov ? { pmt: +ov.amount || 0, interest: +ov.interest || 0, principal: +ov.principal || 0 } : s;
+    const flag = s.grace ? 'גרייס' : (ov ? 'עודכן ידנית' : '');
+    h += `<tr><td>${esc(expMonthLabel(s.ym))}</td><td>${fmtDate(ov && ov.date ? ov.date : s.date)}</td><td class="n">${fmtS(shown.pmt)}</td><td class="n">${fmtS(shown.interest)}</td><td class="n">${fmtS(shown.principal)}</td><td class="n">${fmtS(s.balance)}</td><td>${flag} <button type="button" class="btn btn-outline btn-sm" onclick="loanOpenPay('${l.id}','${s.ym}')">תיקון</button></td></tr>`;
+  });
+  const extras = (l.payments || []).filter(p => !ovYm.has(p.ym || (p.date || '').slice(0, 7)) && !st.sched.some(s => s.ym === (p.ym || (p.date || '').slice(0, 7))));
+  extras.forEach(p => {
+    h += `<tr><td>${esc(expMonthLabel(p.ym || (p.date || '').slice(0, 7)))}</td><td>${fmtDate(p.date || '')}</td><td class="n">${fmtS(p.amount)}</td><td class="n">${fmtS(p.interest)}</td><td class="n">${fmtS(p.principal)}</td><td></td><td>נוסף ידנית</td></tr>`;
+  });
+  h += `</tbody></table>`;
+  const links = loanLinkedExps(l);
+  if (links.length) {
+    h += `<h4 style="margin:14px 0 6px;font-size:14px">חשבוניות מימון מקושרות</h4><table class="dash-table"><thead><tr><th>תאריך</th><th>ספק</th><th>חשבונית</th><th>סוג</th><th class="n">סכום</th><th></th></tr></thead><tbody>`;
+    links.forEach(x => {
+      h += `<tr><td>${x.e.date ? fmtDate(x.e.date) : '—'}</td><td>${esc(x.e.supplier || '—')}</td><td>${esc(x.e.number || '—')}</td><td>${esc(x.detail)}</td><td class="n">${fmtS(x.net)}</td><td><button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-loan-sched');expOpenEdit('${x.e.id}')">חשבונית</button></td></tr>`;
+    });
+    h += `</tbody></table>`;
+  }
+  document.getElementById('loan-sched-body').innerHTML = h;
+  document.getElementById('loan-sched-body').setAttribute('data-loan', l.id);
+  openModal('modal-loan-sched');
+}
+function loanSchedCsv() {
+  const id = document.getElementById('loan-sched-body').getAttribute('data-loan');
+  const l = loanOf(id); if (!l) return;
+  const st = loanApplied(l, '9999-12-31');
+  const rows = [['חודש', 'תאריך', 'תשלום', 'ריבית', 'קרן', 'יתרה']];
+  st.sched.forEach(s => rows.push([s.ym, s.date, s.pmt, s.interest, s.principal, s.balance]));
+  downloadCsv('touch-wood-loan-' + (l.name || id) + '.csv', rows);
+}
+window._loanPayManualSplit = false;
+function loanPaySplitFlag() { window._loanPayManualSplit = true; loanPayPreview(); }
+function loanOpenPay(id, ym) {
+  const l = loanOf(id); if (!l) return;
+  window._loanPayManualSplit = false;
+  document.getElementById('lp-loan').value = id;
+  document.getElementById('lp-id').value = '';
+  const sched = loanSchedule(l);
+  const row = ym ? sched.find(s => s.ym === ym) : (loanNext(l) || sched.find(s => s.ym === today().slice(0, 7)) || sched[0]);
+  const existing = (l.payments || []).find(p => (ym && (p.ym === ym || (p.date || '').slice(0, 7) === ym)));
+  document.getElementById('loan-pay-title').textContent = 'תשלום · ' + l.name;
+  document.getElementById('loan-pay-sub').textContent = row ? ('תשלום מתוכנן ל' + expMonthLabel(row.ym) + ': ' + fmtS(row.pmt) + ' (קרן ' + fmtS(row.principal) + ' · ריבית ' + fmtS(row.interest) + ')') : '';
+  document.getElementById('lp-date').value = (existing && existing.date) || (row && row.date) || today();
+  document.getElementById('lp-amount').value = existing ? existing.amount : (row ? row.pmt : '');
+  document.getElementById('lp-principal').value = existing ? existing.principal : (row ? row.principal : '');
+  document.getElementById('lp-interest').value = existing ? existing.interest : (row ? row.interest : '');
+  document.getElementById('lp-note').value = existing ? (existing.note || '') : '';
+  document.getElementById('lp-skip').checked = !!(existing && !(+existing.amount));
+  if (existing) document.getElementById('lp-id').value = existing.id;
+  window._loanPayManualSplit = !!existing;
+  loanPayPreview();
+  openModal('modal-loan-pay');
+}
+function loanPaySkip() {
+  const on = document.getElementById('lp-skip').checked;
+  if (on) {
+    document.getElementById('lp-amount').value = 0;
+    document.getElementById('lp-principal').value = 0;
+    document.getElementById('lp-interest').value = 0;
+    window._loanPayManualSplit = true;
+  }
+  loanPayPreview();
+}
+function loanPayPreview() {
+  const el = document.getElementById('lp-preview'); if (!el) return;
+  const l = loanOf(document.getElementById('lp-loan').value);
+  if (!l) { el.textContent = ''; return; }
+  let amt = parseFloat(document.getElementById('lp-amount').value) || 0;
+  if (!window._loanPayManualSplit) {
+    const d = document.getElementById('lp-date').value;
+    const ym = (d || '').slice(0, 7);
+    const row = loanSchedule(l).find(s => s.ym === ym);
+    if (row && Math.abs(amt - row.pmt) < 0.005) {
+      document.getElementById('lp-principal').value = row.principal;
+      document.getElementById('lp-interest').value = row.interest;
+    } else if (row && amt > 0) {
+      const interest = Math.min(row.interest, amt);
+      document.getElementById('lp-interest').value = round2(interest);
+      document.getElementById('lp-principal').value = round2(Math.max(0, amt - interest));
+    }
+  }
+  const prin = parseFloat(document.getElementById('lp-principal').value) || 0;
+  const st = loanApplied(l);
+  const newBal = round2(st.balance - prin + ((function(){ const id=document.getElementById('lp-id').value; const old=(l.payments||[]).find(p=>p.id===id); return old? (+old.principal||0):0; })()));
+  el.textContent = 'קרן בתשלום זה: ' + fmtS(prin) + ' · יתרה אחרי הרישום: ' + fmtS(Math.max(0, newBal));
+}
+function loanPaySave() {
+  const l = loanOf(document.getElementById('lp-loan').value); if (!l) return;
+  const date = document.getElementById('lp-date').value;
+  if (!date) { toast('נא למלא תאריך'); return; }
+  const skip = document.getElementById('lp-skip').checked;
+  const amount = skip ? 0 : (parseFloat(document.getElementById('lp-amount').value) || 0);
+  const principal = skip ? 0 : (parseFloat(document.getElementById('lp-principal').value) || 0);
+  const interest = skip ? 0 : (parseFloat(document.getElementById('lp-interest').value) || 0);
+  if (!skip && !(amount >= 0)) { toast('נא למלא סכום'); return; }
+  l.payments = l.payments || [];
+  const id = document.getElementById('lp-id').value || ('lp-' + genId());
+  const rec = { id: id, date: date, ym: date.slice(0, 7), amount: round2(amount), principal: round2(principal), interest: round2(interest), note: document.getElementById('lp-note').value.trim() };
+  const i = l.payments.findIndex(p => p.id === id || p.ym === rec.ym);
+  if (i >= 0) l.payments[i] = rec; else l.payments.push(rec);
+  loanRegSave();
+  closeModal('modal-loan-pay');
+  renderExpFin();
+  toast(skip ? 'החודש סומן כלא-שולם' : 'התשלום נרשם');
+}
+function loanExportCsv() {
+  const rows = [['הלוואה', 'תאריך קבלה', 'שיטה', 'ריבית %', 'תקופה', 'גרייס', 'קרן מקורית', 'יתרה', 'תשלום חודשי', 'תאריך תשלום הבא', 'סכום הבא']];
+  loanRows().forEach(x => rows.push([x.name, x.date || '', LOAN_METHOD_LABEL[x.method] || x.method, x.rate, x.l.term || 72, x.grace, x.principal, x.balance, x.payment, x.next ? x.next.date : '', x.next ? x.next.pmt : 0]));
+  const t = loanRows();
+  rows.push(['סה"כ', '', '', '', '', '', round2(t.reduce((s, x) => s + x.principal, 0)), round2(t.reduce((s, x) => s + x.balance, 0)), '', '', '']);
+  downloadCsv('touch-wood-loans-' + today() + '.csv', rows);
+  toast('קובץ ההלוואות ירד');
+}
+function loanPrint() {
+  const el = document.getElementById('pt-loans-print');
+  if (!el) { toast('אין עדיין רשימה להדפסה'); return; }
+  regPrint('יתרות הלוואות', el.innerHTML);
+}
+
 function stockRegLoad() {
   try {
     const r = JSON.parse(localStorage.getItem('tw_stock') || 'null');
