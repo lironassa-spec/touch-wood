@@ -728,6 +728,10 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
 .reg-empty-cta p { margin:0 0 10px; color:#475569; font-size:14px; line-height:1.55; }
 #modal-asset-form .modal, #modal-asset-sale .modal, #modal-loan-form .modal, #modal-loan-pay .modal, #modal-loan-sched .modal { max-width:560px; width:92%; }
 #modal-loan-sched .modal { max-width:800px; }
+#modal-loan-form .modal { max-width:640px; }
+#ln-sched-wrap { margin:10px 0; }
+#ln-sched-paste { width:100%; min-height:90px; box-sizing:border-box; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; direction:ltr; text-align:left; padding:8px; border:1px solid #e2e8f0; border-radius:8px; }
+#ln-sched-status { margin-top:8px; }
 @media (max-width:640px) { .reg-grid3 { grid-template-columns:1fr 1fr; } }
 
 </style>
@@ -1912,11 +1916,11 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
     </div>
     <div class="reg-grid3">
       <label>שיטת החזר
-        <select id="ln-method" onchange="loanFormPreview()">
+        <select id="ln-method" onchange="loanFormMethodChanged()">
           <option value="spitzer">שפיצר (תשלום קבוע)</option>
           <option value="principal">קרן שווה</option>
           <option value="interest">ריבית בלבד (קרן בסוף)</option>
-          <option value="custom">מותאם (תשלום שאקליד)</option>
+          <option value="custom">מותאם (לוח מיובא או תשלום קבוע)</option>
         </select>
       </label>
       <label>תשלום חודשי ₪<input type="number" id="ln-payment" min="0" step="0.01" placeholder="יחושב אוטומטית" oninput="loanFormPreview()"></label>
@@ -1925,6 +1929,20 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
     <div class="reg-grid">
       <label>חודש תשלום ראשון<input type="month" id="ln-first" oninput="loanFormPreview()"></label>
       <label>הערה<input type="text" id="ln-note"></label>
+    </div>
+    <div id="ln-sched-wrap" style="display:none">
+      <p class="reg-hint">בשיטה מותאמת אפשר לייבא לוח סילוקין רשמי מקובץ CSV או להדביק את התוכן. עמודות נתמכות: תאריך, תשלום, ריבית, קרן, יתרה, מע״מ, הערה — וגם הפורמט n,date,opening,interest,principal,payment,remaining. בלי לוח מיובא יש למלא תשלום חודשי קבוע.</p>
+      <label class="reg-l">ייבוא מקובץ CSV
+        <input type="file" id="ln-sched-file" accept=".csv,text/csv,text/plain,.txt" onchange="loanSchedFile(event)">
+      </label>
+      <label class="reg-l">הדבקת לוח (CSV)
+        <textarea id="ln-sched-paste" rows="4" placeholder="n,date,opening,interest,principal,payment,remaining"></textarea>
+      </label>
+      <div class="stk-tools">
+        <button type="button" class="btn btn-outline btn-sm" onclick="loanSchedPaste()">טען מההדבקה</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="loanSchedClear()">מחיקת הלוח המיובא</button>
+      </div>
+      <div class="reg-preview" id="ln-sched-status"></div>
     </div>
     <div class="reg-preview" id="ln-preview"></div>
     <div class="modal-actions">
@@ -1986,7 +2004,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.3.21';
+  window.TW_APP_VERSION = '7.3.22';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -7866,7 +7884,7 @@ var STOCK_COUNT = {};
 var STOCK_SHOW_ARCH = false;
 if (typeof BACKUP_KEYS !== 'undefined' && !BACKUP_KEYS.includes('tw_stock')) BACKUP_KEYS.push('tw_stock');
 
-// ===== 7.3.20: רשימת רכוש קבוע + יתרות הלוואות =====
+// ===== 7.3.20: רשימת רכוש קבוע + יתרות הלוואות (7.3.22: ייבוא לוח סילוקין מותאם) =====
 // נשמר במפתחות tw_assets / tw_loans (סנכרון ענן כמו שאר הנתונים). אין כתיבה בטעינה.
 var ASSET_REG = { v: 1, items: [], log: [] };
 var LOAN_REG = { v: 1, loans: [] };
@@ -8301,7 +8319,150 @@ function loanStartYm(loan) {
   if (/^\d{4}-\d{2}$/.test(loan && loan.firstYm || '')) return loan.firstYm;
   return ((loan && loan.date) || '').slice(0, 7);
 }
+function loanParseDate(s) {
+  const t = String(s == null ? '' : s).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+  const m = t.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  return '';
+}
+function loanParseNum(s) {
+  if (s == null || s === '') return 0;
+  const t = String(s).replace(/[₪\s]/g, '').replace(/,/g, '');
+  const n = parseFloat(t);
+  return isFinite(n) ? n : 0;
+}
+function loanCsvRecords(text) {
+  const src = String(text || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const rows = [];
+  let row = [], field = '', i = 0, q = false;
+  const pushField = () => { row.push(field); field = ''; };
+  const pushRow = () => {
+    if (row.some(c => String(c).trim() !== '')) rows.push(row);
+    row = [];
+  };
+  while (i < src.length) {
+    const c = src[i];
+    if (q) {
+      if (c === '"') {
+        if (src[i + 1] === '"') { field += '"'; i += 2; continue; }
+        q = false; i++; continue;
+      }
+      field += c; i++; continue;
+    }
+    if (c === '"') { q = true; i++; continue; }
+    if (c === ',' || c === '\t' || c === ';') { pushField(); i++; continue; }
+    if (c === '\n') { pushField(); pushRow(); i++; continue; }
+    field += c; i++;
+  }
+  if (q) { /* unclosed quote: still accept */ }
+  if (field !== '' || row.length) { pushField(); pushRow(); }
+  return rows;
+}
+function loanCsvNormHead(s) {
+  return String(s || '').trim().toLowerCase().replace(/[\"'״]/g, '').replace(/\s+/g, ' ');
+}
+const LOAN_CSV_COLS = {
+  date: ['date', 'תאריך', 'payment date', 'due', 'due date'],
+  opening: ['opening', 'opening balance', 'יתרת פתיחה', 'פתיחה', 'open'],
+  interest: ['interest', 'ריבית', 'int'],
+  principal: ['principal', 'prin', 'קרן', 'קרן נפרעת', 'קרן ששולמה'],
+  payment: ['payment', 'pmt', 'תשלום', 'סכום', 'installment'],
+  remaining: ['remaining', 'balance', 'יתרה', 'יתרת סגירה', 'closing', 'close', 'יתרה לסילוק'],
+  vat: ['vat', 'מע״מ', 'מעמ', 'מע"מ', 'maam'],
+  note: ['note', 'notes', 'הערה', 'remarks', 'הערות'],
+  n: ['n', '#', 'מספר', 'no', 'num']
+};
+function loanCsvColMap(header) {
+  const map = {};
+  header.forEach((h, i) => {
+    const n = loanCsvNormHead(h);
+    Object.keys(LOAN_CSV_COLS).forEach(k => {
+      if (LOAN_CSV_COLS[k].some(a => loanCsvNormHead(a) === n)) map[k] = i;
+    });
+  });
+  return map;
+}
+function loanParseCsvText(text) {
+  const recs = loanCsvRecords(text);
+  if (!recs.length) return { ok: false, error: 'הקובץ ריק', rows: [] };
+  const first = recs[0].map(loanCsvNormHead);
+  const looksHeader = first.some(c => ['n', 'date', 'תאריך', 'opening', 'interest', 'principal', 'payment', 'remaining', 'ריבית', 'קרן', 'תשלום', 'יתרה'].includes(c));
+  let body = recs, map;
+  if (looksHeader) {
+    map = loanCsvColMap(recs[0]);
+    body = recs.slice(1);
+  } else if (recs[0].length >= 6) {
+    map = { n: 0, date: 1, opening: 2, interest: 3, principal: 4, payment: 5, remaining: 6 };
+  } else {
+    return { ok: false, error: 'לא זוהו עמודות בלוח. צריך לפחות תאריך, קרן ותשלום (או הפורמט n,date,opening,interest,principal,payment,remaining).', rows: [] };
+  }
+  if (map.date == null) return { ok: false, error: 'חסרה עמודת תאריך בלוח.', rows: [] };
+  const rows = [];
+  const warnings = [];
+  body.forEach((cells, i) => {
+    const get = k => (map[k] != null && cells[map[k]] != null) ? cells[map[k]] : '';
+    const date = loanParseDate(get('date'));
+    if (!date) { warnings.push('שורה ' + (i + 1) + ': תאריך לא תקין'); return; }
+    const interest = loanParseNum(get('interest'));
+    const principal = loanParseNum(get('principal'));
+    let pmt = loanParseNum(get('payment'));
+    if (!(pmt > 0) && (principal || interest)) pmt = round2(principal + interest);
+    const vat = loanParseNum(get('vat'));
+    const note = String(get('note') || '').trim();
+    const opening = loanParseNum(get('opening'));
+    let balance = map.remaining != null ? loanParseNum(get('remaining')) : null;
+    rows.push({ date: date, ym: date.slice(0, 7), pmt: round2(pmt), interest: round2(interest), principal: round2(principal), vat: round2(vat), balance: balance, opening: opening || undefined, note: note, grace: false });
+  });
+  if (!rows.length) return { ok: false, error: 'לא נמצאו שורות תקפות בלוח.', rows: [], warnings: warnings };
+  rows.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  let run = rows[0].opening || null;
+  rows.forEach((s, i) => {
+    if (run == null && i === 0) run = null;
+    if (s.balance == null || s.balance === '') {
+      if (run != null) {
+        run = round2(run - s.principal);
+        if (run < 0.005) run = 0;
+        s.balance = run;
+      } else s.balance = 0;
+    } else {
+      s.balance = round2(+s.balance || 0);
+      run = s.balance;
+    }
+    if (s.opening != null) delete s.opening;
+  });
+  return { ok: true, rows: rows, warnings: warnings, error: '' };
+}
+function loanSchedRows(loan) {
+  const raw = loan && loan.sched;
+  if (!Array.isArray(raw) || !raw.length) return null;
+  return raw.map((s, k) => {
+    const date = loanParseDate(s.date) || (s.date || '');
+    const ym = s.ym || (date ? date.slice(0, 7) : '');
+    return {
+      k: k, ym: ym, date: date,
+      pmt: round2(+s.pmt || 0),
+      interest: round2(+s.interest || 0),
+      principal: round2(+s.principal || 0),
+      vat: round2(+s.vat || 0),
+      balance: round2(+s.balance || 0),
+      grace: !!s.grace,
+      note: s.note || '',
+      imported: true
+    };
+  }).filter(s => s.date || s.ym);
+}
+function loanSchedSpanMonths(rows) {
+  if (!rows || !rows.length) return 0;
+  const a = (rows[0].ym || '').split('-').map(Number);
+  const b = (rows[rows.length - 1].ym || '').split('-').map(Number);
+  if (a.length < 2 || b.length < 2 || !a[0] || !b[0]) return rows.length;
+  return (b[0] - a[0]) * 12 + (b[1] - a[1]) + 1;
+}
+
 function loanSchedule(loan) {
+  const imported = loanSchedRows(loan);
+  if (imported) return imported;
   const P0 = round2(+(loan && loan.principal) || 0);
   const n = Math.round(+(loan && loan.term) || 72);
   const N = (n >= 1 && n <= 480) ? n : 72;
@@ -8348,7 +8509,10 @@ function loanSchedule(loan) {
   return rows;
 }
 function loanComputedPayment(loan) {
+  if (+(loan && loan.payment) > 0) return round2(+loan.payment);
   const sched = loanSchedule(loan);
+  const next = loanNext(loan);
+  if (next) return next.pmt;
   const row = sched.find(s => !s.grace) || sched[0];
   return row ? row.pmt : 0;
 }
@@ -8412,7 +8576,7 @@ function loanRegisterHtml() {
     <div class="dash-tiles" id="pt-loan-tiles">${drillTile('loanprin', 'all', tprin, 'קרן מקורית', '<span class="tsub">סכום שנלקח</span>', 'pt-ln-prin')}${drillTile('loanbal', 'all', tbal, 'יתרה לסילוק', '<span class="tsub">קרן שנותרה</span>', 'pt-ln-bal', 'pos')}${drillTile('loannext', 'all', tnext, 'התשלום הבא', '<span class="tsub">לפי לוח הסילוקין</span>', 'pt-ln-next')}</div>
     <div class="stk-tools"><button type="button" class="btn btn-gold btn-sm" onclick="loanOpenForm()">➕ הוסף הלוואה</button><button type="button" class="btn btn-outline btn-sm" onclick="loanExportCsv()" ${rows.length ? '' : 'disabled'}>⬇ Excel / CSV</button><button type="button" class="btn btn-outline btn-sm" onclick="loanPrint()" ${rows.length ? '' : 'disabled'}>🖨 הדפסה</button></div>`;
   if (!rows.length) {
-    h += `<div class="reg-empty-cta" id="pt-loans-empty"><p>עדיין לא נרשמו הלוואות. לחצו «הוסף הלוואה» ומלאו שם מלווה, סכום קרן, תאריך קבלה, תקופה, ריבית ושיטת החזר (שפיצר, קרן שווה, ריבית בלבד או תשלום מותאם). לוח הסילוקין והיתרה יחושבו לבד, ואפשר יהיה לתקן או להוסיף תשלומים ידנית.</p><p>פרטי ההלוואות (BTB, שרוני ואחרות) עדיין לא הוזנו — כשיהיו ביד, אפשר להוסיף אותן כאן. חשבוניות המימון שכבר סווגו יוצגו מתחת ויקושרו אוטומטית לפי שם ההלוואה.</p></div>`;
+    h += `<div class="reg-empty-cta" id="pt-loans-empty"><p>עדיין לא נרשמו הלוואות. לחצו «הוסף הלוואה» ומלאו שם מלווה, סכום קרן, תאריך קבלה, תקופה, ריבית ושיטת החזר (שפיצר, קרן שווה, ריבית בלבד או לוח מותאם). אפשר לייבא לוח סילוקין רשמי מ-CSV. היתרה תחושב לפי הלוח, ואפשר יהיה לתקן או להוסיף תשלומים ידנית.</p><p>פרטי ההלוואות (BTB, שרוני ואחרות) עדיין לא הוזנו — כשיהיו ביד, אפשר להוסיף אותן כאן. חשבוניות המימון שכבר סווגו יוצגו מתחת ויקושרו אוטומטית לפי שם ההלוואה.</p></div>`;
   } else {
     h += `<div class="dash-tw" id="pt-loans-print"><table class="dash-table" id="pt-loans-table"><thead><tr><th>הלוואה</th><th>תאריך</th><th>שיטה</th><th class="n">קרן מקורית</th><th class="n">יתרה</th><th>תשלום הבא</th><th class="n">תשלום חודשי</th><th class="reg-noprint"></th></tr></thead><tbody>`;
     rows.forEach(x => {
@@ -8446,7 +8610,12 @@ function loanOpenForm(id) {
   document.getElementById('ln-grace').value = l ? (l.grace || 0) : 0;
   document.getElementById('ln-first').value = l ? (l.firstYm || '') : '';
   document.getElementById('ln-note').value = l ? (l.note || '') : '';
-  loanFormPreview();
+  window._loanFormSched = (l && Array.isArray(l.sched) && l.sched.length) ? l.sched.map(s => Object.assign({}, s)) : null;
+  const paste = document.getElementById('ln-sched-paste');
+  if (paste) paste.value = '';
+  const file = document.getElementById('ln-sched-file');
+  if (file) file.value = '';
+  loanFormMethodChanged();
   openModal('modal-loan-form');
 }
 function loanFormDraft() {
@@ -8461,19 +8630,74 @@ function loanFormDraft() {
     payment: parseFloat(document.getElementById('ln-payment').value) || 0,
     grace: Math.round(+document.getElementById('ln-grace').value) || 0,
     firstYm: document.getElementById('ln-first').value || '',
-    note: document.getElementById('ln-note').value.trim()
+    note: document.getElementById('ln-note').value.trim(),
+    sched: (document.getElementById('ln-method').value === 'custom' && Array.isArray(window._loanFormSched) && window._loanFormSched.length) ? window._loanFormSched : null
   };
+}
+function loanFormMethodChanged() {
+  const m = document.getElementById('ln-method').value;
+  const wrap = document.getElementById('ln-sched-wrap');
+  if (wrap) wrap.style.display = m === 'custom' ? '' : 'none';
+  loanSchedStatus();
+  loanFormPreview();
+}
+function loanSchedStatus() {
+  const el = document.getElementById('ln-sched-status'); if (!el) return;
+  const rows = window._loanFormSched;
+  if (!Array.isArray(rows) || !rows.length) { el.textContent = 'לא נטען לוח מיובא.'; return; }
+  const last = rows[rows.length - 1];
+  const prin = round2(rows.reduce((s, r) => s + (+r.principal || 0), 0));
+  el.innerHTML = 'לוח מיובא: <b>' + rows.length + '</b> שורות · סכום קרן בלוח: <b>' + fmtS(prin) + '</b> · תשלום ראשון: ' + fmtDate(rows[0].date) + ' · אחרון: ' + fmtDate(last.date) + ' · יתרה בסוף: ' + fmtS(last.balance);
+}
+function loanSchedApply(parsed) {
+  if (!parsed || !parsed.ok) { toast((parsed && parsed.error) || 'לא ניתן לטעון את הלוח'); return false; }
+  window._loanFormSched = parsed.rows;
+  const termEl = document.getElementById('ln-term');
+  const span = loanSchedSpanMonths(parsed.rows);
+  if (termEl && span > 0) termEl.value = span;
+  const firstEl = document.getElementById('ln-first');
+  if (firstEl && parsed.rows[0].ym) firstEl.value = parsed.rows[0].ym;
+  const pmts = parsed.rows.map(r => round2(+r.pmt || 0));
+  const same = pmts.length && pmts.every(v => Math.abs(v - pmts[0]) < 0.015);
+  const payEl = document.getElementById('ln-payment');
+  if (payEl && same && pmts[0] > 0 && !(parseFloat(payEl.value) > 0)) payEl.value = pmts[0];
+  loanSchedStatus();
+  loanFormPreview();
+  toast('נטען לוח של ' + parsed.rows.length + ' שורות');
+  return true;
+}
+function loanSchedFile(ev) {
+  const f = ev && ev.target && ev.target.files && ev.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => loanSchedApply(loanParseCsvText(String(reader.result || '')));
+  reader.onerror = () => toast('לא ניתן לקרוא את הקובץ');
+  reader.readAsText(f);
+}
+function loanSchedPaste() {
+  const t = (document.getElementById('ln-sched-paste') || {}).value || '';
+  loanSchedApply(loanParseCsvText(t));
+}
+function loanSchedClear() {
+  window._loanFormSched = null;
+  const paste = document.getElementById('ln-sched-paste');
+  if (paste) paste.value = '';
+  const file = document.getElementById('ln-sched-file');
+  if (file) file.value = '';
+  loanSchedStatus();
+  loanFormPreview();
 }
 function loanFormPreview() {
   const el = document.getElementById('ln-preview'); if (!el) return;
   const d = loanFormDraft();
   if (!(d.principal > 0) || !d.date) { el.textContent = 'מלאו קרן ותאריך קבלה כדי לראות את לוח הסילוקין.'; return; }
-  if (d.method === 'custom' && !(d.payment > 0)) { el.textContent = 'בשיטה מותאמת יש למלא תשלום חודשי.'; return; }
+  if (d.method === 'custom' && !(d.payment > 0) && !(d.sched && d.sched.length)) { el.textContent = 'בשיטה מותאמת יש לייבא לוח סילוקין או למלא תשלום חודשי.'; return; }
   const pmt = loanComputedPayment(d);
   const st = loanApplied(d);
   const next = loanNext(d);
   const linked = d.name ? loanLinkedExps(d).length : 0;
-  el.innerHTML = 'תשלום חודשי (אחרי גרייס): <b>' + fmtS(pmt) + '</b> · יתרה להיום: <b>' + fmtS(st.balance) + '</b>' + (next ? (' · הבא: ' + fmtDate(next.date) + ' · ' + fmtS(next.pmt)) : '') + (linked ? (' · ' + linked + ' חשבוניות מימון יקושרו לפי השם') : '');
+  const imported = d.sched && d.sched.length ? ('לוח מיובא: <b>' + d.sched.length + '</b> שורות · ') : '';
+  el.innerHTML = imported + 'תשלום' + (d.sched && d.sched.length ? '' : ' חודשי (אחרי גרייס)') + ': <b>' + fmtS(pmt) + '</b> · יתרה להיום: <b>' + fmtS(st.balance) + '</b>' + (next ? (' · הבא: ' + fmtDate(next.date) + ' · ' + fmtS(next.pmt)) : '') + (linked ? (' · ' + linked + ' חשבוניות מימון יקושרו לפי השם') : '');
 }
 function loanFormSave() {
   const d = loanFormDraft();
@@ -8483,12 +8707,14 @@ function loanFormSave() {
   if (!(d.term >= 1 && d.term <= 480)) { toast('התקופה צריכה להיות בין 1 ל-480 חודשים'); return; }
   if (d.rate < 0 || d.rate > 80) { toast('הריבית השנתית לא נראית תקינה'); return; }
   if (d.grace > d.term) { toast('תקופת הגרייס לא יכולה להיות ארוכה מההלוואה'); return; }
-  if (d.method === 'custom' && !(d.payment > 0)) { toast('בשיטה מותאמת יש למלא תשלום חודשי'); return; }
+  if (d.method === 'custom' && !(d.payment > 0) && !(d.sched && d.sched.length)) { toast('בשיטה מותאמת יש לייבא לוח סילוקין או למלא תשלום חודשי'); return; }
   const payload = {
     name: d.name, date: d.date, principal: round2(d.principal), term: d.term, rate: d.rate,
     method: d.method, payment: d.payment > 0 ? round2(d.payment) : 0, grace: d.grace,
     firstYm: d.firstYm || '', note: d.note
   };
+  if (d.method === 'custom' && d.sched && d.sched.length) payload.sched = d.sched.map(s => Object.assign({}, s));
+  else payload.sched = [];
   if (d.id && d.id !== 'tmp' && loanOf(d.id)) {
     const cur = loanOf(d.id);
     Object.assign(cur, payload);
@@ -8515,12 +8741,19 @@ function loanOpenSched(id) {
   document.getElementById('loan-sched-title').textContent = 'לוח סילוקין · ' + l.name;
   document.getElementById('loan-sched-sub').textContent = 'קרן ' + fmtS(l.principal) + ' · יתרה ' + fmtS(st.balance) + (next ? (' · הבא ' + fmtDate(next.date) + ' ' + fmtS(next.pmt)) : '');
   const ovYm = new Set((l.payments || []).map(p => p.ym || (p.date || '').slice(0, 7)));
-  let h = `<table class="dash-table" id="pt-loan-sched-table"><thead><tr><th>חודש</th><th>תאריך</th><th class="n">תשלום</th><th class="n">ריבית</th><th class="n">קרן</th><th class="n">יתרה</th><th></th></tr></thead><tbody>`;
+  const hasVat = st.sched.some(s => +s.vat > 0);
+  const imported = !!(l.sched && l.sched.length);
+  let h = `<table class="dash-table" id="pt-loan-sched-table"><thead><tr><th>חודש</th><th>תאריך</th><th class="n">תשלום</th><th class="n">ריבית</th><th class="n">קרן</th>` + (hasVat ? `<th class="n">מע״מ (לידיעה)</th>` : '') + `<th class="n">יתרה</th><th></th></tr></thead><tbody>`;
   st.sched.forEach(s => {
     const ov = (l.payments || []).find(p => p.ym === s.ym || (p.date || '').slice(0, 7) === s.ym);
     const shown = ov ? { pmt: +ov.amount || 0, interest: +ov.interest || 0, principal: +ov.principal || 0 } : s;
-    const flag = s.grace ? 'גרייס' : (ov ? 'עודכן ידנית' : '');
-    h += `<tr><td>${esc(expMonthLabel(s.ym))}</td><td>${fmtDate(ov && ov.date ? ov.date : s.date)}</td><td class="n">${fmtS(shown.pmt)}</td><td class="n">${fmtS(shown.interest)}</td><td class="n">${fmtS(shown.principal)}</td><td class="n">${fmtS(s.balance)}</td><td>${flag} <button type="button" class="btn btn-outline btn-sm" onclick="loanOpenPay('${l.id}','${s.ym}')">תיקון</button></td></tr>`;
+    const flagParts = [];
+    if (s.grace) flagParts.push('גרייס');
+    if (ov) flagParts.push('עודכן ידנית');
+    else if (imported) flagParts.push('לוח מיובא');
+    if (s.note) flagParts.push(s.note);
+    const flag = flagParts.join(' · ');
+    h += `<tr><td>${esc(expMonthLabel(s.ym))}</td><td>${fmtDate(ov && ov.date ? ov.date : s.date)}</td><td class="n">${fmtS(shown.pmt)}</td><td class="n">${fmtS(shown.interest)}</td><td class="n">${fmtS(shown.principal)}</td>` + (hasVat ? `<td class="n">${fmtS(s.vat || 0)}</td>` : '') + `<td class="n">${fmtS((st.applied.find(a => a.ym === s.ym) || s).balance)}</td><td>${esc(flag)} <button type="button" class="btn btn-outline btn-sm" onclick="loanOpenPay('${l.id}','${s.ym}')">תיקון</button></td></tr>`;
   });
   const extras = (l.payments || []).filter(p => !ovYm.has(p.ym || (p.date || '').slice(0, 7)) && !st.sched.some(s => s.ym === (p.ym || (p.date || '').slice(0, 7))));
   extras.forEach(p => {
@@ -8543,8 +8776,16 @@ function loanSchedCsv() {
   const id = document.getElementById('loan-sched-body').getAttribute('data-loan');
   const l = loanOf(id); if (!l) return;
   const st = loanApplied(l, '9999-12-31');
-  const rows = [['חודש', 'תאריך', 'תשלום', 'ריבית', 'קרן', 'יתרה']];
-  st.sched.forEach(s => rows.push([s.ym, s.date, s.pmt, s.interest, s.principal, s.balance]));
+  const hasVat = st.sched.some(s => +s.vat > 0);
+  const rows = [['חודש', 'תאריך', 'תשלום', 'ריבית', 'קרן']];
+  if (hasVat) rows[0].push('מע״מ');
+  rows[0].push('יתרה', 'הערה');
+  st.sched.forEach(s => {
+    const r = [s.ym, s.date, s.pmt, s.interest, s.principal];
+    if (hasVat) r.push(s.vat || 0);
+    r.push(s.balance, s.note || '');
+    rows.push(r);
+  });
   downloadCsv('touch-wood-loan-' + (l.name || id) + '.csv', rows);
 }
 window._loanPayManualSplit = false;
