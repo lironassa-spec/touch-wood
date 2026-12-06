@@ -762,6 +762,14 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
 .cf-na { color:#94a3b8; }
 .cf-h4 { margin:14px 0 6px; font-size:14.5px; color:#1a3a2a; }
 .cf-cardrow { display:flex; gap:12px; flex-wrap:wrap; align-items:center; font-size:13.5px; margin-bottom:8px; }
+.dash-tile.cf-est-tile { border-right-color:#ca8a04; }
+.dash-tile.cf-est-tile .cf-est-edit { display:flex; align-items:baseline; gap:6px; margin-top:4px; }
+.dash-tile.cf-est-tile .cf-est-edit span { font-size:22px; font-weight:700; color:#1a3a2a; }
+.dash-tile.cf-est-tile input[type=number] { width:160px; font-size:24px; font-weight:700; font-family:inherit; color:#1a3a2a; border:1px solid #cbd5e1; border-radius:8px; padding:4px 8px; }
+.dash-tile.cf-est-tile input[type=number]:focus { outline:2px solid #ca8a04; border-color:#ca8a04; }
+.cf-est-hint { display:block; margin-top:4px; color:#64748b; font-size:12px; font-weight:400; }
+.cf-avg-hint { font-size:13px; color:#475569; }
+#cf-cfg-monthly-est { width:140px; font-size:16px; font-weight:700; }
 #cf-cfg input[type=text], #cf-cfg input[type=number], #cf-cfg input[type=date], #cf-cfg select { padding:5px 6px; border:1px solid #cbd5e1; border-radius:7px; font-size:13.5px; }
 #cf-day-months { margin-bottom:10px; }
 .cf-invlink { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; color:#64748b; margin-top:4px; }
@@ -2086,7 +2094,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.5.6';
+  window.TW_APP_VERSION = '7.5.7';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2167,6 +2175,20 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
         } else { obj = {}; }
         if (Array.isArray(patch.cheques)) obj.cheques = patch.cheques;
         if (Array.isArray(patch.clearedCheques)) obj.clearedCheques = patch.clearedCheques;
+        obj.savedAt = patch.savedAt || Date.now();
+        written = JSON.stringify(obj);
+        tx.set(ref, { value: written, updated: Date.now() });
+        return;
+      }
+      if (opts.mode === 'merge-card-estimate') {
+        const patch = typeof v === 'string' ? JSON.parse(v) : v;
+        let obj;
+        if (snap.exists()) {
+          try { obj = JSON.parse(snap.data().value); } catch (e) { obj = {}; }
+        } else { obj = {}; }
+        obj.card = obj.card && typeof obj.card === 'object' ? obj.card : {};
+        if (patch.monthlyEstimate !== undefined) obj.card.monthlyEstimate = patch.monthlyEstimate;
+        if (patch.futureEstimate !== undefined) obj.card.futureEstimate = patch.futureEstimate;
         obj.savedAt = patch.savedAt || Date.now();
         written = JSON.stringify(obj);
         tx.set(ref, { value: written, updated: Date.now() });
@@ -10337,7 +10359,7 @@ if (typeof BACKUP_KEYS !== 'undefined' && !BACKUP_KEYS.includes('tw_cashflow')) 
 screenLabels['screen-cashflow'] = 'תזרים מזומנים';
 
 function cfEmpty() {
-  return { v: 1, opening: null, openingHistory: [], items: [], manualReceipts: [], receivedReceipts: [], cheques: [], clearedCheques: [], card: { name: 'כרטיס אשראי עסקי', last4: '', day: 15, limit: 0, statements: [], usdRate: 0, futureEstimate: 'last' }, receipts: { include: true, doneDays: 7, openDays: 30, dateOverrides: {} } };
+  return { v: 1, opening: null, openingHistory: [], items: [], manualReceipts: [], receivedReceipts: [], cheques: [], clearedCheques: [], card: { name: 'כרטיס אשראי עסקי', last4: '', day: 15, limit: 0, statements: [], usdRate: 0, futureEstimate: 'last', monthlyEstimate: 50000 }, receipts: { include: true, doneDays: 7, openDays: 30, dateOverrides: {} } };
 }
 function cfNormalize(c) {
   const d = cfEmpty();
@@ -10351,6 +10373,9 @@ function cfNormalize(c) {
   out.clearedCheques = Array.isArray(c.clearedCheques) ? c.clearedCheques : [];
   out.card = Object.assign({}, d.card, c.card || {});
   if (!Array.isArray(out.card.statements)) out.card.statements = [];
+  if (out.card.monthlyEstimate === undefined || out.card.monthlyEstimate === null || out.card.monthlyEstimate === '') out.card.monthlyEstimate = 50000;
+  else out.card.monthlyEstimate = round2(+out.card.monthlyEstimate || 0);
+  if (!['last','none','fixed','average'].includes(out.card.futureEstimate)) out.card.futureEstimate = 'last';
   out.receipts = Object.assign({}, d.receipts, c.receipts || {});
   if (!out.receipts.dateOverrides || typeof out.receipts.dateOverrides !== 'object' || Array.isArray(out.receipts.dateOverrides)) out.receipts.dateOverrides = {};
   return out;
@@ -10456,6 +10481,39 @@ async function cfCommitBalance() {
 function cfUsdRate(card) { return +card.usdRate > 0 ? +card.usdRate : 0; }
 function cfStmtAmount(s, card) { return round2((+s.ils || 0) + (+s.usd || 0) * cfUsdRate(card)); }
 function cfCardLabel(card) { return (card.name || 'כרטיס אשראי') + (card.last4 ? ' ' + card.last4 : ''); }
+function cfCardStatements(card) {
+  return ((card && card.statements) || []).filter(s => s && s.chargeDate).slice().sort((a, b) => a.chargeDate.localeCompare(b.chargeDate));
+}
+function cfCardAvg(card) {
+  const sts = cfCardStatements(card);
+  if (sts.length < 3) return null;
+  const take = sts.slice(-Math.min(6, sts.length));
+  const amount = round2(take.reduce((s, x) => s + cfStmtAmount(x, card), 0) / take.length);
+  return { amount: amount, n: take.length };
+}
+function cfCardEstForMonth(card, ym) {
+  const mode = (card && card.futureEstimate) || 'last';
+  if (mode === 'none') return null;
+  const sts = cfCardStatements(card);
+  if (sts.some(s => cfYm(s.chargeDate) === ym)) return null;
+  const last = sts[sts.length - 1];
+  const d = cfDayDate(ym, (card && card.day) || 15);
+  if (mode === 'last') {
+    if (!last || ym <= cfYm(last.chargeDate)) return null;
+    return { date: d, amt: cfStmtAmount(last, card), note: 'הערכה: כמו החיוב האחרון שהוזן (' + fmtDate(last.chargeDate) + ')' };
+  }
+  if (mode === 'average') {
+    const avg = cfCardAvg(card);
+    if (avg) return { date: d, amt: avg.amount, note: 'הערכה: ממוצע ' + avg.n + ' החיובים האחרונים' };
+    const fe = round2(+(card && card.monthlyEstimate) || 0);
+    if (fe > 0.005) return { date: d, amt: fe, note: 'הערכה: חיוב חודשי שהוזן (אין עדיין 3 חיובים לממוצע)' };
+    if (last && ym > cfYm(last.chargeDate)) return { date: d, amt: cfStmtAmount(last, card), note: 'הערכה: כמו החיוב האחרון שהוזן (' + fmtDate(last.chargeDate) + ')' };
+    return null;
+  }
+  const fe = round2(+(card && card.monthlyEstimate) || 0);
+  if (!(fe > 0.005)) return null;
+  return { date: d, amt: fe, note: 'הערכה: חיוב חודשי שהוזן' };
+}
 
 // ---- בניית התנועות ----
 
@@ -10594,20 +10652,16 @@ function cfEvents() {
     });
   });
   // כרטיס אשראי
-  const card = c.card, sts = (card.statements || []).filter(s => s.chargeDate).slice().sort((a, b) => a.chargeDate.localeCompare(b.chargeDate));
+  const card = c.card, sts = cfCardStatements(card);
   sts.forEach((s, i) => {
     if (!inR(s.chargeDate)) return;
     ev.push({ date: s.chargeDate, kind: 'card', group: 'card', label: 'חיוב ' + cfCardLabel(card), amt: -cfStmtAmount(s, card), ils: +s.ils || 0, usd: +s.usd || 0, rate: cfUsdRate(card), est: false, note: (s.asOf ? 'נכון ל-' + fmtDate(s.asOf) : '') + (s.note ? ' · ' + s.note : ''), src: { stmt: i } });
   });
-  const last = sts[sts.length - 1];
-  if (last && card.futureEstimate !== 'none') {
-    const lastYm = cfYm(last.chargeDate);
-    R.months.forEach(ym => {
-      if (ym <= lastYm) return;
-      const d = cfDayDate(ym, card.day || 15); if (!inR(d)) return;
-      ev.push({ date: d, kind: 'card', group: 'card', label: 'חיוב ' + cfCardLabel(card) + ' (הערכה)', amt: -cfStmtAmount(last, card), ils: +last.ils || 0, usd: +last.usd || 0, rate: cfUsdRate(card), est: true, note: 'הערכה: כמו החיוב האחרון שהוזן (' + fmtDate(last.chargeDate) + ')', src: { est: 1 } });
-    });
-  }
+  R.months.forEach(ym => {
+    const est = cfCardEstForMonth(card, ym);
+    if (!est || !inR(est.date)) return;
+    ev.push({ date: est.date, kind: 'card', group: 'card', label: 'חיוב ' + cfCardLabel(card) + ' (הערכה)', amt: -est.amt, est: true, note: est.note, src: { est: 1 } });
+  });
   // תקבולים צפויים מלקוחות: כל הזמנה פתוחה או שבוצעה עם יתרה (כולל מע"מ, כמו בלוח הבקרה)
   if (c.receipts.include !== false && typeof dashDebtLists === 'function' && typeof quotes !== 'undefined') {
     const { openBal, doneDebts } = dashDebtLists();
@@ -10830,9 +10884,16 @@ function renderCashflowBody() {
   const allNet = round2(tot.in - tot.out);
   const T = (cls, drill, small, id, val) => `<div class="dash-tile${cls}${drill ? ' dash-drill' : ''}"${drill || ''}><small>${small}</small><b id="${id}">${val}</b></div>`;
   // נקודת השפל וסיכום תשלומים צפויים מחושבים למעלה ונשארים בטבלה החודשית, בלי אריחים בראש המסך
-  const tiles = `<div class="dash-tiles two" id="cf-tiles">` +
+  const estAmt = round2(+(c.card && c.card.monthlyEstimate) || 0);
+  const avg = cfCardAvg(c.card);
+  const avgHint = avg ? `<span class="cf-avg-hint">ממוצע ${avg.n} החיובים האחרונים: ${fmtS(avg.amount)} <button type="button" class="btn btn-outline btn-sm" id="cf-use-avg-tile" onclick="event.stopPropagation();cfUseCardAverage(true)">השתמש בממוצע</button></span>` : '';
+  const estTile = `<div class="dash-tile cf-est-tile" id="cf-tile-card-est"><small>הערכת חיוב חודשי · כרטיס אשראי</small>
+      <div class="cf-est-edit"><span>₪</span><input type="number" step="1" min="0" id="cf-monthly-est" aria-label="הערכת חיוב חודשי" value="${esc(String(estAmt))}" onchange="cfCommitMonthlyEstimate(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"></div>
+      <small class="cf-est-hint">לחודשים בלי חיוב שהוזן · נשמר מיד ומעדכן את התזרים</small>${avgHint}</div>`;
+  const tiles = `<div class="dash-tiles" id="cf-tiles">` +
     T(op ? ((op.date && op.date < today()) ? ' cf-stale' : '') : ' cf-missing', op ? cfDrillAttr('bal', { which: 'open', ym: data.R.months[0] }, op.amount, true) : '', op ? ('יתרת בנק · ' + fmtDate(op.date)) : 'יתרת בנק', 'cf-tile-open', op ? fmtS(op.amount) : 'לא הוזנה') +
-    T(' pos', cfDrillAttr('cell', { ym: '', group: 'in' }, tot.in, true), 'תקבולים צפויים', 'cf-tile-in', fmtS(tot.in)) + `</div>`;
+    T(' pos', cfDrillAttr('cell', { ym: '', group: 'in' }, tot.in, true), 'תקבולים צפויים', 'cf-tile-in', fmtS(tot.in)) +
+    estTile + `</div>`;
   let main = '';
   if (CF_UI.view === 'month') {
     const hasChq = rows.some(r => r.cheque) || ((c.cheques || []).length > 0);
@@ -10859,7 +10920,7 @@ function renderCashflowBody() {
         ${chqFoot}
         ${cfMoneyCell(allNet, cfDrillAttr('net', { ym: '' }, allNet))}
         ${op ? cfMoneyCell(endBal, cfDrillAttr('bal', { which: 'end' }, endBal)) : '<td class="n">—</td>'}<td class="n">${op ? fmtS(low.bal) : '—'}</td></tr></tfoot></table></div>
-      <p class="dash-note">תשלומים מוצגים בסימן מינוס. הלוואות: לפי לוחות הסילוקין שברשימת ההלוואות (כולל מע"מ על ריבית, אם יש). כרטיס אשראי: החיוב שהוזן, ובחודשים שאחריו הערכה לפי החיוב האחרון. תקבולים: תשלומים שנרשמו בהזמנה מיום יתרת הפתיחה (כולל) נכנסים כתקבול בפועל; יתרות פתוחות נשארות צפויות, כולל מע"מ (כמו בלוח הבקרה). תשלום שתאריכו לפני יתרת הפתיחה לא נוסף — הוא כבר כלול ביתרת הבנק.</p></div>`;
+      <p class="dash-note">תשלומים מוצגים בסימן מינוס. הלוואות: לפי לוחות הסילוקין שברשימת ההלוואות (כולל מע"מ על ריבית, אם יש). כרטיס אשראי: בחודש עם חיוב שהוזן מוצג הסכום בפועל; בחודשים בלי חיוב — ההערכה החודשית (אפשר לערוך באריח «הערכת חיוב חודשי» למעלה, ונשמר מיד). תקבולים: תשלומים שנרשמו בהזמנה מיום יתרת הפתיחה (כולל) נכנסים כתקבול בפועל; יתרות פתוחות נשארות צפויות, כולל מע"מ (כמו בלוח הבקרה). תשלום שתאריכו לפני יתרת הפתיחה לא נוסף — הוא כבר כלול ביתרת הבנק.</p></div>`;
   } else {
     const months = data.R.months;
     const sel = CF_UI.dayMonth !== 'all' && months.indexOf(CF_UI.dayMonth) < 0 ? 'all' : CF_UI.dayMonth;
@@ -10918,7 +10979,15 @@ function cfCfgHtml() {
       <label>4 ספרות <input type="text" maxlength="4" value="${esc(card.last4 || '')}" onchange="cfCardSet('last4',this.value)" style="width:60px"></label>
       <label>יום חיוב <input type="number" min="1" max="31" value="${esc(String(card.day || 15))}" onchange="cfCardSet('day',this.value)" style="width:60px"></label>
       <label>שער דולר <input type="number" step="0.0001" value="${esc(String(card.usdRate || ''))}" onchange="cfCardSet('usdRate',this.value)" style="width:80px"></label>
-      <label>חודשים אחרי החיוב האחרון <select onchange="cfCardSet('futureEstimate',this.value)"><option value="last"${card.futureEstimate !== 'none' ? ' selected' : ''}>הערכה כמו החיוב האחרון</option><option value="none"${card.futureEstimate === 'none' ? ' selected' : ''}>לא להציג</option></select></label></div>
+      <label>חודשים בלי חיוב שהוזן <select id="cf-future-est" onchange="cfCardSet('futureEstimate',this.value)">
+        <option value="fixed"${card.futureEstimate === 'fixed' ? ' selected' : ''}>סכום קבוע שהוזן</option>
+        <option value="last"${card.futureEstimate === 'last' ? ' selected' : ''}>הערכה כמו החיוב האחרון</option>
+        <option value="average"${card.futureEstimate === 'average' ? ' selected' : ''}>ממוצע החיובים האחרונים</option>
+        <option value="none"${card.futureEstimate === 'none' ? ' selected' : ''}>לא להציג</option>
+      </select></label></div>
+    <div class="cf-cardrow"><label>הערכת חיוב חודשי <input type="number" step="1" min="0" id="cf-cfg-monthly-est" value="${esc(String(round2(+card.monthlyEstimate || 0)))}" onchange="cfCardSet('monthlyEstimate',this.value)" style="width:140px"> ₪</label>
+      ${(function(){ const a = cfCardAvg(card); return a ? `<span class="cf-avg-hint">ממוצע ${a.n} החיובים האחרונים: ${fmtS(a.amount)} <button type="button" class="btn btn-outline btn-sm" id="cf-use-avg" onclick="cfUseCardAverage(false)">השתמש בממוצע</button></span>` : '<span class="cf-avg-hint">הממוצע יופיע אחרי שיוזנו לפחות 3 חיובים בפועל</span>'; })()}</div>
+    <p class="dash-note" style="margin:0 0 8px">בחודש עם חיוב שהוזן בטבלה למטה מוצג הסכום בפועל. בחודשים בלי חיוב, לפי הבחירה למעלה: הסכום הקבוע, החיוב האחרון, או ממוצע 3–6 החיובים האחרונים. הממוצע לא נבחר לבד — רק בלחיצה או בבחירה ברשימה. אפשר לערוך את ההערכה גם באריח בראש מסך התזרים; שם היא נשמרת מיד.</p>
     <div class="dash-tw"><table class="dash-table" id="cf-stmt-table"><thead><tr><th>תאריך חיוב</th><th>סכום ₪</th><th>סכום $</th><th>מסגרת</th><th>יתרה לניצול</th><th>נכון ל</th><th></th></tr></thead>
       <tbody>${stRows || '<tr><td colspan="7" class="dash-empty">לא הוזנו חיובים</td></tr>'}</tbody></table></div>
     <button type="button" class="btn btn-outline btn-sm" id="cf-add-stmt" onclick="cfStmtAdd()" style="margin-top:8px">+ חיוב כרטיס</button>
@@ -10953,7 +11022,48 @@ function cfItemSet(id, k, v) {
 }
 function cfItemAdd() { CF_DRAFT.items = CF_DRAFT.items || []; CF_DRAFT.items.push({ id: 'cf' + genId(), name: 'פריט חדש', day: 1, amount: 0, inclVat: false, active: true, note: '' }); renderCashflowBody(); }
 function cfItemDel(id) { if (!confirm('למחוק את הפריט מהטיוטה?')) return; CF_DRAFT.items = (CF_DRAFT.items || []).filter(x => x.id !== id); renderCashflowBody(); }
-function cfCardSet(k, v) { const card = CF_DRAFT.card = CF_DRAFT.card || cfEmpty().card; if (k === 'day') v = Math.max(1, Math.min(31, Math.round(+v || 15))); if (k === 'usdRate') v = +v || 0; card[k] = v; renderCashflowBody(); }
+function cfCardSet(k, v) {
+  const card = CF_DRAFT.card = CF_DRAFT.card || cfEmpty().card;
+  if (k === 'day') v = Math.max(1, Math.min(31, Math.round(+v || 15)));
+  if (k === 'usdRate') v = +v || 0;
+  if (k === 'monthlyEstimate') v = round2(+String(v).replace(/[₪,\s]/g, '') || 0);
+  card[k] = v;
+  renderCashflowBody();
+}
+async function cfCommitMonthlyEstimate(v) {
+  if (!CF_DRAFT) cfLoad();
+  const amount = round2(+String(v == null ? '' : v).replace(/[₪,\s]/g, '') || 0);
+  if (!isFinite(amount) || amount < 0) { toast('הקלידו סכום'); return; }
+  const card = CF_DRAFT.card = CF_DRAFT.card || cfEmpty().card;
+  card.monthlyEstimate = amount;
+  card.futureEstimate = 'fixed';
+  const patch = { monthlyEstimate: amount, futureEstimate: 'fixed', savedAt: Date.now() };
+  const inp = document.getElementById('cf-monthly-est');
+  if (inp) inp.disabled = true;
+  try {
+    let written;
+    if (typeof twSaveCashflow === 'function') written = await twSaveCashflow(JSON.stringify(patch), { mode: 'merge-card-estimate' });
+    else written = JSON.stringify(Object.assign({}, cfNormalize(CF_DRAFT || CF || cfEmpty()), { card: Object.assign({}, (CF_DRAFT || CF || cfEmpty()).card, { monthlyEstimate: amount, futureEstimate: 'fixed' }), savedAt: patch.savedAt }));
+    const obj = cfNormalize(JSON.parse(written));
+    if (typeof twLocalSet === 'function') twLocalSet('tw_cashflow', written);
+    else localStorage.setItem('tw_cashflow', written);
+    CF = obj;
+    if (!CF_DRAFT) CF_DRAFT = JSON.parse(JSON.stringify(obj));
+    else { CF_DRAFT.card = obj.card; CF_DRAFT.savedAt = obj.savedAt; }
+    toast('הערכת החיוב החודשי נשמרה · ' + fmtS(amount));
+    renderCashflow();
+  } catch (e) {
+    if (e && e.code === 'cf-conflict') alert('הנתונים בענן עודכנו במקום אחר. רענן את הדף (Ctrl+F5) ואז נסה שוב.');
+    else alert('שמירת ההערכה נכשלה: ' + (e && e.message || e));
+  } finally { if (inp) inp.disabled = false; }
+}
+function cfUseCardAverage(persist) {
+  if (!CF_DRAFT) cfLoad();
+  const avg = cfCardAvg((CF_DRAFT && CF_DRAFT.card) || {});
+  if (!avg) { toast('צריך לפחות 3 חיובים בפועל'); return; }
+  if (persist) cfCommitMonthlyEstimate(avg.amount);
+  else { CF_DRAFT.card.monthlyEstimate = avg.amount; renderCashflowBody(); toast('ההערכה עודכנה לממוצע ' + fmtS(avg.amount) + ' (עדיין לא נשמר)'); }
+}
 function cfStmtAdd() { const card = CF_DRAFT.card = CF_DRAFT.card || cfEmpty().card; card.statements = card.statements || []; const ym = cfYm(today()); let d = cfDayDate(ym, card.day || 15); if (d < today()) d = cfDayDate(addYm(ym, 1), card.day || 15); card.statements.push({ chargeDate: d, ils: 0, usd: 0, limit: card.limit || 0, available: 0, asOf: today() }); renderCashflowBody(); }
 function cfStmtSet(i, k, v) { const s = ((CF_DRAFT.card || {}).statements || [])[i]; if (!s) return; s[k] = (k === 'chargeDate' || k === 'asOf') ? v : (v === '' ? 0 : round2(+v || 0)); renderCashflowBody(); }
 function cfStmtDel(i) { const st = (CF_DRAFT.card || {}).statements || []; if (!confirm('למחוק את החיוב מהטיוטה?')) return; st.splice(i, 1); renderCashflowBody(); }
