@@ -756,6 +756,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
 .dash-tile.cf-missing { border-right-color:#f59e0b; } .dash-tile.cf-missing b { color:#b45309; font-size:20px; }
 .dash-tile.cf-stale { border-right-color:#f59e0b; } .dash-tile.cf-stale small { color:#b45309; }
 .cf-est { background:#fef3c7; color:#92400e; border-radius:8px; padding:0 6px; font-size:11px; font-weight:600; }
+.cf-act { background:#dcfce7; color:#166534; border-radius:8px; padding:0 6px; font-size:11px; font-weight:600; }
 .cf-mhead td { background:#f8fafc; font-weight:700; color:#1a3a2a; }
 .cf-na { color:#94a3b8; }
 .cf-h4 { margin:14px 0 6px; font-size:14.5px; color:#1a3a2a; }
@@ -2084,7 +2085,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.5.3';
+  window.TW_APP_VERSION = '7.5.4';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -10611,6 +10612,32 @@ function cfEvents() {
       const e = cfReceiptEvent(q, kind, R, c); if (e) ev.push(e);
     });
   }
+  // תשלומים שנרשמו בהזמנה: מיום יתרת הפתיחה (כולל) נכנסים כתקבול בפועל, בלי הערכה.
+  // תאריך לפני יתרת הפתיחה לא נוסף — הוא כבר כלול ביתרת הבנק. היתרה שנותרה נשארת תקבול צפוי, כמו למעלה.
+  if (typeof quotes !== 'undefined' && Array.isArray(quotes) && typeof receiptsOf === 'function') {
+    quotes.forEach(q => {
+      if (!q || (typeof isOrderLike === 'function' && !isOrderLike(q.status))) return;
+      const recs = receiptsOf(q).slice();
+      if (!recs.length && q.paid) {
+        const due = typeof dueTotal === 'function' ? dueTotal(q) : 0;
+        const d0 = String(q.paidAt || '').slice(0, 10);
+        if (due > 0.005 && d0) recs.push({ date: d0, amount: due, note: 'סומן כשולם', id: '' });
+      }
+      recs.forEach(r => {
+        const d = String((r && r.date) || '').slice(0, 10);
+        const amt = round2(+((r && r.amount) || 0));
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !inR(d) || !(amt > 0.005)) return;
+        ev.push({
+          date: d, kind: 'paid-in', group: 'in',
+          label: ((typeof payClientName === 'function' ? payClientName(q) : q.clientName) || '') + (q.number ? ' · ' + q.number : ''),
+          amt: amt, est: false,
+          note: (r.note ? String(r.note) + ' · ' : '') + 'תשלום שנרשם בהזמנה',
+          status: 'התקבל',
+          src: { quote: q.id, receipt: (r && r.id) || '' }
+        });
+      });
+    });
+  }
   // תקבולים חד-פעמיים שהוזנו ידנית (למשל הזמנה שסומנה כשולמה לצרכים פנימיים אבל הכסף עדיין צפוי)
   (c.cheques || []).forEach(ch => {
     if (ch && ch.active === false) return;
@@ -10691,7 +10718,9 @@ function cfEvRow(e, signed) {
   if (e.kind === 'manual-in') det = esc(e.note || 'תקבול צפוי שהוזן ידנית') + (e.est ? ' · הערכה' : '');
   if (e.kind === 'receipt') det = esc(e.note || 'יתרה לגבייה') + (e.override ? ' · מועד שהוגדר בתזרים' : '');
   if (e.kind === 'cheque') det = (e.dir === 'out' ? 'שיק יוצא' : 'שיק נכנס') + (e.note ? ' · ' + esc(e.note) : '');
-  return dRow(amt, [fmtDate(e.date), esc(e.label) + (e.est ? ' <small class="cf-est">הערכה</small>' : '') + (e.override ? ' <small class="cf-est">מוגדר</small>' : ''), det, fmtS(amt)], act);
+  if (e.kind === 'paid-in') det = esc(e.note || 'תשלום שנרשם בהזמנה');
+  const badge = e.est ? ' <small class="cf-est">הערכה</small>' : (e.kind === 'paid-in' ? ' <small class="cf-act">בפועל</small>' : '');
+  return dRow(amt, [fmtDate(e.date), esc(e.label) + badge + (e.override ? ' <small class="cf-est">מוגדר</small>' : ''), det, fmtS(amt)], act);
 }
 const CF_GROUP_LABEL = { in: 'תקבולים צפויים', fixed: 'תשלומים קבועים', loan: 'הלוואות', card: 'כרטיס אשראי', cheque: 'שיקים דחויים' };
 function cfDrillSpec(kind, data, arg) {
@@ -10815,7 +10844,7 @@ function renderCashflowBody() {
         ${chqFoot}
         ${cfMoneyCell(allNet, cfDrillAttr('net', { ym: '' }, allNet))}
         ${op ? cfMoneyCell(endBal, cfDrillAttr('bal', { which: 'end' }, endBal)) : '<td class="n">—</td>'}<td class="n">${op ? fmtS(low.bal) : '—'}</td></tr></tfoot></table></div>
-      <p class="dash-note">תשלומים מוצגים בסימן מינוס. הלוואות: לפי לוחות הסילוקין שברשימת ההלוואות (כולל מע"מ על ריבית, אם יש). כרטיס אשראי: החיוב שהוזן, ובחודשים שאחריו הערכה לפי החיוב האחרון. תקבולים: יתרות פתוחות של לקוחות כולל מע"מ (כמו בלוח הבקרה) — מועד הגבייה הוא הנחה.</p></div>`;
+      <p class="dash-note">תשלומים מוצגים בסימן מינוס. הלוואות: לפי לוחות הסילוקין שברשימת ההלוואות (כולל מע"מ על ריבית, אם יש). כרטיס אשראי: החיוב שהוזן, ובחודשים שאחריו הערכה לפי החיוב האחרון. תקבולים: תשלומים שנרשמו בהזמנה מיום יתרת הפתיחה (כולל) נכנסים כתקבול בפועל; יתרות פתוחות נשארות צפויות, כולל מע"מ (כמו בלוח הבקרה). תשלום שתאריכו לפני יתרת הפתיחה לא נוסף — הוא כבר כלול ביתרת הבנק.</p></div>`;
   } else {
     const months = data.R.months;
     const sel = CF_UI.dayMonth !== 'all' && months.indexOf(CF_UI.dayMonth) < 0 ? 'all' : CF_UI.dayMonth;
@@ -10829,7 +10858,8 @@ function renderCashflowBody() {
       const head = cfYm(e.date) !== lastYm ? (lastYm = cfYm(e.date), `<tr class="cf-mhead"><td colspan="5">${esc(expMonthLabel(lastYm))}</td></tr>`) : '';
       const kindLab = e.kind === 'cheque' ? 'שיק' : e.group === 'in' ? 'תקבול' : e.kind === 'loan' ? 'הלוואה' : e.kind === 'card' ? 'כרטיס אשראי' : 'קבוע';
       const recBtn = (e.kind === 'manual-in' && e.src && e.src.manual) ? ` <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();cfMarkReceived('${esc(e.src.manual)}')">התקבל ✓</button>` : (e.kind === 'cheque' && e.src && e.src.cheque) ? ` <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();cfMarkChequeCleared('${esc(e.src.cheque)}')">נפרע ✓</button>` : '';
-      return head + `<tr class="cf-ev cf-${e.group}" data-i="${i}" style="cursor:pointer" onclick="cfDrill(${di})"><td>${fmtDate(e.date)} <small>${cfDayLabel(e.date)}</small></td><td>${esc(e.label)}${e.est ? ' <small class="cf-est">הערכה</small>' : ''}${recBtn}</td><td>${kindLab}</td>
+      const evBadge = e.est ? ' <small class="cf-est">הערכה</small>' : (e.kind === 'paid-in' ? ' <small class="cf-act">בפועל</small>' : '');
+      return head + `<tr class="cf-ev cf-${e.group}" data-i="${i}" style="cursor:pointer" onclick="cfDrill(${di})"><td>${fmtDate(e.date)} <small>${cfDayLabel(e.date)}</small></td><td>${esc(e.label)}${evBadge}${recBtn}</td><td>${kindLab}</td>
         <td class="n dash-drill" data-amt="${e.amt}" style="color:${e.amt < 0 ? '#b91c1c' : '#166534'}">${fmtS(e.amt)}</td>
         <td class="n" style="font-weight:700;${(op ? e.bal : e.cum) < 0 ? 'color:#b91c1c' : ''}">${fmtS(op ? e.bal : e.cum)}</td></tr>`;
     }).join('');
@@ -10881,7 +10911,7 @@ function cfCfgHtml() {
     <div class="cf-cardrow"><label><input type="checkbox" ${rc.include !== false ? 'checked' : ''} onchange="cfRcSet('include',this.checked)"> לכלול יתרות לקוחות</label>
       <label>עבודות שבוצעו: גבייה בעוד <input type="number" min="0" value="${esc(String(rc.doneDays ?? 7))}" onchange="cfRcSet('doneDays',this.value)" style="width:60px"> ימים</label>
       <label>הזמנות פתוחות בלי תאריך סיום: בעוד <input type="number" min="0" value="${esc(String(rc.openDays ?? 30))}" onchange="cfRcSet('openDays',this.value)" style="width:60px"> ימים</label></div>
-    <p class="dash-note" style="margin:6px 0 8px">כל הזמנה בסטטוס פתוח או בוצע עם יתרה מופיעה בתזרים. אפשר לשנות את מועד התקבול ברשימה שמתחת ללוח. ברגע שנרשם תשלום בהזמנה היתרה יורדת מהתזרים אוטומטית.</p>
+    <p class="dash-note" style="margin:6px 0 8px">כל הזמנה בסטטוס פתוח או בוצע עם יתרה מופיעה בתזרים. אפשר לשנות את מועד התקבול ברשימה שמתחת ללוח. ברגע שנרשם תשלום בהזמנה הוא נוסף כתקבול בפועל (אם התאריך הוא מיום יתרת הפתיחה ואילך), והיתרה יורדת מהצפויים. תשלום שתאריכו לפני יתרת הפתיחה לא נוסף — הוא כבר כלול ביתרת הבנק.</p>
     <h4 class="cf-h4">תקבולים צפויים חד-פעמיים</h4>
     <p class="dash-note" style="margin:0 0 6px">לתקבול שלא מופיע לבד (למשל הזמנה שסומנה כשולמה לצרכים פנימיים). הסכום כולל מע"מ. אפשר לקשר למספר הזמנה. נשמר רק בלחיצה על "שמור הגדרות".</p>
     <div class="dash-tw"><table class="dash-table" id="cf-manrec-table"><thead><tr><th>שם / לקוח</th><th>תאריך צפוי</th><th>סכום (₪)</th><th>מספר הזמנה</th><th>הערה</th><th>הערכה</th><th></th></tr></thead>
@@ -11059,7 +11089,7 @@ function cfDebtsHtml(data) {
     </tr>`;
   }).join('');
   return `<div class="dash-sec" id="cf-debts"><h3><span>תקבולים צפויים מהזמנות</span><span class="dash-sub">הזמנות פתוחות ושבוצעו עם יתרה לגבייה · כולל מע"מ</span></h3>
-    <p class="dash-note">כל הזמנה בסטטוס פתוח או בוצע עם יתרה מופיעה כאן ובתזרים. מועד התקבול ניתן לעריכה ונשמר מיד (רק בתזרים, בלי לשנות את ההזמנה). אם אין מועד מוגדר: שבוצעה — בעוד ${esc(String(c.receipts.doneDays ?? 7))} ימים; פתוחה — תאריך סיום העבודה, ואם אין או שכבר עבר — בעוד ${esc(String(c.receipts.openDays ?? 30))} ימים. ברגע שנרשם תשלום, היתרה יורדת מהתזרים לבד. הצעות מחיר שטרם אושרו כהזמנה לא נכללות.</p>
+    <p class="dash-note">כל הזמנה בסטטוס פתוח או בוצע עם יתרה מופיעה כאן ובתזרים. מועד התקבול ניתן לעריכה ונשמר מיד (רק בתזרים, בלי לשנות את ההזמנה). אם אין מועד מוגדר: שבוצעה — בעוד ${esc(String(c.receipts.doneDays ?? 7))} ימים; פתוחה — תאריך סיום העבודה, ואם אין או שכבר עבר — בעוד ${esc(String(c.receipts.openDays ?? 30))} ימים. ברגע שנרשם תשלום, הוא נוסף כתקבול בפועל מיום יתרת הפתיחה ואילך, והיתרה יורדת מהצפויים. תשלום לפני יום היתרה לא נוסף, כי הוא כבר כלול ביתרת הבנק. הצעות מחיר שטרם אושרו כהזמנה לא נכללות.</p>
     ${rows.length ? `<div class="dash-tw"><table class="dash-table" id="cf-debts-table"><thead><tr>
       <th>מספר</th><th>לקוח</th><th>סטטוס</th><th class="n">סה"כ</th><th class="n">התקבל</th><th class="n">יתרה</th><th>סיום עבודה</th><th>מועד תקבול צפוי</th>
     </tr></thead><tbody>${trs}</tbody></table></div>
