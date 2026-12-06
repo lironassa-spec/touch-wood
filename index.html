@@ -2085,7 +2085,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.5.4';
+  window.TW_APP_VERSION = '7.5.5';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -10552,6 +10552,21 @@ function cfReceiptEvent(q, kind, R, c) {
   };
 }
 
+// תקבול בהזמנה שכבר מיוצג כשיק מקושר (אותו סכום ואותו תאריך) לא נוסף שוב לתזרים.
+function cfReceiptMatchesCheque(q, d, amt, c) {
+  const list = ((c || {}).cheques || []).filter(ch => ch && ch.active !== false && ch.dir !== 'out');
+  return list.some(ch => {
+    if (Math.abs(round2(+ch.amount || 0) - amt) > 0.005) return false;
+    if (String(ch.date || '').slice(0, 10) !== d) return false;
+    const qid = ch.quoteId || '';
+    const num = String(ch.orderNumber || '').trim();
+    if (qid && q.id && qid === q.id) return true;
+    const qnum = String(q.number || '');
+    const onum = String((q.order && q.order.orderNumber) || q.orderNumber || '');
+    if (num && (num === qnum || (onum && num === onum))) return true;
+    return false;
+  });
+}
 function cfEvents() {
   const R = cfRange(), c = cfNormalize(CF_DRAFT), ev = [];
   const inR = d => d && d >= R.from && d <= R.to; // כל התנועות מיתרת הפתיחה (כולל לפני היום, לחישוב יתרה)
@@ -10627,6 +10642,7 @@ function cfEvents() {
         const d = String((r && r.date) || '').slice(0, 10);
         const amt = round2(+((r && r.amount) || 0));
         if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !inR(d) || !(amt > 0.005)) return;
+        if (cfReceiptMatchesCheque(q, d, amt, c)) return;
         ev.push({
           date: d, kind: 'paid-in', group: 'in',
           label: ((typeof payClientName === 'function' ? payClientName(q) : q.clientName) || '') + (q.number ? ' · ' + q.number : ''),
