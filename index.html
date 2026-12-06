@@ -756,6 +756,8 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
 .cf-invlink { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; color:#64748b; margin-top:4px; }
 #cf-debts-table input[type=date] { padding:4px 6px; border:1px solid #cbd5e1; border-radius:7px; font-size:13px; }
 #cf-debts-table tr.cf-ov { background:#f0fdf4; }
+#cf-cheques-table input, #cf-cheques-table select { padding:4px 6px; border:1px solid #cbd5e1; border-radius:7px; font-size:13px; }
+#cf-cheques-table tr.cf-outwin td { background:#fffbeb; }
 @media (max-width: 560px) { .cf-openbar input[type=text] { width:110px; } }
 </style>
 </head>
@@ -2056,7 +2058,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.4.6';
+  window.TW_APP_VERSION = '7.4.7';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -2124,6 +2126,19 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
         } else { obj = {}; }
         obj.receipts = obj.receipts || {};
         obj.receipts.dateOverrides = (patch.dateOverrides && typeof patch.dateOverrides === 'object' && !Array.isArray(patch.dateOverrides)) ? patch.dateOverrides : (obj.receipts.dateOverrides || {});
+        obj.savedAt = patch.savedAt || Date.now();
+        written = JSON.stringify(obj);
+        tx.set(ref, { value: written, updated: Date.now() });
+        return;
+      }
+      if (opts.mode === 'merge-cheques') {
+        const patch = typeof v === 'string' ? JSON.parse(v) : v;
+        let obj;
+        if (snap.exists()) {
+          try { obj = JSON.parse(snap.data().value); } catch (e) { obj = {}; }
+        } else { obj = {}; }
+        if (Array.isArray(patch.cheques)) obj.cheques = patch.cheques;
+        if (Array.isArray(patch.clearedCheques)) obj.clearedCheques = patch.clearedCheques;
         obj.savedAt = patch.savedAt || Date.now();
         written = JSON.stringify(obj);
         tx.set(ref, { value: written, updated: Date.now() });
@@ -10067,7 +10082,7 @@ if (typeof BACKUP_KEYS !== 'undefined' && !BACKUP_KEYS.includes('tw_cashflow')) 
 screenLabels['screen-cashflow'] = 'תזרים מזומנים';
 
 function cfEmpty() {
-  return { v: 1, opening: null, openingHistory: [], items: [], manualReceipts: [], receivedReceipts: [], card: { name: 'כרטיס אשראי עסקי', last4: '', day: 15, limit: 0, statements: [], usdRate: 0, futureEstimate: 'last' }, receipts: { include: true, doneDays: 7, openDays: 30, dateOverrides: {} } };
+  return { v: 1, opening: null, openingHistory: [], items: [], manualReceipts: [], receivedReceipts: [], cheques: [], clearedCheques: [], card: { name: 'כרטיס אשראי עסקי', last4: '', day: 15, limit: 0, statements: [], usdRate: 0, futureEstimate: 'last' }, receipts: { include: true, doneDays: 7, openDays: 30, dateOverrides: {} } };
 }
 function cfNormalize(c) {
   const d = cfEmpty();
@@ -10077,6 +10092,8 @@ function cfNormalize(c) {
   out.openingHistory = Array.isArray(c.openingHistory) ? c.openingHistory : [];
   out.manualReceipts = Array.isArray(c.manualReceipts) ? c.manualReceipts : [];
   out.receivedReceipts = Array.isArray(c.receivedReceipts) ? c.receivedReceipts : [];
+  out.cheques = Array.isArray(c.cheques) ? c.cheques : [];
+  out.clearedCheques = Array.isArray(c.clearedCheques) ? c.clearedCheques : [];
   out.card = Object.assign({}, d.card, c.card || {});
   if (!Array.isArray(out.card.statements)) out.card.statements = [];
   out.receipts = Object.assign({}, d.receipts, c.receipts || {});
@@ -10342,6 +10359,22 @@ function cfEvents() {
     });
   }
   // תקבולים חד-פעמיים שהוזנו ידנית (למשל הזמנה שסומנה כשולמה לצרכים פנימיים אבל הכסף עדיין צפוי)
+  (c.cheques || []).forEach(ch => {
+    if (ch && ch.active === false) return;
+    const d = ch.date || '';
+    const amt = round2(+ch.amount || 0);
+    if (!d || !inR(d) || !(amt > 0.005)) return; // לא דוחסים שיק שמועדו מחוץ לחלון
+    const out = ch.dir === 'out';
+    const who = ch.party || (out ? 'ספק' : 'לקוח');
+    ev.push({
+      date: d, kind: 'cheque', group: out ? 'cheque' : 'in',
+      dir: out ? 'out' : 'in',
+      label: (out ? 'שיק ל-' : 'שיק מ-') + who + (ch.orderNumber ? ' · ' + ch.orderNumber : ''),
+      amt: out ? -amt : amt, est: false,
+      note: ch.note || '',
+      src: { cheque: ch.id, quote: ch.quoteId || '', orderNumber: ch.orderNumber || '' }
+    });
+  });
   (c.manualReceipts || []).forEach(r => {
     if (r && r.active === false) return;
     const d = r.date || '';
@@ -10358,7 +10391,7 @@ function cfEvents() {
       src: { manual: r.id, quote: q && q.id, orderNumber: num }
     });
   });
-  const order = { in: 0, card: 1, loan: 2, fixed: 3 };
+  const order = { in: 0, card: 1, loan: 2, fixed: 3, cheque: 4 };
   ev.sort((a, b) => a.date.localeCompare(b.date) || (order[a.group] - order[b.group]) || a.label.localeCompare(b.label, 'he'));
   const op = cfOpening();
   let run = 0;
@@ -10374,8 +10407,8 @@ function cfMonthRows(data) {
   return R.months.map(ym => {
     const list = ev.filter(e => cfYm(e.date) === ym);
     const sum = g => round2(list.filter(e => e.group === g).reduce((t, e) => t + e.amt, 0));
-    const row = { ym, list, in: sum('in'), fixed: sum('fixed'), loan: sum('loan'), card: sum('card') };
-    row.net = round2(row.in + row.fixed + row.loan + row.card);
+    const row = { ym, list, in: sum('in'), fixed: sum('fixed'), loan: sum('loan'), card: sum('card'), cheque: sum('cheque') };
+    row.net = round2(row.in + row.fixed + row.loan + row.card + row.cheque);
     row.open = op ? round2(open) : null;
     row.close = op ? round2(open + row.net) : null;
     const bals = list.map(e => e.bal).filter(b => b !== null);
@@ -10393,6 +10426,7 @@ function cfEvRow(e, signed) {
   else if (e.src.loan) act = `<button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-dash-drill');loanOpenSched('${e.src.loan}')">לוח סילוקין</button>`;
   else if (e.src.item || e.kind === 'card') act = `<button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-dash-drill');cfOpenCfg()">הגדרות</button>`;
   if (e.src && e.src.manual) act += (act ? ' ' : '') + `<button type="button" class="btn btn-primary btn-sm" onclick="cfMarkReceived('${esc(e.src.manual)}')">התקבל ✓</button>`;
+  if (e.kind === 'cheque' && e.src && e.src.cheque) act += (act ? ' ' : '') + `<button type="button" class="btn btn-primary btn-sm" onclick="cfMarkChequeCleared('${esc(e.src.cheque)}')">נפרע ✓</button>`;
   if (e.kind === 'receipt' && e.src && e.src.quote) {
     const dv = esc(e.assumed || e.date || '');
     act += (act ? ' ' : '') + `<label style="display:inline-flex;align-items:center;gap:6px;font-size:13px">מועד <input type="date" value="${dv}" onchange="cfSetReceiptDate('${esc(e.src.quote)}',this.value)"></label>`;
@@ -10403,9 +10437,10 @@ function cfEvRow(e, signed) {
   if (e.kind === 'card') det = fmtS(e.ils) + (e.usd ? ' + $' + e.usd + (e.rate ? ' × ' + e.rate + ' = ' + fmtS(e.usd * e.rate) : ' (לא הוזן שער — הדולרים לא נספרו)') : '') + (e.note ? ' · ' + esc(e.note) : '');
   if (e.kind === 'manual-in') det = esc(e.note || 'תקבול צפוי שהוזן ידנית') + (e.est ? ' · הערכה' : '');
   if (e.kind === 'receipt') det = esc(e.note || 'יתרה לגבייה') + (e.override ? ' · מועד שהוגדר בתזרים' : '');
+  if (e.kind === 'cheque') det = (e.dir === 'out' ? 'שיק יוצא' : 'שיק נכנס') + (e.note ? ' · ' + esc(e.note) : '');
   return dRow(amt, [fmtDate(e.date), esc(e.label) + (e.est ? ' <small class="cf-est">הערכה</small>' : '') + (e.override ? ' <small class="cf-est">מוגדר</small>' : ''), det, fmtS(amt)], act);
 }
-const CF_GROUP_LABEL = { in: 'תקבולים צפויים', fixed: 'תשלומים קבועים', loan: 'הלוואות', card: 'כרטיס אשראי' };
+const CF_GROUP_LABEL = { in: 'תקבולים צפויים', fixed: 'תשלומים קבועים', loan: 'הלוואות', card: 'כרטיס אשראי', cheque: 'שיקים דחויים' };
 function cfDrillSpec(kind, data, arg) {
   const cols = ['תאריך', 'פריט', 'פרטים', 'סכום'];
   const rows = cfMonthRows(data);
@@ -10416,12 +10451,12 @@ function cfDrillSpec(kind, data, arg) {
   }
   if (kind === 'out') {
     const list = data.ev.filter(e => (!arg.ym || cfYm(e.date) === arg.ym) && e.amt < 0);
-    const secs = ['card', 'loan', 'fixed'].map(g => ({ title: CF_GROUP_LABEL[g], cols, rows: list.filter(e => e.group === g).map(e => cfEvRow(e, false)) })).filter(s => s.rows.length);
+    const secs = ['card', 'loan', 'fixed', 'cheque'].map(g => ({ title: CF_GROUP_LABEL[g], cols, rows: list.filter(e => e.group === g).map(e => cfEvRow(e, false)) })).filter(s => s.rows.length);
     return { title: 'תשלומים צפויים · ' + (arg.ym ? expMonthLabel(arg.ym) : 'כל התקופה'), sub: 'כל התשלומים בתקופה · כולל מע"מ', mode: 'list', sections: secs, total: sumArr(list, e => -e.amt), totalLabel: 'סה"כ תשלומים (כולל מע"מ)' };
   }
   if (kind === 'net') {
     const list = data.ev.filter(e => !arg.ym || cfYm(e.date) === arg.ym);
-    const secs = ['in', 'card', 'loan', 'fixed'].map(g => ({ title: CF_GROUP_LABEL[g] + (g === 'in' ? ' (+)' : ' (−)'), cols, rows: list.filter(e => e.group === g).map(e => cfEvRow(e, true)) })).filter(s => s.rows.length);
+    const secs = ['in', 'card', 'loan', 'fixed', 'cheque'].map(g => ({ title: CF_GROUP_LABEL[g] + (g === 'in' ? ' (+)' : ' (−)'), cols, rows: list.filter(e => e.group === g).map(e => cfEvRow(e, true)) })).filter(s => s.rows.length);
     return { title: 'תזרים נטו · ' + (arg.ym ? expMonthLabel(arg.ym) : 'כל התקופה'), sub: 'תקבולים פחות תשלומים · כולל מע"מ', mode: 'list', sections: secs, total: sumArr(list, e => e.amt), totalLabel: 'נטו (כולל מע"מ)' };
   }
   if (kind === 'bal') { // arg = {ym, which:'open'|'close'|'low'|'end'}
@@ -10429,7 +10464,7 @@ function cfDrillSpec(kind, data, arg) {
     if (!op) return { title: 'יתרת בנק צפויה', sub: '', mode: 'list', sections: [], note: 'לא הוזנה יתרת בנק פתיחה. הקלידו את היתרה בשדה שבראש המסך כדי לראות יתרה צפויה.', total: 0, totalLabel: 'יתרה' };
     const upto = arg.which === 'open' ? data.ev.filter(e => cfYm(e.date) < arg.ym) : arg.which === 'close' ? data.ev.filter(e => cfYm(e.date) <= arg.ym) : arg.which === 'low' ? data.ev.filter(e => e.date <= arg.date) : data.ev;
     const items = [{ label: 'יתרת פתיחה שהוזנה (' + fmtDate(op.date) + (op.draft ? ', לא נשמרה' : '') + ')', amt: op.amount }];
-    ['in', 'card', 'loan', 'fixed'].forEach(g => { const s = sumArr(upto.filter(e => e.group === g), e => e.amt); if (s) items.push({ label: CF_GROUP_LABEL[g], amt: s }); });
+    ['in', 'card', 'loan', 'fixed', 'cheque'].forEach(g => { const s = sumArr(upto.filter(e => e.group === g), e => e.amt); if (s) items.push({ label: CF_GROUP_LABEL[g], amt: s }); });
     const tot = round2(items.reduce((t, x) => t + x.amt, 0));
     const ttl = arg.which === 'open' ? 'יתרת פתיחה · ' + expMonthLabel(arg.ym) : arg.which === 'close' ? 'יתרת סגירה · ' + expMonthLabel(arg.ym) : arg.which === 'low' ? 'נקודת השפל · ' + fmtDate(arg.date) : 'יתרה צפויה בסוף התקופה';
     return { title: ttl, sub: 'יתרת הפתיחה + כל התנועות עד המועד · כולל מע"מ', mode: 'list', sections: [labelAmtTable('', items)], total: tot, totalLabel: 'יתרה צפויה' };
@@ -10472,7 +10507,7 @@ function renderCashflowBody() {
   const body = document.getElementById('cashflow-body'); if (!body) return;
   CF_DRILLS = [];
   const data = cfEvents(), rows = cfMonthRows(data), op = data.op, c = data.c;
-  const tot = { in: sumArr(rows, r => r.in), out: -sumArr(rows, r => r.fixed + r.loan + r.card) };
+  const tot = { in: sumArr(rows, r => r.in), out: -sumArr(rows, r => r.fixed + r.loan + r.card + (r.cheque || 0)) };
   const endBal = op ? rows[rows.length - 1].close : null;
   const startBal = rows.length ? rows[0].open : (op ? op.amount : null);
   let low = null;
@@ -10503,14 +10538,19 @@ function renderCashflowBody() {
         : T(allNet < 0 ? ' neg' : ' pos', cfDrillAttr('net', { ym: '' }, allNet, true), 'שינוי מצטבר בתקופה', 'cf-tile-low', fmtS(allNet))) + `</div>`;
   let main = '';
   if (CF_UI.view === 'month') {
+    const hasChq = rows.some(r => r.cheque) || ((c.cheques || []).length > 0);
+    const chqHead = hasChq ? '<th class="n">שיקים</th>' : '';
+    const chqCell = r => hasChq ? cfMoneyCell(r.cheque, cfDrillAttr('cell', { ym: r.ym, group: 'cheque' }, r.cheque)) : '';
+    const chqFoot = hasChq ? cfMoneyCell(sumArr(rows, r => r.cheque || 0), cfDrillAttr('cell', { ym: '', group: 'cheque' }, sumArr(rows, r => r.cheque || 0))) : '';
     main = `<div class="dash-sec" id="cf-month"><h3><span>תזרים חודשי</span><span class="dash-sub">לחצו על סכום לפירוט</span></h3><div class="dash-tw"><table class="dash-table" id="cf-month-table"><thead><tr>
-      <th>חודש</th><th class="n">יתרת פתיחה</th><th class="n">תקבולים צפויים</th><th class="n">תשלומים קבועים</th><th class="n">הלוואות</th><th class="n">כרטיס אשראי</th><th class="n">נטו לחודש</th><th class="n">יתרת סגירה</th><th class="n">שפל בחודש</th></tr></thead><tbody>
+      <th>חודש</th><th class="n">יתרת פתיחה</th><th class="n">תקבולים צפויים</th><th class="n">תשלומים קבועים</th><th class="n">הלוואות</th><th class="n">כרטיס אשראי</th>${chqHead}<th class="n">נטו לחודש</th><th class="n">יתרת סגירה</th><th class="n">שפל בחודש</th></tr></thead><tbody>
       ${rows.map(r => `<tr data-ym="${r.ym}"><td class="dash-m-lab" style="cursor:pointer" onclick="CF_UI.view='day';CF_UI.dayMonth='${r.ym}';renderCashflowBody()" title="פירוט יום אחר יום">${esc(expMonthLabel(r.ym))}</td>
         ${op ? cfMoneyCell(r.open, cfDrillAttr('bal', { which: 'open', ym: r.ym }, r.open)) : '<td class="n cf-na">—</td>'}
         ${cfMoneyCell(r.in, cfDrillAttr('cell', { ym: r.ym, group: 'in' }, r.in))}
         ${cfMoneyCell(r.fixed, cfDrillAttr('cell', { ym: r.ym, group: 'fixed' }, -r.fixed))}
         ${cfMoneyCell(r.loan, cfDrillAttr('cell', { ym: r.ym, group: 'loan' }, -r.loan))}
         ${cfMoneyCell(r.card, cfDrillAttr('cell', { ym: r.ym, group: 'card' }, -r.card))}
+        ${chqCell(r)}
         ${cfMoneyCell(r.net, cfDrillAttr('net', { ym: r.ym }, r.net), 'font-weight:700')}
         ${op ? cfMoneyCell(r.close, cfDrillAttr('bal', { which: 'close', ym: r.ym }, r.close), 'font-weight:700') : '<td class="n cf-na">—</td>'}
         ${op ? cfMoneyCell(r.low, '') : '<td class="n cf-na">—</td>'}</tr>`).join('')}
@@ -10519,6 +10559,7 @@ function renderCashflowBody() {
         ${cfMoneyCell(sumArr(rows, r => r.fixed), cfDrillAttr('cell', { ym: '', group: 'fixed' }, -sumArr(rows, r => r.fixed)))}
         ${cfMoneyCell(sumArr(rows, r => r.loan), cfDrillAttr('cell', { ym: '', group: 'loan' }, -sumArr(rows, r => r.loan)))}
         ${cfMoneyCell(sumArr(rows, r => r.card), cfDrillAttr('cell', { ym: '', group: 'card' }, -sumArr(rows, r => r.card)))}
+        ${chqFoot}
         ${cfMoneyCell(allNet, cfDrillAttr('net', { ym: '' }, allNet))}
         ${op ? cfMoneyCell(endBal, cfDrillAttr('bal', { which: 'end' }, endBal)) : '<td class="n">—</td>'}<td class="n">${op ? fmtS(low.bal) : '—'}</td></tr></tfoot></table></div>
       <p class="dash-note">תשלומים מוצגים בסימן מינוס. הלוואות: לפי לוחות הסילוקין שברשימת ההלוואות (כולל מע"מ על ריבית, אם יש). כרטיס אשראי: החיוב שהוזן, ובחודשים שאחריו הערכה לפי החיוב האחרון. תקבולים: יתרות פתוחות של לקוחות כולל מע"מ (כמו בלוח הבקרה) — מועד הגבייה הוא הנחה.</p></div>`;
@@ -10533,8 +10574,8 @@ function renderCashflowBody() {
       CF_DRILLS.push({ kind: 'ev', arg: e });
       const di = CF_DRILLS.length - 1;
       const head = cfYm(e.date) !== lastYm ? (lastYm = cfYm(e.date), `<tr class="cf-mhead"><td colspan="5">${esc(expMonthLabel(lastYm))}</td></tr>`) : '';
-      const kindLab = e.group === 'in' ? 'תקבול' : e.kind === 'loan' ? 'הלוואה' : e.kind === 'card' ? 'כרטיס אשראי' : 'קבוע';
-      const recBtn = (e.kind === 'manual-in' && e.src && e.src.manual) ? ` <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();cfMarkReceived('${esc(e.src.manual)}')">התקבל ✓</button>` : '';
+      const kindLab = e.kind === 'cheque' ? 'שיק' : e.group === 'in' ? 'תקבול' : e.kind === 'loan' ? 'הלוואה' : e.kind === 'card' ? 'כרטיס אשראי' : 'קבוע';
+      const recBtn = (e.kind === 'manual-in' && e.src && e.src.manual) ? ` <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();cfMarkReceived('${esc(e.src.manual)}')">התקבל ✓</button>` : (e.kind === 'cheque' && e.src && e.src.cheque) ? ` <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();cfMarkChequeCleared('${esc(e.src.cheque)}')">נפרע ✓</button>` : '';
       return head + `<tr class="cf-ev cf-${e.group}" data-i="${i}" style="cursor:pointer" onclick="cfDrill(${di})"><td>${fmtDate(e.date)} <small>${cfDayLabel(e.date)}</small></td><td>${esc(e.label)}${e.est ? ' <small class="cf-est">הערכה</small>' : ''}${recBtn}</td><td>${kindLab}</td>
         <td class="n dash-drill" data-amt="${e.amt}" style="color:${e.amt < 0 ? '#b91c1c' : '#166534'}">${fmtS(e.amt)}</td>
         <td class="n" style="font-weight:700;${(op ? e.bal : e.cum) < 0 ? 'color:#b91c1c' : ''}">${fmtS(op ? e.bal : e.cum)}</td></tr>`;
@@ -10543,7 +10584,7 @@ function renderCashflowBody() {
       <div class="pf-months" id="cf-day-months">${chip('all', 'כל התקופה')}${months.map(ym => chip(ym, expMonthLabel(ym))).join('')}</div>
       ${list.length ? `<div class="dash-tw"><table class="dash-table" id="cf-day-table"><thead><tr><th>תאריך</th><th>פריט</th><th>סוג</th><th class="n">סכום</th><th class="n">${op ? 'יתרה צפויה' : 'שינוי מצטבר'}</th></tr></thead><tbody>${trs}</tbody></table></div>` : '<p class="dash-empty">אין תנועות בתקופה שנבחרה</p>'}</div>`;
   }
-  body.innerHTML = (notices.length ? `<div class="cf-notices" id="cf-notices">${notices.map(n => `<p>${n}</p>`).join('')}</div>` : '') + opBar + bar + tiles + main + cfDebtsHtml(data) + (CF_UI.cfg ? cfCfgHtml() : '');
+  body.innerHTML = (notices.length ? `<div class="cf-notices" id="cf-notices">${notices.map(n => `<p>${n}</p>`).join('')}</div>` : '') + opBar + bar + tiles + main + cfDebtsHtml(data) + cfChequesHtml(data) + (CF_UI.cfg ? cfCfgHtml() : '');
 }
 
 // ---- הגדרות תזרים (טיוטה בזיכרון עד "שמור") ----
@@ -10770,6 +10811,135 @@ function cfDebtsHtml(data) {
       <th>מספר</th><th>לקוח</th><th>סטטוס</th><th class="n">סה"כ</th><th class="n">התקבל</th><th class="n">יתרה</th><th>סיום עבודה</th><th>מועד תקבול צפוי</th>
     </tr></thead><tbody>${trs}</tbody></table></div>
     <div class="dash-grand"><small>סה"כ יתרות לגבייה (כולל מע"מ)</small><b>${fmtS(tot)}</b></div>` : '<p class="dash-empty">אין יתרות פתוחות בהזמנות</p>'}</div>`;
+}
+
+
+async function cfPersistCheques(cheques, cleared, msg) {
+  const patch = { cheques: cheques, clearedCheques: cleared || [], savedAt: Date.now() };
+  try {
+    let written;
+    if (typeof twSaveCashflow === 'function') written = await twSaveCashflow(JSON.stringify(patch), { mode: 'merge-cheques' });
+    else {
+      const obj = cfNormalize(Object.assign({}, CF || CF_DRAFT || cfEmpty()));
+      obj.cheques = cheques;
+      obj.clearedCheques = patch.clearedCheques;
+      obj.savedAt = patch.savedAt;
+      written = JSON.stringify(obj);
+    }
+    const obj = cfNormalize(JSON.parse(written));
+    if (typeof twLocalSet === 'function') twLocalSet('tw_cashflow', written);
+    else localStorage.setItem('tw_cashflow', written);
+    CF = obj;
+    if (!CF_DRAFT) CF_DRAFT = JSON.parse(JSON.stringify(obj));
+    else { CF_DRAFT.cheques = obj.cheques; CF_DRAFT.clearedCheques = obj.clearedCheques; CF_DRAFT.savedAt = obj.savedAt; }
+    if (document.getElementById('modal-dash-drill') && document.getElementById('modal-dash-drill').classList.contains('open')) closeModal('modal-dash-drill');
+    if (msg) toast(msg);
+    renderCashflow();
+    return true;
+  } catch (e) {
+    if (e && e.code === 'cf-conflict') alert('הנתונים בענן עודכנו במקום אחר. רענן את הדף (Ctrl+F5) ואז נסה שוב.');
+    else alert('השמירה נכשלה: ' + (e && e.message || e));
+    return false;
+  }
+}
+function cfChequeNewFromForm() {
+  const dirEl = document.getElementById('cf-ch-new-dir');
+  const partyEl = document.getElementById('cf-ch-new-party');
+  const amtEl = document.getElementById('cf-ch-new-amt');
+  const dateEl = document.getElementById('cf-ch-new-date');
+  const ordEl = document.getElementById('cf-ch-new-order');
+  const noteEl = document.getElementById('cf-ch-new-note');
+  const raw = String((amtEl && amtEl.value) || '').replace(/[₪,\s]/g, '');
+  const date = (dateEl && dateEl.value) || '';
+  const party = String((partyEl && partyEl.value) || '').trim();
+  if (!date) { toast('בחרו תאריך פירעון'); return null; }
+  if (raw === '' || !isFinite(+raw) || !(+raw > 0.005)) { toast('הקלידו סכום'); return null; }
+  const orderNumber = String((ordEl && ordEl.value) || '').trim();
+  const q = orderNumber && typeof cfFindQuoteByNumber === 'function' ? cfFindQuoteByNumber(orderNumber) : null;
+  return {
+    id: 'ch' + (typeof genId === 'function' ? genId() : Date.now()),
+    dir: (dirEl && dirEl.value) === 'out' ? 'out' : 'in',
+    party: party,
+    amount: round2(+raw),
+    date: date,
+    orderNumber: orderNumber,
+    quoteId: q ? q.id : '',
+    note: String((noteEl && noteEl.value) || '').trim()
+  };
+}
+async function cfChequeAdd() {
+  const ch = cfChequeNewFromForm(); if (!ch) return;
+  const list = ((CF && CF.cheques) || (CF_DRAFT && CF_DRAFT.cheques) || []).slice();
+  list.push(ch);
+  const hist = ((CF && CF.clearedCheques) || (CF_DRAFT && CF_DRAFT.clearedCheques) || []).slice();
+  await cfPersistCheques(list, hist, 'השיק נוסף · ' + (ch.party || '') + ' ' + fmtS(ch.amount) + ' ל-' + fmtDate(ch.date));
+}
+async function cfChequeSet(id, k, v) {
+  const list = ((CF && CF.cheques) || (CF_DRAFT && CF_DRAFT.cheques) || []).map(x => Object.assign({}, x));
+  const ch = list.find(x => x.id === id); if (!ch) return;
+  if (k === 'amount') v = v === '' ? 0 : round2(+v || 0);
+  if (k === 'dir') v = v === 'out' ? 'out' : 'in';
+  if (k === 'orderNumber') {
+    v = String(v || '').trim();
+    const q = typeof cfFindQuoteByNumber === 'function' ? cfFindQuoteByNumber(v) : null;
+    ch.quoteId = q ? q.id : '';
+  }
+  ch[k] = v;
+  const hist = ((CF && CF.clearedCheques) || (CF_DRAFT && CF_DRAFT.clearedCheques) || []).slice();
+  await cfPersistCheques(list, hist, 'השיק עודכן');
+}
+async function cfChequeDel(id) {
+  if (!confirm('למחוק את השיק מהרישום?')) return;
+  const list = ((CF && CF.cheques) || []).filter(x => x.id !== id);
+  const hist = ((CF && CF.clearedCheques) || (CF_DRAFT && CF_DRAFT.clearedCheques) || []).slice();
+  await cfPersistCheques(list, hist, 'השיק נמחק');
+}
+async function cfMarkChequeCleared(id) {
+  const ch = ((CF_DRAFT && CF_DRAFT.cheques) || []).find(x => x.id === id) || ((CF && CF.cheques) || []).find(x => x.id === id);
+  if (!ch) { toast('השיק לא נמצא'); return; }
+  const label = (ch.dir === 'out' ? 'שיק ל-' : 'שיק מ-') + (ch.party || 'שיק') + ' על ' + fmtS(ch.amount);
+  if (!confirm('לסמן ש«' + label + '» נפרע היום (' + fmtDate(today()) + ')? הוא יוסר מהתזרים ויישמר בהיסטוריה.')) return;
+  const cleared = Object.assign({}, ch, { clearedDate: today(), clearedAt: Date.now() });
+  const remaining = ((CF && CF.cheques) || []).filter(x => x.id !== id);
+  const hist = [cleared].concat(((CF && CF.clearedCheques) || (CF_DRAFT && CF_DRAFT.clearedCheques) || []).filter(x => x.id !== id)).slice(0, 24);
+  await cfPersistCheques(remaining, hist, 'סומן כנפרע · ' + label);
+}
+function cfChequesHtml(data) {
+  const c = (data && data.c) || cfNormalize(CF_DRAFT);
+  const R = (data && data.R) || cfRange();
+  const list = (c.cheques || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.party || '').localeCompare(b.party || '', 'he'));
+  const hist = c.clearedCheques || [];
+  const trs = list.map(ch => {
+    const outside = ch.date && (ch.date < R.from || ch.date > R.to);
+    const dirLab = ch.dir === 'out' ? 'יוצא' : 'נכנס';
+    return `<tr class="${outside ? 'cf-outwin' : ''}" data-id="${esc(ch.id)}">
+      <td><select onchange="cfChequeSet('${esc(ch.id)}','dir',this.value)"><option value="in"${ch.dir !== 'out' ? ' selected' : ''}>נכנס</option><option value="out"${ch.dir === 'out' ? ' selected' : ''}>יוצא</option></select></td>
+      <td><input type="text" value="${esc(ch.party || '')}" onchange="cfChequeSet('${esc(ch.id)}','party',this.value)" style="min-width:120px"></td>
+      <td><input type="number" step="0.01" value="${esc(String(ch.amount ?? ''))}" onchange="cfChequeSet('${esc(ch.id)}','amount',this.value)" style="width:110px"></td>
+      <td><input type="date" value="${esc(ch.date || '')}" onchange="cfChequeSet('${esc(ch.id)}','date',this.value)"></td>
+      <td><input type="text" value="${esc(ch.orderNumber || '')}" onchange="cfChequeSet('${esc(ch.id)}','orderNumber',this.value)" style="width:100px" placeholder="רשות"></td>
+      <td><input type="text" value="${esc(ch.note || '')}" onchange="cfChequeSet('${esc(ch.id)}','note',this.value)" style="min-width:120px"></td>
+      <td>${outside ? '<small class="cf-est">מחוץ לתקופה המוצגת — יופיע בתזרים כשהחודש ייכנס לחלון</small>' : dirLab}</td>
+      <td style="white-space:nowrap"><button type="button" class="btn btn-primary btn-sm" onclick="cfMarkChequeCleared('${esc(ch.id)}')">נפרע ✓</button> <button type="button" class="btn btn-outline btn-sm" onclick="cfChequeDel('${esc(ch.id)}')">🗑</button></td>
+    </tr>`;
+  }).join('');
+  return `<div class="dash-sec" id="cf-cheques"><h3><span>שיקים דחויים</span><span class="dash-sub">נדיר · נשמר מיד בתזרים · כולל מע"מ</span></h3>
+    <p class="dash-note" style="margin:0 0 8px">שיק נכנס נספר כתקבול ביום הפירעון, ושיק יוצא כתשלום. שיק שתאריכו מחוץ לחודשיים המוצגים נשמר ברישום ויופיע בתזרים כשהחודש ייכנס לחלון (לא דוחסים אותו לחודש הנוכחי). "נפרע ✓" מסיר אותו מהתזרים ושומר בהיסטוריה.</p>
+    <div class="dash-tw"><table class="dash-table" id="cf-cheques-table"><thead><tr>
+      <th>כיוון</th><th>צד</th><th class="n">סכום</th><th>תאריך פירעון</th><th>הזמנה</th><th>הערה</th><th></th><th></th>
+    </tr></thead><tbody>${trs || '<tr><td colspan="8" class="dash-empty">אין שיקים דחויים</td></tr>'}
+      <tr id="cf-ch-new">
+        <td><select id="cf-ch-new-dir"><option value="in">נכנס</option><option value="out">יוצא</option></select></td>
+        <td><input type="text" id="cf-ch-new-party" placeholder="לקוח / ספק" style="min-width:120px"></td>
+        <td><input type="number" step="0.01" id="cf-ch-new-amt" style="width:110px"></td>
+        <td><input type="date" id="cf-ch-new-date"></td>
+        <td><input type="text" id="cf-ch-new-order" placeholder="רשות" style="width:100px"></td>
+        <td><input type="text" id="cf-ch-new-note" style="min-width:120px"></td>
+        <td></td>
+        <td><button type="button" class="btn btn-primary btn-sm" id="cf-ch-add" onclick="cfChequeAdd()">+ הוסף</button></td>
+      </tr>
+    </tbody></table></div>
+    ${hist.length ? `<div class="dash-note" id="cf-ch-hist" style="margin-top:10px"><b>נפרעו:</b><ul style="margin:4px 0 0;padding:0 16px 0 0">${hist.map(h => '<li>' + (h.dir === 'out' ? 'יוצא ל-' : 'נכנס מ-') + esc(h.party || 'שיק') + ' ' + fmtS(h.amount || 0) + ' · נפרע ' + fmtDate(h.clearedDate || '') + (h.date ? ' (היה ל-' + fmtDate(h.date) + ')' : '') + '</li>').join('')}</ul></div>` : ''}</div>`;
 }
 
 
