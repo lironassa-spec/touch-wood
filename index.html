@@ -507,6 +507,7 @@ a.btn { text-decoration:none; }
 .dash-tile.neg { border-right-color:#b91c1c; } .dash-tile.neg b { color:#b91c1c; }
 .dash-sub { font-size:12.5px; color:#64748b; font-weight:400; }
 /* (7.3.8) רווחיות נטו + הוצאות קבועות */
+.dash-tiles.two { grid-template-columns:repeat(2, 1fr); }
 .dash-tiles.four { grid-template-columns:repeat(4, 1fr); }
 .dash-tile .tsub { display:block; color:#64748b; font-size:12px; margin-top:2px; }
 .pf-rate { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; margin:0 0 14px; font-size:13.5px; color:#334155; display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; }
@@ -2085,7 +2086,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.5.5';
+  window.TW_APP_VERSION = '7.5.6';
   let syncKey = null;
   if (!shareId) {
     syncKey = params.get('k') || _getItem.call(localStorage, 'tw_sync_key');
@@ -10828,12 +10829,10 @@ function renderCashflowBody() {
     <span class="dash-vatnote">מוצגים החודש הנוכחי והחודש הבא בלבד (עד ${fmtDate(data.R.to)}). כל הסכומים: תנועות מזומן כולל מע"מ.</span></div>`;
   const allNet = round2(tot.in - tot.out);
   const T = (cls, drill, small, id, val) => `<div class="dash-tile${cls}${drill ? ' dash-drill' : ''}"${drill || ''}><small>${small}</small><b id="${id}">${val}</b></div>`;
-  const tiles = `<div class="dash-tiles four" id="cf-tiles">` +
+  // נקודת השפל וסיכום תשלומים צפויים מחושבים למעלה ונשארים בטבלה החודשית, בלי אריחים בראש המסך
+  const tiles = `<div class="dash-tiles two" id="cf-tiles">` +
     T(op ? ((op.date && op.date < today()) ? ' cf-stale' : '') : ' cf-missing', op ? cfDrillAttr('bal', { which: 'open', ym: data.R.months[0] }, op.amount, true) : '', op ? ('יתרת בנק · ' + fmtDate(op.date)) : 'יתרת בנק', 'cf-tile-open', op ? fmtS(op.amount) : 'לא הוזנה') +
-    T(' pos', cfDrillAttr('cell', { ym: '', group: 'in' }, tot.in, true), 'תקבולים צפויים', 'cf-tile-in', fmtS(tot.in)) +
-    T(' neg', cfDrillAttr('out', { ym: '' }, tot.out, true), 'תשלומים צפויים', 'cf-tile-out', fmtS(tot.out)) +
-    (op ? T(low.bal < 0 ? ' neg' : ' pos', cfDrillAttr('bal', { which: 'low', date: low.date }, low.bal, true), 'נקודת השפל · ' + fmtDate(low.date), 'cf-tile-low', fmtS(low.bal))
-        : T(allNet < 0 ? ' neg' : ' pos', cfDrillAttr('net', { ym: '' }, allNet, true), 'שינוי מצטבר בתקופה', 'cf-tile-low', fmtS(allNet))) + `</div>`;
+    T(' pos', cfDrillAttr('cell', { ym: '', group: 'in' }, tot.in, true), 'תקבולים צפויים', 'cf-tile-in', fmtS(tot.in)) + `</div>`;
   let main = '';
   if (CF_UI.view === 'month') {
     const hasChq = rows.some(r => r.cheque) || ((c.cheques || []).length > 0);
