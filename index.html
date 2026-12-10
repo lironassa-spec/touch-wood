@@ -2144,7 +2144,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.6.3';
+  window.TW_APP_VERSION = '7.6.4';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -4727,12 +4727,17 @@ function ymLabel(d) {
   return names[(+d.slice(5,7)||1)-1] + ' ' + d.slice(0,4);
 }
 // תאריך ביצוע מוצע: התאריך הקיים, אחרת תאריך ההזמנה / הקבלה האחרונה / ההצעה אם הם בחודש שעבר (לא להשאיר בשקט את היום)
+// 7.6.4: אם תאריך ההזמנה (או הקבלה האחרונה, אם אין תאריך הזמנה) בחודש הנוכחי, מציעים את היום ולא נופלים לתאריך ההצעה מחודש קודם.
+// עבודה ישנה באמת (כל התאריכים הרלוונטיים בחודש קודם) עדיין מקבלת את התאריך הקודם.
 function suggestedExecutedAt(q) {
   if (q && q.executedAt && /^\d{4}-\d{2}-\d{2}/.test(q.executedAt)) return q.executedAt.slice(0,10);
   const cur = today().slice(0,7);
+  const valid = d => !!(d && /^\d{4}-\d{2}-\d{2}/.test(d));
+  // התאריך הרלוונטי הראשון לפי סדר העדיפות קובע: אם הוא בחודש הנוכחי (או אחריו) — היום; אם בחודש קודם — הוא עצמו.
   const cands = [q && q.order && q.order.date, q && lastReceiptDate(q), q && q.date];
   for (const d of cands) {
-    if (d && /^\d{4}-\d{2}-\d{2}/.test(d) && d.slice(0,7) < cur) return d.slice(0,10);
+    if (!valid(d)) continue;
+    return d.slice(0,7) < cur ? d.slice(0,10) : today();
   }
   return today();
 }
