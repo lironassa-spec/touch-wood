@@ -246,6 +246,13 @@ textarea { resize: vertical; min-height: 80px; }
 .col-price { width: 110px; }
 .col-total { width: 110px; }
 .col-action { width: 44px; text-align: center !important; }
+/* 7.6.5: הזזת שורות למעלה/למטה בפירוט העבודות */
+.col-action { width: auto; white-space: nowrap; }
+.row-acts { display: inline-flex; gap: 3px; align-items: center; justify-content: center; }
+.row-acts .btn { padding: 5px 7px; min-width: 30px; line-height: 1.1; }
+.row-acts .row-mv { background: #e8f0ec; color: #1a3a2a; font-weight: 700; }
+.row-acts .row-mv:disabled { opacity: .3; cursor: default; }
+@media (max-width: 700px) { .row-acts .btn { padding: 8px 8px; min-width: 34px; font-size: 14px; } }
 .row-total.neg, .add-gross.neg { color: #b91c1c; } .credit-row td { background: #fff7f7; }
 .doc-credit-tag { display: inline-block; background: #fee2e2; color: #b91c1c; border-radius: 4px; padding: 0 6px; font-size: 11px; font-weight: 700; margin-right: 4px; } .doc-neg, .doc-neg strong { color: #b91c1c; }
 .row-total { background: #f0fdf4; font-weight: 600; color: #1a3a2a; padding: 7px 8px; border-radius: 6px; text-align: left; display: block; direction: ltr; }
@@ -1392,7 +1399,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
     </div>
     <div class="card">
       <div class="card-title">📁 שמירת PDF בתיקייה</div>
-      <p style="font-size:13px;color:#64748b;margin:0 0 10px">בכל שמירה של הצעה (או הזמנת עבודה) האפליקציה תשמור את ה-PDF גם בתיקייה במחשב, בשם הלקוח. בחר פעם אחת את התיקייה:<br><b>OneDrive ← מסמכים ← TOUCH WOOD ← טאץ ווד עיצוב נוף ← הצעות מחיר</b></p>
+      <p id="folder-help" style="font-size:13px;color:#64748b;margin:0 0 10px">בכל שמירה של הצעה (או הזמנת עבודה) האפליקציה תשמור את ה-PDF גם בתיקייה במחשב, בשם הלקוח. בחר פעם אחת את התיקייה:<br><b>OneDrive ← מסמכים ← TOUCH WOOD ← טאץ ווד עיצוב נוף ← הצעות מחיר</b></p>
       <div class="folder-status" id="folder-status">בודק...</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <button class="btn btn-primary" id="btn-pick-folder" onclick="pickPdfFolder()">📁 בחר תיקייה</button>
@@ -1693,6 +1700,19 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
     <div class="modal-actions" style="margin-top:14px">
       <button class="btn btn-outline" onclick="closeModal('modal-folder');folderPromptDismissed=true">לא עכשיו</button>
       <button class="btn btn-gold" onclick="pickPdfFolder(true)">📁 בחר תיקייה</button>
+    </div>
+  </div>
+</div>
+<!-- 7.6.5: שמירת PDF בטלפון (בלי בחירת תיקייה) -->
+<div class="modal-overlay" id="modal-mobile-pdf">
+  <div class="modal" style="max-width:440px">
+    <h3 id="mpdf-title">שמירת ה-PDF</h3>
+    <p id="mpdf-msg" style="font-size:14px;line-height:1.6">המסמך נשמר באפליקציה. כדי לשמור את ה-PDF בתיקייה בטלפון (למשל תיקיית טאץ' ווד), לחץ "שתף / שמור בתיקייה" ובחר "קבצים", Drive או OneDrive, ואז את התיקייה הרצויה.</p>
+    <p id="mpdf-status" style="font-size:13px;color:#64748b;margin:6px 0 0">מכין את קובץ ה-PDF...</p>
+    <div class="modal-actions" style="margin-top:14px;flex-wrap:wrap">
+      <button class="btn btn-outline" onclick="closeModal('modal-mobile-pdf')">סגור</button>
+      <button class="btn btn-primary" id="mpdf-download" onclick="mobilePdfDownload()" disabled>⬇ הורד PDF</button>
+      <button class="btn btn-gold" id="mpdf-share" onclick="mobilePdfShare()" disabled>📤 שתף / שמור בתיקייה</button>
     </div>
   </div>
 </div>
@@ -2144,7 +2164,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.6.4';
+  window.TW_APP_VERSION = '7.6.5';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -4190,7 +4210,7 @@ function addItemRow(item) {
     <td class="col-area"><input type="number" class="area-input" value="${item?.area||(isCredit?1:'')}" placeholder="0" step="any" oninput="calcRowTotal(this)"></td>
     <td class="col-price"><input type="number" class="price-input" value="${item?.price||''}" placeholder="${isCredit?'סכום הזיכוי':'0.00'}" step="any" oninput="calcRowTotal(this)" onchange="creditNormalize(this)"></td>
     <td class="col-total"><span class="row-total${lt<0?' neg':''}">${item?.area&&item?.price?fmt(lt):'₪0.00'}</span></td>
-    <td class="col-action"><button class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;padding:5px 8px" onclick="removeRow(this)">✕</button></td>
+    <td class="col-action"><div class="row-acts"><button type="button" class="btn btn-sm row-mv row-up" title="הזז למעלה" aria-label="הזז שורה למעלה" onclick="moveRow(this,-1)">▲</button><button type="button" class="btn btn-sm row-mv row-down" title="הזז למטה" aria-label="הזז שורה למטה" onclick="moveRow(this,1)">▼</button><button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;padding:5px 8px" title="מחק שורה" onclick="removeRow(this)">✕</button></div></td>
   `;
   document.getElementById('items-tbody').appendChild(tr);
   reindexRows();
@@ -4217,11 +4237,31 @@ function addSectionRow(title) {
       <input type="text" value="${esc(title||'')}" placeholder="כותרת / פעולה כללית (ללא מחיר)" style="font-weight:700;color:#1a3a2a;background:transparent;border:none;border-bottom:1.5px solid #d4af6a;border-radius:0;width:100%">
     </td>
     <td class="col-total"><span class="row-total" style="background:transparent;color:#94a3b8">—</span></td>
-    <td class="col-action"><button class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;padding:5px 8px" onclick="removeRow(this)">✕</button></td>
+    <td class="col-action"><div class="row-acts"><button type="button" class="btn btn-sm row-mv row-up" title="הזז למעלה" aria-label="הזז שורה למעלה" onclick="moveRow(this,-1)">▲</button><button type="button" class="btn btn-sm row-mv row-down" title="הזז למטה" aria-label="הזז שורה למטה" onclick="moveRow(this,1)">▼</button><button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;padding:5px 8px" title="מחק שורה" onclick="removeRow(this)">✕</button></div></td>
   `;
   document.getElementById('items-tbody').appendChild(tr);
+  reindexRows();
 }
 function removeRow(btn) { btn.closest('tr').remove(); reindexRows(); calcTotals(); }
+// 7.6.5: הזזת שורה (פריט, כותרת, זיכוי) מקום אחד למעלה (-1) או למטה (1). הסדר נשמר כמו שהוא בטבלה.
+function moveRow(btn, dir) {
+  const tr = btn.closest('tr'); const tb = tr && tr.parentElement;
+  if (!tr || !tb) return;
+  if (dir < 0) { const prev = tr.previousElementSibling; if (prev) tb.insertBefore(tr, prev); }
+  else { const next = tr.nextElementSibling; if (next) tb.insertBefore(next, tr); }
+  reindexRows();
+  const b = tr.querySelector(dir < 0 ? '.row-up' : '.row-down');
+  if (b && !b.disabled) b.focus({ preventScroll: true });
+  try { tr.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+}
+function updateRowMoveButtons() {
+  const rows = [...document.querySelectorAll('#items-tbody > tr')];
+  rows.forEach((tr, i) => {
+    const up = tr.querySelector('.row-up'), dn = tr.querySelector('.row-down');
+    if (up) up.disabled = (i === 0);
+    if (dn) dn.disabled = (i === rows.length - 1);
+  });
+}
 
 // ================================================================
 // DETAIL POPUP
@@ -4378,6 +4418,7 @@ function reindexRows() {
   document.querySelectorAll('#items-tbody tr').forEach(tr=>{
     if(tr.dataset.type==='item') { tr.cells[0].textContent=i++; }
   });
+  updateRowMoveButtons();
 }
 function calcRowTotal(input) {
   const tr = input.closest('tr');
@@ -6727,6 +6768,7 @@ async function loadPdfFolder() {
   renderFolderStatus();
 }
 async function pickPdfFolder(fromPrompt) {
+  if (mobileFolderFlow()) { mobileFolderInfo(); return; }
   if (!FOLDER_SUPPORTED) { toast('הדפדפן הזה לא תומך בבחירת תיקייה. השתמש ב-Chrome או Edge במחשב'); return; }
   try {
     const h = await window.showDirectoryPicker({ id: 'tw-quotes-pdf', mode: 'readwrite', startIn: 'documents' });
@@ -6746,6 +6788,14 @@ async function forgetPdfFolder() {
 async function renderFolderStatus() {
   const el = document.getElementById('folder-status'); if (!el) return;
   const fb = document.getElementById('btn-forget-folder');
+  if (mobileFolderFlow()) {
+    const help = document.getElementById('folder-help');
+    if (help) help.innerHTML = 'בטלפון לא צריך לבחור תיקייה. אחרי שמירת הצעה (או הזמנת עבודה) נפתח חלון שבו אפשר ללחוץ <b>שתף / שמור בתיקייה</b> ולבחור "קבצים", Drive או OneDrive ואת התיקייה הרצויה, או <b>הורד PDF</b>. שמירה אוטומטית לתיקייה זמינה במחשב.';
+    el.className = 'folder-status ok'; el.textContent = 'בטלפון: שמירת PDF דרך שיתוף או הורדה';
+    if (fb) fb.style.display = 'none';
+    const pb = document.getElementById('btn-pick-folder'); if (pb) pb.style.display = 'none';
+    return;
+  }
   if (!FOLDER_SUPPORTED) { el.className = 'folder-status warn'; el.textContent = 'במכשיר/דפדפן הזה אין שמירה אוטומטית לתיקייה (זמין ב-Chrome או Edge במחשב). כאן אפשר להוריד PDF ידנית.'; if (fb) fb.style.display='none'; document.getElementById('btn-pick-folder').style.display='none'; return; }
   if (_pdfDir) {
     let perm = 'granted';
@@ -6778,6 +6828,9 @@ function retryPickPdfFolder() {
   pickPdfFolder(true);
 }
 async function savePdfToFolder(id, kind) {
+  // 7.6.5: בטלפון לא בוחרים תיקייה (בורר התיקיות של אנדרואיד נפתח בתיקייה האחרונה ולא תמיד מאפשר לנווט).
+  // במקום זה מציעים לשתף/לשמור את ה-PDF דרך תפריט השיתוף של הטלפון, או להוריד אותו.
+  if (mobileFolderFlow()) { openMobilePdfSave(id, kind); return; }
   if (!FOLDER_SUPPORTED) return;
   const pending = { id, kind };
   if (!_pdfDir) {
@@ -6828,6 +6881,58 @@ async function uniqueFolderName(q, isOrder) {
     if (!exists) return n;
   }
   return `${base} ${Date.now()}.pdf`;
+}
+
+// ---------- 7.6.5: שמירת PDF בטלפון ----------
+function mobileFolderFlow() { return typeof isMobileDevice === 'function' && isMobileDevice(); }
+let _mobilePdf = null; // { id, kind, blob, name, file }
+let _mobilePdfSeq = 0;
+function mobileFolderInfo() {
+  toast('בטלפון לא צריך לבחור תיקייה: אחרי שמירת הצעה או הזמנה אפשר לשתף את ה-PDF ולשמור אותו בכל תיקייה, או להוריד אותו'); 
+}
+async function openMobilePdfSave(id, kind) {
+  const q = quotes.find(x=>x.id===id); if (!q) return;
+  const seq = ++_mobilePdfSeq;
+  _mobilePdf = null;
+  const isOrder = kind==='order';
+  document.getElementById('mpdf-title').textContent = 'שמירת ' + (isOrder ? 'הזמנת העבודה' : 'ההצעה') + ' כ-PDF';
+  const st = document.getElementById('mpdf-status'); st.style.color = '#64748b'; st.textContent = 'מכין את קובץ ה-PDF...';
+  document.getElementById('mpdf-share').disabled = true;
+  document.getElementById('mpdf-download').disabled = true;
+  openModal('modal-mobile-pdf');
+  try {
+    const host = document.getElementById('pdf-render');
+    buildPreviewDoc(q, 'pdf-render', isOrder ? 'auto' : 'quote');
+    await Promise.all([...host.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+    const blob = await renderPdfBlob(host);
+    host.innerHTML = '';
+    if (seq !== _mobilePdfSeq) return;
+    const name = pdfFileName(q, isOrder);
+    _mobilePdf = { id, kind, blob, name, file: new File([blob], shareFileName(q, isOrder ? 'order' : 'quote'), { type: 'application/pdf' }) };
+    st.textContent = 'הקובץ מוכן: ' + name;
+    document.getElementById('mpdf-download').disabled = false;
+    const shareBtn = document.getElementById('mpdf-share'); shareBtn.style.display = '';
+    if (canShareFiles()) shareBtn.disabled = false; else shareBtn.style.display = 'none';
+  } catch (e) {
+    console.error(e);
+    if (seq !== _mobilePdfSeq) return;
+    st.style.color = '#b91c1c'; st.textContent = 'לא הצלחתי להכין PDF. אפשר לנסות שוב מתצוגה מקדימה ← הורד PDF.';
+  }
+}
+// נקרא ישירות מהלחיצה, כשהקובץ כבר מוכן, כדי שהטלפון יאפשר את תפריט השיתוף
+function mobilePdfShare() {
+  if (!_mobilePdf) return;
+  navigator.share({ files: [_mobilePdf.file], title: _mobilePdf.name }).then(() => {
+    closeModal('modal-mobile-pdf');
+  }).catch(e => {
+    if (e && e.name === 'AbortError') return;
+    toast('השיתוף לא הצליח. אפשר להוריד את ה-PDF');
+  });
+}
+function mobilePdfDownload() {
+  if (!_mobilePdf) return;
+  downloadBlob(_mobilePdf.blob, _mobilePdf.name);
+  toast('ה-PDF ירד לתיקיית ההורדות');
 }
 
 // ---------- שליחה בוואטסאפ / מייל ----------
