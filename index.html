@@ -1828,7 +1828,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
       <div class="form-group full"><label>שיוך</label><div id="exp-f-assign-host" class="exp-picker-host"></div><input type="hidden" id="exp-f-assign" onchange="expAssignChanged()"></div>
       <div class="form-group full" id="exp-pcat-wrap" style="display:none"><label>סוג ההוצאה בפרויקט</label><select id="exp-f-pcat"></select></div>
       <div class="form-group full"><label>סוג חשבונאי (לרווח ניהולי)</label>
-        <select id="exp-f-ptype" onchange="expPtypeChanged()"><option value="cur">שוטף — נספר במלואו בחודש החשבונית</option><option value="stock">מלאי — חומרים, נספר רק כשמשתמשים בהם</option><option value="equip">ציוד וכלים — נפרס על כמה חודשים</option><option value="asset">רכוש קבוע — פחת לפי שיעור שנתי</option><option value="fin">מימון — עמלות וריבית (מתחת לרווח התפעולי)</option></select>
+        <select id="exp-f-ptype" onchange="expPtypeChanged()"><option value="cur">שוטף — נספר במלואו בחודש החשבונית</option><option value="stock">מלאי — חומרים, נספר רק כשמשתמשים בהם</option><option value="equip">ציוד כללי — נפרס על כמה חודשים</option><option value="asset">רכוש קבוע — פחת לפי שיעור שנתי</option><option value="fin">מימון — עמלות וריבית (מתחת לרווח התפעולי)</option></select>
         <small id="exp-pt-hint" style="color:#64748b"></small></div>
       <div class="form-group full" id="exp-pt-equip" style="display:none"><label>מספר חודשי פריסה (מחודש החשבונית)</label><input type="number" min="1" max="120" step="1" id="exp-f-pmonths" value="12" oninput="expPtypePreview()"><small id="exp-pt-equip-prev" style="color:#64748b"></small></div>
       <div class="form-group full" id="exp-pt-asset" style="display:none"><label>שיעור פחת שנתי</label>
@@ -2164,7 +2164,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.6.5';
+  window.TW_APP_VERSION = '7.6.6';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -2826,9 +2826,9 @@ function incomeMonthOf(q) {
   return /^\d{4}-\d{2}/.test(d) ? d.slice(0,7) : '';
 }
 
-// ===== 7.3.14: סוג חשבונאי להוצאה — שוטף / מלאי / ציוד וכלים / רכוש קבוע (ניתוח רווחיות ניהולי) =====
+// ===== 7.3.14: סוג חשבונאי להוצאה — שוטף / מלאי / ציוד כללי / רכוש קבוע (ניתוח רווחיות ניהולי) =====
 // ברירת מחדל: שוטף (כמו עד היום). ptype/pmonths/prate/puse נשמרים על ההוצאה; סכום ההוצאה עצמו לא משתנה.
-const EXP_PTYPE_LABEL = { cur: 'שוטף', stock: 'מלאי', equip: 'ציוד וכלים', asset: 'רכוש קבוע', fin: 'מימון' };
+const EXP_PTYPE_LABEL = { cur: 'שוטף', stock: 'מלאי', equip: 'ציוד כללי', asset: 'רכוש קבוע', fin: 'מימון' };
 const FIN_KIND_LABEL = { fee: 'עמלת הקמה/גיוס', int: 'ריבית' };
 const ASSET_RATE_PRESETS = [['15', 'מכונות וציוד כבד · 15%'], ['15v', 'כלי רכב · 15%'], ['33', 'מחשבים וציוד משרדי · 33%'], ['6', 'ריהוט · 6%'], ['x', 'אחר (להקליד)']];
 function expPType(e) { const t = e && e.ptype; return (t === 'stock' || t === 'equip' || t === 'asset' || t === 'fin') ? t : 'cur'; }
@@ -3073,7 +3073,7 @@ function buildDashAssets(kind, key) {
   const eq = kind.startsWith('eq'), items = typedAssetItems(eq ? 'equip' : 'asset');
   const fld = kind.slice(eq ? 2 : 3), fm = { cost: 'net', mon: 'thisMonth', acc: 'acc', left: 'left' }[fld];
   const names = eq ? { cost: 'עלות הציוד', mon: 'חיוב פריסה החודש', acc: 'חויב עד היום', left: 'נשאר לפריסה' } : { cost: 'עלות רכוש קבוע', mon: 'פחת החודש', acc: 'פחת שנצבר', left: 'ערך בספרים' };
-  return { title: names[fld], sub: (eq ? 'ציוד וכלים (פריסה שווה)' : 'רכוש קבוע (פחת בקו ישר)') + ' · לפני מע"מ', mode: 'list',
+  return { title: names[fld], sub: (eq ? 'ציוד כללי (פריסה שווה)' : 'רכוש קבוע (פחת בקו ישר)') + ' · לפני מע"מ', mode: 'list',
     sections: [{ title: '', cols: ['תאריך', 'ספק', 'חשבונית', 'פרטים', 'סכום'], rows: items.map(x => dRow(x[fm], [D(x.e), esc(x.e.supplier || '—'), esc(x.e.number || '—'), eq ? (expEquipMonths(x.e) + ' חודשים · עלות ' + fmtS(x.net)) : (expAssetRate(x.e) + '% לשנה · עלות ' + fmtS(x.net)), fmtS(x[fm])], openBtn(x.e))) }],
     total: round2(items.reduce((s0, x) => s0 + x[fm], 0)), totalLabel: 'סה"כ ' + names[fld] };
 }
@@ -5747,7 +5747,7 @@ function jobTable(jobs) {
   };
 }
 function invProjectLabel(e) {
-  if (e._lk) return (e._lk === 'stock' ? 'מלאי' : e._lk === 'equip' ? 'ציוד וכלים' : e._lk === 'fin' ? 'מימון' : 'רכוש קבוע') + ' · ' + (e._lnote || '');
+  if (e._lk) return (e._lk === 'stock' ? 'מלאי' : e._lk === 'equip' ? 'ציוד כללי' : e._lk === 'fin' ? 'מימון' : 'רכוש קבוע') + ' · ' + (e._lnote || '');
   if (!e.assign) { const t = expTypedBucket(e); return t ? (EXP_PTYPE_LABEL[t] || t) : 'ללא שיוך'; }
   if (e.assign.kind === 'general') return 'כללית · ' + (e.assign.cat || 'אחר');
   const parts = e.assign.parts || [];
@@ -6515,7 +6515,7 @@ function supplierFinance(months) {
   return { months: months||[], rows, totMonths, grand };
 }
 function categoryOfExpense(e) { const t = expTypedBucket(e); if (t) return EXP_PTYPE_LABEL[t]; return (e.status==='assigned' && e.assign) ? (e.assign.cat || 'אחר') : 'ממתינות לשיוך'; }
-function categoryOfLine(L) { return L.lk === 'stock' ? 'מלאי שנצרך' : L.lk === 'equip' ? 'ציוד וכלים (פריסה)' : L.lk === 'asset' ? 'רכוש קבוע (פחת)' : (L.lk === 'fin' || isFinExp(L.e)) ? ('מימון' + (L.note ? ' · ' + L.note : '')) : categoryOfExpense(L.e); }
+function categoryOfLine(L) { return L.lk === 'stock' ? 'מלאי שנצרך' : L.lk === 'equip' ? 'ציוד כללי (פריסה)' : L.lk === 'asset' ? 'רכוש קבוע (פחת)' : (L.lk === 'fin' || isFinExp(L.e)) ? ('מימון' + (L.note ? ' · ' + L.note : '')) : categoryOfExpense(L.e); }
 function categoryFinance(months) {
   const by = {};
   expLinesAll().forEach(L => {
@@ -7829,7 +7829,7 @@ async function showPublicShare(token) {
 // נתונים: localStorage 'tw_expenses' (מערך) + 'tw_expenses_inbox' (תיבת קלט שהסקריפט בקופסה כותב אליה; האפליקציה רק קוראת ממנה).
 // שניהם מסונכרנים ל-Firestore באותו מודל של הצעות המחיר (sync/<מפתח>/data/<שם>).
 // ================================================================
-const EXP_GENERAL_CATS = ['רכב ודלק','ציוד וכלים','רכוש קבוע','ביטוח','משרד','פרסום','משפטי וייעוץ','כוח אדם חיצוני','מימון וריבית','אחר'];
+const EXP_GENERAL_CATS = ['רכב ודלק','ציוד כללי','רכוש קבוע','ביטוח','משרד','פרסום','משפטי וייעוץ','כוח אדם חיצוני','מימון וריבית','אחר'];
 const EXP_PROJECT_CATS = ['חומרים','קבלן משנה','מנוף והובלה','אחר'];
 function expCustomCats() {
   const a = settings && Array.isArray(settings.expCustomCats) ? settings.expCustomCats : [];
@@ -7964,7 +7964,7 @@ function expInvoiceLink(e, label, cls, title) {
   if (!href) return '';
   return `<a class="${cls}" ${title?('title="'+esc(title)+'"'):''} href="${esc(href)}" target="_blank" rel="noopener">${label}</a>`;
 }
-const EXP_SEED_RAW = {"פולג סחר עץ": {"kind": "project", "cat": "חומרים", "note": "ספק עץ"}, "אפאר": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "אפאר סחר בינלאומי": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "אייווד": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "עץ לי עץ לך": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "משתלות אייל": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "מחסני תאורה": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "טוף מרום גולן": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "שחם": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "ליבר": {"kind": "project", "cat": "קבלן משנה", "note": "באקסל: קבלן משנה (עבודות עפר / מנוף)"}, "גבהים": {"kind": "project", "cat": "מנוף והובלה", "note": "באקסל: מנוף/הובלה"}, "וויזן ניהול ואחזקות": {"kind": "general", "cat": "כוח אדם חיצוני", "note": "חשבונית חודשית של הצוות החיצוני"}, "כביש 6": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "פנגו": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "איתוראן": {"kind": "general", "cat": "רכב ודלק", "note": "מעקב רכב"}, "מוסך ורד": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "וולודניצקי עמיר": {"kind": "general", "cat": "רכב ודלק", "note": "מוסך"}, "א רוקי כלי עבודה": {"kind": "general", "cat": "ציוד וכלים", "note": "באקסל: הוצאה כללית"}, "אלי בן עטר": {"kind": "general", "cat": "אחר", "note": "באקסל: הוצאה כללית"}, "הגרעין": {"kind": "general", "cat": "אחר", "note": "באקסל: הוצאה כללית"}, "אשרוב עורכי דין": {"kind": "general", "cat": "משפטי וייעוץ", "note": "באקסל: הוצאה כללית"}, "הייפ": {"kind": "general", "cat": "משרד", "note": "באקסל: הוצאה כללית"}, "הייפ פתרונות תשלום": {"kind": "general", "cat": "משרד", "note": "באקסל: הוצאה כללית"}, "פי סי אונליין": {"kind": "general", "cat": "משרד", "note": "ציוד מחשוב"}, "אד אקטיב": {"kind": "general", "cat": "פרסום"}, "בן ליין": {"kind": "general", "cat": "ציוד וכלים", "note": "ביגוד עבודה"}, "dnb קפטן קרדיט": {"kind": "general", "cat": "משפטי וייעוץ", "note": "בדיקות אשראי"}, "btb": {"kind": "general", "cat": "מימון וריבית", "note": "עמלת הלוואה (באקסל: עמלת הלוואה)"}, "נ שרוני": {"kind": "general", "cat": "מימון וריבית", "note": "ריבית רבעונית"}, "ליבר א נ": {"kind": "project", "cat": "קבלן משנה", "note": "באקסל: קבלן משנה (עבודות עפר / מנוף)"}};
+const EXP_SEED_RAW = {"פולג סחר עץ": {"kind": "project", "cat": "חומרים", "note": "ספק עץ"}, "אפאר": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "אפאר סחר בינלאומי": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "אייווד": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "עץ לי עץ לך": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "משתלות אייל": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "מחסני תאורה": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "טוף מרום גולן": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "שחם": {"kind": "project", "cat": "חומרים", "note": "באקסל: חומרים לפרויקטים"}, "ליבר": {"kind": "project", "cat": "קבלן משנה", "note": "באקסל: קבלן משנה (עבודות עפר / מנוף)"}, "גבהים": {"kind": "project", "cat": "מנוף והובלה", "note": "באקסל: מנוף/הובלה"}, "וויזן ניהול ואחזקות": {"kind": "general", "cat": "כוח אדם חיצוני", "note": "חשבונית חודשית של הצוות החיצוני"}, "כביש 6": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "פנגו": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "איתוראן": {"kind": "general", "cat": "רכב ודלק", "note": "מעקב רכב"}, "מוסך ורד": {"kind": "general", "cat": "רכב ודלק", "note": "באקסל: הוצאה כללית"}, "וולודניצקי עמיר": {"kind": "general", "cat": "רכב ודלק", "note": "מוסך"}, "א רוקי כלי עבודה": {"kind": "general", "cat": "ציוד כללי", "note": "באקסל: הוצאה כללית"}, "אלי בן עטר": {"kind": "general", "cat": "אחר", "note": "באקסל: הוצאה כללית"}, "הגרעין": {"kind": "general", "cat": "אחר", "note": "באקסל: הוצאה כללית"}, "אשרוב עורכי דין": {"kind": "general", "cat": "משפטי וייעוץ", "note": "באקסל: הוצאה כללית"}, "הייפ": {"kind": "general", "cat": "משרד", "note": "באקסל: הוצאה כללית"}, "הייפ פתרונות תשלום": {"kind": "general", "cat": "משרד", "note": "באקסל: הוצאה כללית"}, "פי סי אונליין": {"kind": "general", "cat": "משרד", "note": "ציוד מחשוב"}, "אד אקטיב": {"kind": "general", "cat": "פרסום"}, "בן ליין": {"kind": "general", "cat": "ציוד כללי", "note": "ביגוד עבודה"}, "dnb קפטן קרדיט": {"kind": "general", "cat": "משפטי וייעוץ", "note": "בדיקות אשראי"}, "btb": {"kind": "general", "cat": "מימון וריבית", "note": "עמלת הלוואה (באקסל: עמלת הלוואה)"}, "נ שרוני": {"kind": "general", "cat": "מימון וריבית", "note": "ריבית רבעונית"}, "ליבר א נ": {"kind": "project", "cat": "קבלן משנה", "note": "באקסל: קבלן משנה (עבודות עפר / מנוף)"}};
 function expNorm(s) {
   return String(s||'').toLowerCase().replace(/["'׳״`]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/(^| )בעמ( |$)/g,' ').replace(/\s+/g,' ').trim();
 }
@@ -7991,6 +7991,20 @@ let expRules = {};
 try { expRules = JSON.parse(localStorage.getItem('tw_exp_rules') || '{}') || {}; if (Array.isArray(expRules) || typeof expRules !== 'object') expRules = {}; } catch(e) { expRules = {}; }
 if (typeof BACKUP_KEYS !== 'undefined' && !BACKUP_KEYS.includes('tw_exp_rules')) BACKUP_KEYS.push('tw_exp_rules');
 function expRulesSave() { localStorage.setItem('tw_exp_rules', JSON.stringify(expRules)); }
+// 7.6.6: הקטגוריה «ציוד וכלים» נקראת מעכשיו «ציוד כללי», כי הכלים נרשמים ברכוש קבוע
+function expRenameGeneralEquipmentCat() {
+  const oldName = 'ציוד וכלים', next = 'ציוד כללי';
+  let changedExp = false, changedRules = false;
+  (expenses || []).forEach(e => {
+    if (e && e.assign && e.assign.kind === 'general' && e.assign.cat === oldName) { e.assign.cat = next; changedExp = true; }
+    if (e && e.assign && Array.isArray(e.assign.parts)) e.assign.parts.forEach(p => { if (p && p.cat === oldName) { p.cat = next; changedExp = true; } });
+  });
+  Object.values(expRules || {}).forEach(r => { if (r && r.cat === oldName) { r.cat = next; changedRules = true; } });
+  if (changedExp) localStorage.setItem('tw_expenses', JSON.stringify(expenses));
+  if (changedRules) localStorage.setItem('tw_exp_rules', JSON.stringify(expRules));
+}
+
+expRenameGeneralEquipmentCat();
 function expRuleFor(supplier) { return expRules[expNorm(supplier)] || null; }
 // משייך לפי הכלל: ממתינות של הספק + כאלה ששויכו אוטומטית בעבר (ידניות לא נוגעים). מחזיר כמה שונו
 function expApplyRule(k) {
@@ -8730,13 +8744,13 @@ function assetBookAtSale(row) {
   return fig.sold ? round2(row.net - fig.acc) : fig.left;
 }
 
-// ---------- 7.5.0: פחת ופריסה לפי שנה (ציוד וכלים + רכוש קבוע). קריאה בלבד, לפני מע"מ, כל מספר ניתן לפירוט ----------
+// ---------- 7.5.0: פחת ופריסה לפי שנה (ציוד כללי + רכוש קבוע). קריאה בלבד, לפני מע"מ, כל מספר ניתן לפירוט ----------
 var DEP_YEAR = '';
 function depYearSel() { return DEP_YEAR || String(curYear()); }
 function depSetYear(v) { DEP_YEAR = v; renderExpAssets(); }
 function depItems() {
   const out = [];
-  typedAssetItems('equip').forEach(x => out.push({ key: 'x:' + x.e.id, name: (x.e.supplier || 'ציוד') + (x.e.number ? ' · ' + x.e.number : ''), kind: 'ציוד וכלים', date: x.e.date || '', net: x.net, lines: x.lines || [], soldYm: '' }));
+  typedAssetItems('equip').forEach(x => out.push({ key: 'x:' + x.e.id, name: (x.e.supplier || 'ציוד') + (x.e.number ? ' · ' + x.e.number : ''), kind: 'ציוד כללי', date: x.e.date || '', net: x.net, lines: x.lines || [], soldYm: '' }));
   assetRegisterItems().forEach(x => out.push({ key: x.key, name: x.name, kind: 'רכוש קבוע', date: x.date || '', net: x.net, lines: x.lines || [], soldYm: x.soldAt ? String(x.soldAt).slice(0, 7) : '' }));
   return out;
 }
@@ -8780,7 +8794,7 @@ function buildDepDrill(kind, key) {
       total: f.dep, totalLabel: 'סה"כ ' + names[kind] };
   }
   const rows = items.map(it => { const f = depFig(it, Y); return dRow(f[fld], [esc(it.name), esc(it.kind), it.date ? fmtDate(it.date) : '—', fmtS(f[fld])], ''); });
-  return { title: names[kind], sub: 'ציוד וכלים + רכוש קבוע · לפני מע"מ', mode: 'list',
+  return { title: names[kind], sub: 'ציוד כללי + רכוש קבוע · לפני מע"מ', mode: 'list',
     sections: [{ title: '', cols: ['פריט', 'סוג', 'תאריך', 'סכום'], rows: rows }],
     total: round2(rows.reduce((s0, r) => s0 + r.amt, 0)), totalLabel: 'סה"כ ' + names[kind] };
 }
@@ -8791,7 +8805,7 @@ function equipRegisterHtml() {
   const editBtn = e => `<button type="button" class="btn btn-outline btn-sm" onclick="expOpenEdit('${e.id}')">עריכה</button>`;
   const base = x => `<td>${x.e.date ? fmtDate(x.e.date) : '—'}</td><td>${esc(x.e.supplier || '—')}</td><td>${esc(x.e.number || '—')}</td>`;
   const plain = n => `<td class="n">${n ? fmtS(n) : '—'}</td>`;
-  let h = `<div class="pt-sec" id="pt-equip"><h3>🛠 ציוד וכלים (נפרס על כמה חודשים)</h3>`;
+  let h = `<div class="pt-sec" id="pt-equip"><h3>🛠 ציוד כללי (נפרס על כמה חודשים)</h3>`;
   if (eq.length) {
     const tcost = sum(eq, 'net'), tmon = sum(eq, 'thisMonth'), tacc = sum(eq, 'acc'), tleft = sum(eq, 'left');
     h += `<div class="dash-tiles" id="pt-equip-tiles">${drillTile('eqcost', 'all', tcost, 'עלות הציוד', '<span class="tsub">לפני מע"מ</span>', 'pt-eq-cost')}${drillTile('eqacc', 'all', tacc, 'חויב עד היום', '<span class="tsub">פריסה ברווח ניהולי</span>', 'pt-eq-acc')}${drillTile('eqleft', 'all', tleft, 'יתרה לפריסה', '<span class="tsub">עדיין לא נפרס</span>', 'pt-eq-left', 'pos')}</div>`;
@@ -8800,7 +8814,7 @@ function equipRegisterHtml() {
       ${eq.map(x => `<tr data-id="${x.e.id}">${base(x)}${plain(x.net)}<td class="n">${expEquipMonths(x.e)}</td>${plain(x.thisMonth)}${drillCell(x.acc, 'schedacc', 'x:' + x.e.id)}${drillCell(x.left, 'eqleft', 'x:' + x.e.id)}<td class="reg-noprint">${editBtn(x.e)}</td></tr>`).join('')}
       </tbody><tfoot><tr><td colspan="3">סה"כ</td>${drillCell(tcost, 'eqcost', 'all')}<td></td>${drillCell(tmon, 'eqmon', 'all')}${drillCell(tacc, 'eqacc', 'all')}${drillCell(tleft, 'eqleft', 'all', { strong: true })}<td class="reg-noprint"></td></tr></tfoot></table></div>
       <p class="dash-note">הפריסה זהה לזו שבניתוח הרווחיות הניהולי, לפני מע"מ. היתרה לפריסה היא הסכום שעדיין לא נספר כהוצאה.</p>`;
-  } else h += `<p class="dash-empty">עוד לא סומן ציוד. בעריכת חשבונית בחרו «סוג חשבונאי: ציוד וכלים» ומספר חודשי פריסה (ברירת מחדל 12).</p>`;
+  } else h += `<p class="dash-empty">עוד לא סומן ציוד. בעריכת חשבונית בחרו «סוג חשבונאי: ציוד כללי» ומספר חודשי פריסה (ברירת מחדל 12).</p>`;
   h += '</div>';
   return h;
 }
@@ -9048,7 +9062,7 @@ function equipExportCsv() {
 function equipPrint() {
   const el = document.getElementById('pt-equip-print');
   if (!el) { toast('אין עדיין רשימה להדפסה'); return; }
-  regPrint('ציוד וכלים', el.innerHTML);
+  regPrint('ציוד כללי', el.innerHTML);
 }
 
 // ---------- הלוואות ----------
