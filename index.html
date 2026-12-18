@@ -594,6 +594,39 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
 .drill-badge.repl { background: #fef3c7; color: #92400e; }
 #dash-drill-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 15px; font-weight: 700; color: #1a3a2a; }
 #dash-drill-total b { font-size: 18px; }
+/* 7.6.8: חלוקה וסיכומי ביניים בפירוט הוצאות תפעוליות */
+.opx { display: flex; flex-direction: column; gap: 12px; }
+.opx-pills { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.opx-pill { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.opx-pill small { display: block; font-size: 12px; color: #475569; font-weight: 600; }
+.opx-pill b { display: block; font-size: 16px; color: #1a3a2a; margin-top: 2px; white-space: nowrap; }
+.opx-pill.tot { background: #1a3a2a; border-color: #1a3a2a; }
+.opx-pill.tot small, .opx-pill.tot b { color: #fff; }
+.opx-pill.tot small { opacity: .85; }
+.opx-grp { border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #fff; }
+.opx-grp-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; background: #f1f5f9; font-weight: 800; color: #1a3a2a; font-size: 15px; }
+.opx-grp-h b { font-size: 16px; white-space: nowrap; }
+.opx-sub { padding: 6px 12px 4px; }
+.opx-sub + .opx-sub { padding-top: 0; }
+.opx-sub-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-weight: 700; color: #334155; font-size: 13.5px; padding: 4px 0 6px; border-bottom: 1px dashed #e2e8f0; }
+.opx-sub-h b { white-space: nowrap; }
+.opx-det { margin: 4px 0 6px; }
+.opx-det > summary { cursor: pointer; font-size: 12.5px; color: #2563eb; font-weight: 600; padding: 3px 0; }
+.opx-det .drill-sec { margin-top: 6px; }
+.opx-line { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 13.5px; }
+.opx-line b { white-space: nowrap; }
+.opx-grp-f { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; background: #ecfdf5; border-top: 1px solid #a7f3d0; color: #065f46; font-weight: 800; font-size: 14px; }
+.opx-grp-f b { font-size: 16px; white-space: nowrap; }
+.opx-total { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 12px; background: #1a3a2a; color: #fff; border-radius: 12px; font-weight: 800; font-size: 15px; }
+.opx-total b { font-size: 18px; white-space: nowrap; }
+.opx-fin { font-size: 12.5px; color: #64748b; padding: 0 4px; }
+.opx-empty { color: #94a3b8; font-size: 12.5px; padding: 4px 0 6px; }
+@media (max-width: 640px) {
+  .opx-pills { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .opx-pill.tot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; }
+  .opx-pill b { font-size: 14.5px; }
+  .opx-grp .dash-table { font-size: 12px; }
+}
 .pf-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
 .pf-tools input[type=search] { flex: 1 1 220px; min-width: 180px; max-width: 360px; padding: 7px 10px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 14px; }
 .pf-months { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -2167,7 +2200,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.6.7';
+  window.TW_APP_VERSION = '7.6.8';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -5806,6 +5839,69 @@ function labelAmtTable(title, items) {
   return { title: title, cols: ['', 'סכום'], rows: items.map(it => dRow(it.amt, [esc(it.label), fmtS(it.amt)], it.action || '')) };
 }
 
+// ===== 7.6.8: פירוט הוצאות תפעוליות בלוח הבקרה — 3 קבוצות עם סיכומי ביניים (תצוגה בלבד, בלי שינוי חישוב) =====
+function fcLineIsSalary(r) {
+  const it = (r && r.item) || {};
+  return String(it.cat || '').trim() === 'שכר' || !!it.crew;
+}
+function fixReplBadge(r) {
+  const invs = (r.invoices && r.invoices.length) ? r.invoices : (r.replaced ? [r.replaced] : []);
+  if (!invs.length) return '';
+  return ` <span class="drill-badge repl">בחשבונית${r.spread ? ' (1/12)' : ''} · ${esc(invs.map(fcInvoiceRef).join(' | '))}</span>`;
+}
+function opxFinOfKey(key) {
+  const list = invoicesOfKey(key, isFinExp);
+  const lines = fixedLinesOfKey(key, 'fin');
+  const sched = (typeof loanSchedIntLinesOfKey === 'function') ? loanSchedIntLinesOfKey(key) : [];
+  return round2(list.reduce((s, e) => s + lnNet(e), 0) + lines.reduce((s, r) => s + (r.amount || 0), 0) + sched.reduce((s, L) => s + (L.net || 0), 0));
+}
+// סעיפים קבועים בתקופה של כמה חודשים: שורה אחת לכל סעיף
+function opxFixAggTable(arr) {
+  const by = new Map();
+  arr.forEach(r => {
+    const k = (r.item && (r.item.id || r.item.label)) || '';
+    if (!by.has(k)) by.set(k, { label: (r.item && r.item.label) || '—', amt: 0, months: [] });
+    const g = by.get(k); g.amt = round2(g.amt + (r.amount || 0)); if (g.months.indexOf(r.ym) < 0) g.months.push(r.ym);
+  });
+  return { title: '', cols: ['סעיף', 'חודשים', 'סכום'], rows: [...by.values()].map(g => {
+    g.months.sort();
+    const span = g.months.length > 1 ? expMonthShort(g.months[0]) + '–' + expMonthShort(g.months[g.months.length - 1]) : expMonthShort(g.months[0]);
+    return dRow(g.amt, [esc(g.label), g.months.length + ' (' + esc(span) + ')', fmtS(g.amt)], '');
+  }) };
+}
+function opxAggLines(arr) {
+  return opxFixAggTable(arr).rows.map(r => `<div class="opx-line"><span>${r.cells[0]} · ${r.cells[1].split(' ')[0]} חודשים ${r.cells[1].split(' ')[1] || ''}</span><b>${r.cells[2]}</b></div>`).join('');
+}
+function opxBreakdownHtml(key, list, lines, tot) {
+  const sumL = (arr, f) => round2((arr || []).reduce((s, x) => s + (f(x) || 0), 0));
+  const multi = !dashKeyIsYm(key);
+  const dir = list.filter(e => isDirectExp(e)), gen = list.filter(e => !isDirectExp(e));
+  const sal = lines.filter(fcLineIsSalary), fix = lines.filter(r => !fcLineIsSalary(r));
+  const tInv = sumL(list, lnNet), tDir = sumL(dir, lnNet), tGen = sumL(gen, lnNet);
+  const tSal = sumL(sal, r => r.amount), tFix = sumL(fix, r => r.amount);
+  const parts = round2(tInv + tSal + tFix);
+  const det = (label, n, sec) => `<details class="opx-det"><summary>פירוט מלא: ${esc(label)} (${n})</summary>${drillSecHtml(sec)}</details>`;
+  const sub = (label, amt, n, sec) => `<div class="opx-sub"><div class="opx-sub-h"><span>${esc(label)}</span><b>${fmtS(amt)}</b></div>${n ? det(label, n, sec) : '<div class="opx-empty">אין פריטים</div>'}</div>`;
+  const lineList = (arr) => `<div class="opx-sub">${arr.length ? arr.map(r => `<div class="opx-line"><span>${esc((r.item && r.item.label) || '—')}${fixReplBadge(r)}</span><b>${fmtS(r.amount)}</b></div>`).join('') : '<div class="opx-empty">אין פריטים</div>'}</div>`;
+  const aggList = (arr, label) => `<div class="opx-sub">${arr.length ? opxAggLines(arr) + det(label + ' לפי חודש', arr.length, fixTable(arr, 'counted')) : '<div class="opx-empty">אין פריטים</div>'}</div>`;
+  const grp = (num, title, body, amt) => `<div class="opx-grp" data-opx-grp="${num}"><div class="opx-grp-h"><span>${num}. ${esc(title)}</span><b data-opx-amt="${amt}">${fmtS(amt)}</b></div>${body}<div class="opx-grp-f"><span>סיכום ביניים: ${esc(title)}</span><b data-opx-sub="${amt}">${fmtS(amt)}</b></div></div>`;
+  const invBody = sub('עלות ישירה / חומרים לפרויקטים', tDir, dir.length, invTable(dir)) + sub('הוצאות כלליות ומלאי פרוס', tGen, gen.length, invTable(gen));
+  const salBody = multi ? aggList(sal, 'הוצאות שכר') : lineList(sal);
+  const fixBody = multi ? aggList(fix, 'הוצאות קבועות') : lineList(fix);
+  const fin = opxFinOfKey(key);
+  const pill = (lab, amt, cls) => `<div class="opx-pill${cls ? ' ' + cls : ''}"><small>${esc(lab)}</small><b>${fmtS(amt)}</b></div>`;
+  const mismatch = Math.abs(parts - tot) > 0.02 ? `<p class="dash-note">שימו לב: סכום הקבוצות (${fmtS(parts)}) שונה מסך ההוצאות התפעוליות.</p>` : '';
+  return `<div class="opx" id="opx-breakdown" data-opx-inv="${tInv}" data-opx-sal="${tSal}" data-opx-fix="${tFix}" data-opx-total="${tot}" data-opx-fin="${fin}">
+    <div class="opx-pills">${pill('חשבוניות תפעוליות', tInv)}${pill('הוצאות שכר', tSal)}${pill('הוצאות קבועות', tFix)}${pill('סה"כ הוצאות תפעוליות (לפני מימון)', tot, 'tot')}</div>
+    ${grp(1, 'חשבוניות תפעוליות', invBody, tInv)}
+    ${grp(2, 'הוצאות שכר', salBody, tSal)}
+    ${grp(3, 'הוצאות קבועות', fixBody, tFix)}
+    <div class="opx-total"><span>סה"כ הוצאות תפעוליות (לפני מימון)</span><b>${fmtS(tot)}</b></div>
+    ${Math.abs(fin) > 0.005 ? `<div class="opx-fin">מימון (נפרד מהוצאות תפעוליות, נכלל רק ברווח הנקי): ${fmtS(fin)} · סה"כ כולל מימון: ${fmtS(round2(tot + fin))}</div>` : ''}
+    ${mismatch}
+  </div>`;
+}
+
 function buildDashDrill(kind, key) {
   if (/^dep(yr|acc|book)$/.test(kind)) return buildDepDrill(kind, key);
   const period = dashPeriodLabel(key);
@@ -5852,7 +5948,8 @@ function buildDashDrill(kind, key) {
     const list = invAll();
     const lines = fixedLinesOfKey(key, 'counted');
     const tot = round2(sum(list, lnNet) + sum(lines, r => r.amount));
-    return { title: 'הוצאות תפעוליות ' + period, sub: 'חשבוניות תפעוליות (שלא הוחלפו בסעיף קבוע, בלי מימון) + הוצאות קבועות תפעוליות · לפני מע"מ', mode: 'list', sections: [{ ...invTable(list), title: 'חשבוניות תפעוליות' }, { ...fixTable(lines, 'counted'), title: 'הוצאות קבועות' }], total: tot, totalLabel: 'סה"כ הוצאות תפעוליות' };
+    // 7.6.8: תצוגה בלבד — אותם סכומים, מחולקים ל-3 קבוצות עם סיכומי ביניים
+    return { title: 'הוצאות תפעוליות ' + period, sub: 'חשבוניות תפעוליות + הוצאות שכר + הוצאות קבועות · לפני מימון ולפני מע"מ', mode: 'list', sections: [], html: opxBreakdownHtml(key, list, lines, tot), total: tot, totalLabel: 'סה"כ הוצאות תפעוליות (לפני מימון)' };
   }
   if (kind === 'fin') {
     const list = invFin();
@@ -6206,7 +6303,7 @@ function renderDashDrillModal(spec, expect) {
   title.textContent = (spec && spec.title) || 'פירוט';
   sub.textContent = (spec && spec.sub) || '';
   const secs = (spec && spec.sections) || [];
-  body.innerHTML = secs.map(sec => drillSecHtml(sec)).join('') + (spec && spec.note ? `<p class="dash-note">${esc(spec.note)}</p>` : '');
+  body.innerHTML = (spec && spec.html) ? spec.html : secs.map(sec => drillSecHtml(sec)).join('') + (spec && spec.note ? `<p class="dash-note">${esc(spec.note)}</p>` : '');
   const total = spec ? spec.total : 0;
   const mode = (spec && spec.mode) || 'list';
   foot.setAttribute('data-total', String(total));
