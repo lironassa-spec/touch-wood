@@ -877,6 +877,15 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
 .ch-inc, .ch-legend i.ch-inc, rect.ch-inc { background: #2b7a9e; fill: #2b7a9e; }
 .ch-op, .ch-legend i.ch-op, rect.ch-op { background: #2f9e5b; fill: #2f9e5b; }
 .ch-net, .ch-legend i.ch-net, rect.ch-net { background: #9bd3ad; fill: #9bd3ad; }
+/* 7.7.1: עמודת הוצאות תפעוליות מוערמת */
+.ch-invfix, .ch-legend i.ch-invfix, rect.ch-invfix { background: #f59e0b; fill: #f59e0b; }
+.ch-sal, .ch-legend i.ch-sal, rect.ch-sal { background: #7c3aed; fill: #7c3aed; }
+.ch-dvals.five { grid-template-columns: repeat(6, 1fr); }
+.ch-dvals.five .ch-dv { grid-column: span 2; }
+.ch-dvals.five .ch-dv:nth-child(4) { grid-column: 2 / span 2; }
+.ch-dvals.five .ch-dv:nth-child(5) { grid-column: 4 / span 2; }
+.ch-dv small { line-height: 1.3; }
+.ch-dv.k-inc { border-top: 3px solid #2b7a9e; } .ch-dv.k-invfix { border-top: 3px solid #f59e0b; } .ch-dv.k-sal { border-top: 3px solid #7c3aed; } .ch-dv.k-cost { border-top: 3px solid #94a3b8; } .ch-dv.k-op { border-top: 3px solid #2f9e5b; } .ch-dv.k-op.neg { border-top-color: #dc2626; }
 .ch-neg, .ch-legend i.ch-neg, rect.ch-neg { background: #dc2626; fill: #dc2626; }
 rect.ch-neg2 { fill: #fca5a5; }
 .ch-legend i.ch-fc, rect.ch-fc { fill: #fff; background: #fff; stroke: #dc2626; stroke-width: 1.3; stroke-dasharray: 3 2; border: 1.3px dashed #dc2626; box-sizing: border-box; }
@@ -2256,7 +2265,7 @@ text.ch-mlab.cur { font-weight: 700; fill: #1a3a2a; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.7.0';
+  window.TW_APP_VERSION = '7.7.1';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -6758,15 +6767,23 @@ function chScale(minV, maxV) {
   const ticks = []; for (let v = lo; v <= hi + step / 2; v += step) ticks.push(round2(v));
   return { lo, hi: hi === lo ? lo + step : hi, ticks };
 }
+// 7.7.1: פיצול הוצאות תפעוליות של חודש — אותו פיצול כמו בפירוט «הוצאות תפעוליות» (7.6.8): שכר = סעיפים קבועים בקטגוריית שכר; חשבוניות תפעוליות + קבועות = כל השאר
+function chartOpexSplit(r) {
+  const L = fixedLinesOfKey(r.ym).filter(x => !fcItemIsFin(x.item));
+  const sal = round2(L.filter(fcLineIsSalary).reduce((s, x) => s + (x.amount || 0), 0));
+  const fixOther = round2(L.filter(x => !fcLineIsSalary(x)).reduce((s, x) => s + (x.amount || 0), 0));
+  const invFix = round2((r.exp || 0) + fixOther);
+  return { inv: r.exp || 0, fixOther, invFix, sal, total: r.cost || 0, parts: round2(invFix + sal) };
+}
 function monthlyChartSvg(fs, year) {
   const rows = fs.rows || [];
   if (!rows.length) return '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>';
   const W = 380, H = 236, padR = 40, padL = 6, padT = 10, padB = 30;
   const plotW = W - padR - padL, plotH = H - padT - padB;
-  const fcs = {};
-  rows.forEach(r => { const F = monthForecastOf(r); if (F && F.inc > (r.inc || 0) + 0.004) fcs[r.ym] = F; });
+  const fcs = {}, ops = {};
+  rows.forEach(r => { const F = monthForecastOf(r); if (F && F.inc > (r.inc || 0) + 0.004) fcs[r.ym] = F; ops[r.ym] = chartOpexSplit(r); });
   let maxV = 0, minV = 0;
-  rows.forEach(r => { [r.inc, r.opProfit, r.profit, fcs[r.ym] ? fcs[r.ym].inc : 0].forEach(v => { maxV = Math.max(maxV, v || 0); minV = Math.min(minV, v || 0); }); });
+  rows.forEach(r => { [r.inc, r.opProfit, ops[r.ym].total, ops[r.ym].parts, fcs[r.ym] ? fcs[r.ym].inc : 0].forEach(v => { maxV = Math.max(maxV, v || 0); minV = Math.min(minV, v || 0); }); });
   const S = chScale(minV, maxV);
   const y = v => padT + (S.hi - v) / (S.hi - S.lo) * plotH;
   const y0 = y(0);
@@ -6783,12 +6800,19 @@ function monthlyChartSvg(fs, year) {
     const yv = y(v), top = Math.min(yv, y0), h = Math.max(1, Math.abs(yv - y0));
     return `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" class="${cls}"${extra || ''}/>`;
   };
+  // מקטע בעמודה מוערמת בין שני ערכים (ללא עיגול פינות, כדי שהמקטעים ייצמדו)
+  const seg = (x, a, b2, cls, extra) => {
+    if (!(b2 - a > 0.004)) return '';
+    const ya = y(a), yb = y(b2);
+    return `<rect x="${x.toFixed(1)}" y="${Math.min(ya, yb).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.8, Math.abs(ya - yb)).toFixed(1)}" class="${cls}"${extra || ''}/>`;
+  };
   const pick = chartPickYm && rows.some(r => r.ym === chartPickYm) ? chartPickYm : '';
   rows.forEach((r, i) => {
     const xr = W - padR - i * gw, xl = xr - gw, cx = (xr + xl) / 2;
     const total = 3 * bw + 2 * gap;
     const x0 = cx - total / 2; // leftmost bar; in RTL the first series (revenue) is the rightmost bar
-    const xInc = x0 + 2 * (bw + gap), xOp = x0 + (bw + gap), xNet = x0;
+    const xInc = x0 + 2 * (bw + gap), xExp = x0 + (bw + gap), xOp = x0;
+    const O = ops[r.ym];
     if (pick === r.ym || (!pick && dashFocusYm === r.ym)) g += `<rect x="${(xl + 1).toFixed(1)}" y="${padT}" width="${(gw - 2).toFixed(1)}" height="${plotH}" rx="4" class="ch-sel"/>`;
     g += bar(xInc, r.inc, 'ch-inc');
     const F = fcs[r.ym];
@@ -6796,22 +6820,29 @@ function monthlyChartSvg(fs, year) {
       const yv = y(F.inc), base = r.inc > 0 ? y(r.inc) : y0;
       g += `<rect x="${xInc.toFixed(1)}" y="${yv.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, base - yv).toFixed(1)}" rx="1.5" class="ch-fc" data-fc-ym="${r.ym}"/>`;
     }
-    g += bar(xOp, r.opProfit, r.opProfit < 0 ? 'ch-neg' : 'ch-op');
-    g += bar(xNet, r.profit, r.profit < 0 ? 'ch-neg2' : 'ch-net');
+    // 7.7.1: עמודת הוצאות תפעוליות מוערמת — למטה חשבוניות תפעוליות + קבועות, למעלה שכר
+    const da = ` data-ym="${r.ym}" data-invfix="${O.invFix}" data-sal="${O.sal}" data-cost="${O.total}"`;
+    if (O.invFix > 0 && O.sal > 0) {
+      g += seg(xExp, 0, O.invFix, 'ch-invfix', da);
+      g += seg(xExp, O.invFix, O.parts, 'ch-sal', da);
+    } else if (O.parts > 0) {
+      g += bar(xExp, O.parts, O.sal > 0 ? 'ch-sal' : 'ch-invfix', da);
+    }
+    g += bar(xOp, r.opProfit, r.opProfit < 0 ? 'ch-neg' : 'ch-op', ` data-op-ym="${r.ym}" data-op="${r.opProfit}"`);
     g += `<text x="${cx.toFixed(1)}" y="${H - 10}" class="ch-mlab${r.ym === today().slice(0, 7) ? ' cur' : ''}" text-anchor="middle">${esc(chAxisLabel(r.ym, year))}</text>`;
     g += `<rect x="${xl.toFixed(1)}" y="0" width="${gw.toFixed(1)}" height="${H}" fill="transparent" class="ch-hit" data-ym="${r.ym}" onclick="chartPickMonth('${r.ym}')"><title>${esc(r.label)}</title></rect>`;
   });
-  return `<svg class="ch-svg" id="ch-monthly-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="הכנסות ורווח לפי חודשים">${g}</svg>`;
+  return `<svg class="ch-svg" id="ch-monthly-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="הכנסות, הוצאות ורווח תפעולי לפי חודשים">${g}</svg>`;
 }
 function monthlyChartDetailHtml(fs) {
   const rows = fs.rows || [];
   const ym = (chartPickYm && rows.some(r => r.ym === chartPickYm)) ? chartPickYm : '';
   if (!ym) return `<div class="ch-detail hint" id="ch-month-detail">לחצו על חודש בגרף כדי לראות את הסכומים המדויקים</div>`;
-  const r = rows.find(x => x.ym === ym), F = monthForecastOf(r);
-  const pc = (k, kind, v) => `<span class="ch-dv dash-drill ${(kind !== 'inc' && v < 0) ? 'neg' : ''}" data-drill="${kind}" data-key="${ym}" data-amt="${v}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>${k}</small><b>${fmtS(v)}</b></span>`;
-  return `<div class="ch-detail" id="ch-month-detail" data-ym="${ym}"><div class="ch-detail-h"><b>${esc(r.label)}</b>${ym === today().slice(0, 7) ? '<span class="ch-open">חודש פתוח</span>' : ''}</div>
-    <div class="ch-dvals">${pc('הכנסות', 'inc', r.inc)}${pc('רווח תפעולי', 'opprofit', r.opProfit)}${pc('רווח נקי', 'profit', r.profit)}</div>
-    ${F ? `<div class="ch-fc-line" onclick="openMonthForecastDrill()" title="לחצו לפירוט ההזמנות הפתוחות">תחזית סוף חודש (כולל ${esc(fcCountLabel(F.n))}): הכנסות ${fmtS(F.inc)} · רווח תפעולי ${fmtS(F.opProfit)} · רווח נקי ${fmtS(F.profit)}</div>` : ''}</div>`;
+  const r = rows.find(x => x.ym === ym), F = monthForecastOf(r), O = chartOpexSplit(r);
+  const pc = (k, kind, v, cls, neg) => `<span class="ch-dv dash-drill ${cls || ''}${(neg && v < 0) ? ' neg' : ''}" data-drill="${kind}" data-key="${ym}" data-amt="${v}" onclick="openDashDrill(this)" title="לחצו לפירוט"><small>${k}</small><b>${fmtS(v)}</b></span>`;
+  return `<div class="ch-detail" id="ch-month-detail" data-ym="${ym}" data-invfix="${O.invFix}" data-sal="${O.sal}" data-cost="${O.total}"><div class="ch-detail-h"><b>${esc(r.label)}</b>${ym === today().slice(0, 7) ? '<span class="ch-open">חודש פתוח</span>' : ''}</div>
+    <div class="ch-dvals five">${pc('הכנסות', 'inc', r.inc, 'k-inc')}${pc('חשבוניות תפעוליות + קבועות', 'cost', O.invFix, 'k-invfix')}${pc('שכר', 'cost', O.sal, 'k-sal')}${pc('סה"כ הוצאות תפעוליות', 'cost', O.total, 'k-cost')}${pc('רווח תפעולי', 'opprofit', r.opProfit, 'k-op', true)}</div>
+    ${F ? `<div class="ch-fc-line" onclick="openMonthForecastDrill()" title="לחצו לפירוט ההזמנות הפתוחות">תחזית סוף חודש (כולל ${esc(fcCountLabel(F.n))}): הכנסות ${fmtS(F.inc)} · רווח תפעולי ${fmtS(F.opProfit)}</div>` : ''}</div>`;
 }
 // הוצאות לפי ספקים: אותם סכומים כמו ב«הוצאות ← סיכומים ← לפי ספק» (שורות רווח לפי שיטת החישוב, בלי מחוקות/מתעלמות ובלי חשבוניות שנספרו בסעיף קבוע),
 // ובנוסף סעיפים קבועים/שכר שמקושרים לספק (למשל וויזן, אילן ונוי, אד אקטיב) בסכום שנספר בפועל, וריבית לפי לוח סילוקין בשם המלווה.
@@ -6913,8 +6944,8 @@ function renderChartsSection(year, fs) {
   const yearLbl = year === 'all' ? 'כל השנים' : String(year);
   const hasFc = (fs.rows || []).some(r => { const F = monthForecastOf(r); return F && F.inc > (r.inc || 0) + 0.004; });
   return `<div class="dash-sec" id="dash-charts"><h3><span>📊 תצוגות גרפיות</span><span class="dash-sub">${esc(yearLbl)} · ${modeLbl} · לפני מע"מ</span></h3>
-    <div class="ch-block" id="ch-monthly"><h4>הכנסות ורווח לפי חודשים</h4>
-      <div class="ch-legend"><span><i class="ch-inc"></i>הכנסות</span><span><i class="ch-op"></i>רווח תפעולי</span><span><i class="ch-net"></i>רווח נקי</span><span><i class="ch-neg"></i>הפסד</span>${hasFc ? '<span><i class="ch-fc"></i>תחזית הכנסות לסוף החודש</span>' : ''}</div>
+    <div class="ch-block" id="ch-monthly"><h4>הכנסות, הוצאות ורווח תפעולי לפי חודשים</h4>
+      <div class="ch-legend"><span><i class="ch-inc"></i>הכנסות</span><span><i class="ch-invfix"></i>חשבוניות תפעוליות + קבועות</span><span><i class="ch-sal"></i>שכר</span><span><i class="ch-op"></i>רווח תפעולי</span><span><i class="ch-neg"></i>רווח תפעולי שלילי</span>${hasFc ? '<span><i class="ch-fc"></i>תחזית הכנסות לסוף החודש</span>' : ''}</div>
       ${monthlyChartSvg(fs, year)}
       ${monthlyChartDetailHtml(fs)}
     </div>
