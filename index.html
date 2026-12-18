@@ -922,6 +922,33 @@ text.ch-mlab.cur { font-weight: 700; fill: #1a3a2a; }
 .sup-total { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; padding: 7px 8px; background: #f0fdf4; border-radius: 8px; font-size: 13px; color: #1a3a2a; font-weight: 700; }
 #ch-sup-drill-table td small { display: block; color: #64748b; font-size: 11px; }
 @media (max-width: 560px) { .sup-top { font-size: 12.5px; } .ch-dv b { font-size: 12.5px; } }
+/* 7.7.2: גרף הוצאה חודשית לספק בחלון הפירוט */
+.sm-wrap { margin: 0 0 10px; }
+.sm-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: #475569; margin-bottom: 2px; }
+.sm-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.sm-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; }
+.sm-legend i.sm-bar, rect.sm-bar { background: #2f6f4f; fill: #2f6f4f; }
+.sm-legend i.sm-neg, rect.sm-neg { background: #dc2626; fill: #dc2626; }
+rect.sm-bar.dim, rect.sm-neg.dim { opacity: .45; }
+rect.sm-zero { fill: #cbd5e1; }
+.sm-legend i.sm-avg-i { height: 0; border-top: 2px dashed #ea580c; border-radius: 0; background: none; }
+line.sm-avg { stroke: #ea580c; stroke-width: 1.3; stroke-dasharray: 5 3; }
+text.sm-val { font-size: 9.5px; fill: #1e293b; font-weight: 600; font-family: inherit; }
+text.sm-val.zero { fill: #94a3b8; font-weight: 500; }
+text.sm-val.neg { fill: #b91c1c; }
+.sm-svg { max-width: 560px; }
+.sm-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px; }
+.sm-stats span { display: flex; flex-direction: column; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 5px 6px; min-width: 0; }
+.sm-stats small { font-size: 10.5px; color: #64748b; line-height: 1.3; }
+.sm-stats b { font-size: 12.5px; color: #1a3a2a; }
+.sm-stats b small { display: block; font-size: 12px; color: #1a3a2a; font-weight: 700; }
+.sm-note { font-size: 11px; color: #64748b; margin-top: 5px; line-height: 1.45; }
+.sm-pills { align-items: center; margin-top: 4px; }
+.sm-list-lbl { font-size: 12px; color: #475569; margin-inline-start: auto; }
+.sm-other-row { cursor: pointer; }
+.sm-link { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
+.sm-go { width: 1%; }
+#modal-dash-drill .modal { overflow-y: auto; }
 </style>
 </head>
 <body>
@@ -2265,7 +2292,7 @@ text.ch-mlab.cur { font-weight: 700; fill: #1a3a2a; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.7.1';
+  window.TW_APP_VERSION = '7.7.2';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -6914,29 +6941,128 @@ function supplierChartHtml(year) {
   return pills + `<div class="sup-chart" id="ch-sup-chart">${html}</div>
     <div class="sup-total" id="ch-sup-total"><span>סה"כ ${rows.length} ספקים · ${esc(supChartCache.label)}</span><b>${fmtS(D.grand)}</b></div>`;
 }
-function openSupplierChartDrill(idx) {
-  const C = supChartCache, rows = C.rows || [];
-  const list = idx < 0 ? rows.slice(10) : [rows[idx]].filter(Boolean);
-  if (!list.length) return;
-  const title = idx < 0 ? 'אחרים · ' + list.length + ' ספקים' : list[0].name;
-  const items = [];
-  list.forEach(r => r.items.forEach(it => items.push(Object.assign({ supName: r.name }, it))));
-  items.sort((a, b) => (a.ym || '').localeCompare(b.ym || '') || (a.date || '').localeCompare(b.date || ''));
-  const multi = idx < 0;
-  const trs = items.map(it => {
-    const what = it.src === 'fixed' ? ('סעיף קבוע · ' + esc(it.label || '') + (it.est ? ' <small>(אומדן, טרם נקלטה חשבונית)</small>' : (it.num ? ' <small>חשבונית ' + esc(it.num) + '</small>' : '')))
-      : it.src === 'sched' ? esc(it.note || 'ריבית לפי לוח סילוקין')
-      : (esc(it.num ? 'חשבונית ' + it.num : 'חשבונית') + (it.credit ? ' <small class="neg">זיכוי</small>' : '') + (it.note ? ' <small>' + esc(it.note) + '</small>' : '') + (Math.abs((it.full || 0) - it.net) > 0.01 ? ' <small>מתוך ' + fmtS(it.full) + '</small>' : ''));
-    return `<tr><td>${esc(expMonthLabel(it.ym))}${it.date ? '<small>' + esc(fmtDate(it.date)) + '</small>' : ''}</td>${multi ? '<td>' + esc(it.supName) + '</td>' : ''}<td>${what}</td><td class="n" data-drill-amt="${it.net}">${expFmt(it.net)}</td></tr>`;
-  }).join('');
-  const tot = round2(items.reduce((s, it) => s + (it.net || 0), 0));
-  const expect = idx < 0 ? round2(list.reduce((s, r) => s + r.tot, 0)) : list[0].tot;
+// ===== 7.7.2: לחיצה על ספק — גרף הוצאה חודשית של הספק לאורך השנה + סינון הרשימה לפי חודש (תצוגה בלבד) =====
+let supDrillState = { key: '', others: false, month: '' };
+function supMonthShortLabel(v) {
+  if (!v) return '₪0';
+  const a = Math.abs(v), sg = v < 0 ? '−' : '';
+  if (a >= 1000) { const k = Math.round(a / 100) / 10; return sg + '₪' + (Number.isInteger(k) ? k : k.toFixed(1)) + 'k'; }
+  return sg + '₪' + Math.round(a);
+}
+function supYearContext() {
+  const year = dashYearSel();
+  const months = supChartMonths(year);
+  return { year, months, D: supplierChartData(months) };
+}
+function supplierMonthlySvg(row, months, year, sel) {
+  const vals = months.map(ym => round2(row.months[ym] || 0));
+  const W = 360, H = 210, padR = 38, padL = 6, padT = 22, padB = 28;
+  const plotW = W - padR - padL, plotH = H - padT - padB;
+  const avg = months.length ? round2(vals.reduce((s, v) => s + v, 0) / months.length) : 0;
+  const S = chScale(Math.min.apply(null, vals.concat([0])), Math.max.apply(null, vals.concat([avg, 0])));
+  const y = v => padT + (S.hi - v) / (S.hi - S.lo) * plotH;
+  const y0 = y(0);
+  const n = months.length || 1, gw = plotW / n;
+  const bw = Math.max(6, Math.min(26, gw * 0.58));
+  let g = '';
+  S.ticks.forEach(t => {
+    const yy = y(t);
+    g += `<line x1="${padL}" x2="${W - padR}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="${t === 0 ? '#64748b' : '#e2e8f0'}" stroke-width="${t === 0 ? 1.2 : 1}"/>`;
+    g += `<text x="${W - padR + 4}" y="${(yy + 3.5).toFixed(1)}" class="ch-axis" text-anchor="start" direction="ltr">${chShort(t)}</text>`;
+  });
+  months.forEach((ym, i) => {
+    const v = vals[i];
+    const xr = W - padR - i * gw, xl = xr - gw, cx = (xr + xl) / 2, x = cx - bw / 2;
+    if (sel === ym) g += `<rect x="${(xl + 1).toFixed(1)}" y="${padT - 16}" width="${(gw - 2).toFixed(1)}" height="${plotH + 16}" rx="4" class="ch-sel"/>`;
+    let top = y0;
+    if (v) {
+      const yv = y(v); top = Math.min(yv, y0);
+      g += `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, Math.abs(yv - y0)).toFixed(1)}" rx="2" class="${v < 0 ? 'sm-neg' : 'sm-bar'}${sel && sel !== ym ? ' dim' : ''}" data-sm-ym="${ym}" data-sm-val="${v}"/>`;
+    } else {
+      g += `<rect x="${x.toFixed(1)}" y="${(y0 - 1.5).toFixed(1)}" width="${bw.toFixed(1)}" height="1.5" class="sm-zero" data-sm-ym="${ym}" data-sm-val="0"/>`;
+    }
+    let ly = v < 0 ? Math.max(y(v), y0) + 11 : top - 5;
+    if (v > 0 && avg > 0) { const ya = y(avg); if (ly + 2 >= ya - 2 && ly - 9 <= ya + 2) ly = (v < avg) ? ya - 4 : Math.min(ly, top - 5) - 0; }
+    if (v > 0 && avg > 0 && v >= avg) { const ya = y(avg); if (ly + 2 >= ya - 2) ly = ya - 4; }
+    g += `<text x="${cx.toFixed(1)}" y="${ly.toFixed(1)}" class="sm-val${v < 0 ? ' neg' : ''}${v ? '' : ' zero'}" text-anchor="middle" direction="ltr">${supMonthShortLabel(v)}</text>`;
+    g += `<text x="${cx.toFixed(1)}" y="${H - 9}" class="ch-mlab${sel === ym ? ' cur' : ''}" text-anchor="middle">${esc(chAxisLabel(ym, year))}</text>`;
+    g += `<rect x="${xl.toFixed(1)}" y="0" width="${gw.toFixed(1)}" height="${H}" fill="transparent" class="ch-hit" data-sm-hit="${ym}" onclick="supDrillPickMonth('${ym}')"><title>${esc(expMonthLabel(ym))}</title></rect>`;
+  });
+  if (months.length && avg) {
+    const ya = y(avg);
+    g += `<line x1="${padL}" x2="${W - padR}" y1="${ya.toFixed(1)}" y2="${ya.toFixed(1)}" class="sm-avg" data-avg="${avg}"/>`;
+  }
+  return `<svg class="ch-svg sm-svg" id="sup-monthly-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="הוצאה חודשית של ${esc(row.name)}">${g}</svg>`;
+}
+function supItemWhatHtml(it) {
+  return it.src === 'fixed' ? ('סעיף קבוע · ' + esc(it.label || '') + (it.est ? ' <small>(אומדן, טרם נקלטה חשבונית)</small>' : (it.num ? ' <small>חשבונית ' + esc(it.num) + '</small>' : '')))
+    : it.src === 'sched' ? esc(it.note || 'ריבית לפי לוח סילוקין')
+    : (esc(it.num ? 'חשבונית ' + it.num : 'חשבונית') + (it.credit ? ' <small class="neg">זיכוי</small>' : '') + (it.note ? ' <small>' + esc(it.note) + '</small>' : '') + (Math.abs((it.full || 0) - it.net) > 0.01 ? ' <small>מתוך ' + fmtS(it.full) + '</small>' : ''));
+}
+function supDrillPickMonth(ym) { supDrillState.month = (supDrillState.month === ym) ? '' : ym; renderSupplierDrill(); }
+function supDrillShowAll() { supDrillState.month = ''; renderSupplierDrill(); }
+function supDrillOpenKey(key) { supDrillState = { key, others: false, month: '' }; renderSupplierDrill(); }
+function renderSupplierDrill() {
+  const Y = supYearContext();
+  const modeLbl = pnlMgmtOn() ? 'רווח ניהולי' : 'רווח לפי חשבוניות';
+  const yearLbl = Y.year === 'all' ? 'כל השנים' : String(Y.year);
+  if (supDrillState.others) {
+    const C = supChartCache;
+    const list = (C.rows || []).slice(10);
+    const items = [];
+    list.forEach(r => r.items.forEach(it => items.push(Object.assign({ supName: r.name, supKey: r.key }, it))));
+    items.sort((x, y) => (x.ym || '').localeCompare(y.ym || '') || (x.date || '').localeCompare(y.date || ''));
+    const trs = items.map(it => `<tr data-ym="${it.ym}"><td>${esc(expMonthLabel(it.ym))}${it.date ? '<small>' + esc(fmtDate(it.date)) + '</small>' : ''}</td><td class="sm-other-row" data-sup-key="${esc(it.supKey)}" onclick="supDrillOpenKey(this.getAttribute('data-sup-key'))" title="לחצו לגרף החודשי של הספק"><span class="sm-link">${esc(it.supName)}</span></td><td>${supItemWhatHtml(it)}</td><td class="n" data-drill-amt="${it.net}">${expFmt(it.net)}</td></tr>`).join('');
+    const tot = round2(items.reduce((t, it) => t + (it.net || 0), 0));
+    renderDashDrillModal({
+      title: 'אחרים · ' + list.length + ' ספקים',
+      sub: C.label + ' · לפני מע"מ · ' + modeLbl + ' · ' + items.length + ' שורות · לחצו על שם ספק כדי לראות את ההוצאה שלו לפי חודשים',
+      html: `<div class="dash-tw"><table class="dash-table drill-table" id="ch-sup-drill-table"><thead><tr><th>חודש</th><th>ספק</th><th>פירוט</th><th class="n">סכום</th></tr></thead><tbody>${trs || '<tr><td colspan="4">אין פריטים</td></tr>'}</tbody></table></div>`,
+      total: tot, totalLabel: 'סה"כ לפני מע"מ'
+    }, tot);
+    return;
+  }
+  const row = Y.D.rows.find(r => r.key === supDrillState.key);
+  if (!row) return;
+  const months = Y.months;
+  const sel = (supDrillState.month && months.indexOf(supDrillState.month) >= 0) ? supDrillState.month : '';
+  const vals = months.map(ym => round2(row.months[ym] || 0));
+  const sumBars = round2(vals.reduce((s, v) => s + v, 0));
+  const avg = months.length ? round2(sumBars / months.length) : 0;
+  const activeN = vals.filter(v => Math.abs(v) > 0.004).length;
+  let peakI = -1; vals.forEach((v, i) => { if (peakI < 0 || v > vals[peakI]) peakI = i; });
+  const items = row.items.slice().sort((a, b) => (a.ym || '').localeCompare(b.ym || '') || (a.date || '').localeCompare(b.date || ''));
+  const shown = sel ? items.filter(it => it.ym === sel) : items;
+  const trs = shown.map(it => `<tr data-ym="${it.ym}"><td>${esc(expMonthLabel(it.ym))}${it.date ? '<small>' + esc(fmtDate(it.date)) + '</small>' : ''}</td><td>${supItemWhatHtml(it)}</td><td class="n" data-drill-amt="${it.net}">${expFmt(it.net)}</td></tr>`).join('');
+  const listTot = round2(shown.reduce((s, it) => s + (it.net || 0), 0));
+  const rangeLbl = months.length ? (months.length > 1 ? expMonthLabel(months[0]) + ' – ' + expMonthLabel(months[months.length - 1]) : expMonthLabel(months[0])) : '';
+  const chart = months.length ? `<div class="sm-wrap" id="sup-monthly" data-sup-key="${esc(row.key)}" data-sum="${sumBars}" data-annual="${row.tot}" data-avg="${avg}">
+      <div class="sm-legend"><span><i class="sm-bar"></i>הוצאה בחודש</span>${vals.some(v => v < 0) ? '<span><i class="sm-neg"></i>זיכוי נטו</span>' : ''}<span><i class="sm-avg-i"></i>ממוצע חודשי ${supMonthShortLabel(avg)}</span></div>
+      ${supplierMonthlySvg(row, months, Y.year, sel)}
+      <div class="sm-stats" id="sup-monthly-stats">
+        <span><small>סה"כ ${esc(yearLbl)}</small><b data-sm-total="${row.tot}">${fmtS(row.tot)}</b></span>
+        <span><small>ממוצע חודשי (${months.length} חודשים)</small><b>${fmtS(avg)}</b></span>
+        <span><small>חודש שיא</small><b>${peakI >= 0 && vals[peakI] ? esc(expMonthLabel(months[peakI])) + '<small>' + fmtS(vals[peakI]) + '</small>' : '—'}</b></span>
+      </div>
+      <div class="sm-note">הממוצע מחושב על כל ${months.length} החודשים המוצגים (${esc(rangeLbl)}), כולל חודשים ללא הוצאה${activeN !== months.length ? ' · הוצאה ב-' + activeN + ' חודשים' : ''}. לחצו על חודש בגרף כדי לסנן את הרשימה.</div>
+    </div>` : '';
+  const pills = `<div class="ch-pills sm-pills" id="sup-month-pills"><button type="button" class="ch-pill${sel ? '' : ' active'}" onclick="supDrillShowAll()">כל החודשים</button>${sel ? `<span class="ch-pill active static">${esc(expMonthLabel(sel))}</span>` : ''}<span class="sm-list-lbl">${shown.length} שורות · ${fmtS(listTot)}</span></div>`;
   renderDashDrillModal({
-    title: 'הוצאות · ' + title,
-    sub: C.label + ' · לפני מע"מ · ' + (pnlMgmtOn() ? 'רווח ניהולי' : 'רווח לפי חשבוניות') + ' · ' + items.length + ' שורות',
-    html: `<div class="dash-tw"><table class="dash-table drill-table" id="ch-sup-drill-table"><thead><tr><th>חודש</th>${multi ? '<th>ספק</th>' : ''}<th>פירוט</th><th class="n">סכום</th></tr></thead><tbody>${trs || '<tr><td colspan="4">אין פריטים</td></tr>'}</tbody></table></div>`,
-    total: tot, totalLabel: 'סה"כ לפני מע"מ'
-  }, expect);
+    title: 'הוצאות · ' + row.name,
+    sub: yearLbl + ' · לפני מע"מ · ' + modeLbl + ' · ' + items.length + ' שורות',
+    html: chart + pills + `<div class="dash-tw"><table class="dash-table drill-table" id="ch-sup-drill-table"><thead><tr><th>חודש</th><th>פירוט</th><th class="n">סכום</th></tr></thead><tbody>${trs || '<tr><td colspan="3">אין שורות בחודש זה</td></tr>'}</tbody></table></div>`,
+    total: listTot, totalLabel: sel ? ('סה"כ ' + expMonthLabel(sel) + ' לפני מע"מ') : 'סה"כ לפני מע"מ'
+  }, sel ? round2(row.months[sel] || 0) : row.tot);
+}
+function openSupplierChartDrill(idx) {
+  const C = supChartCache;
+  const focusMonth = (C.months && C.months.length === 1) ? C.months[0] : '';
+  if (idx < 0) { supDrillState = { key: '', others: true, month: '' }; }
+  else {
+    const r = (C.rows || [])[idx]; if (!r) return;
+    supDrillState = { key: r.key, others: false, month: focusMonth };
+  }
+  renderSupplierDrill();
   openModal('modal-dash-drill');
 }
 function renderChartsSection(year, fs) {
