@@ -1828,7 +1828,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
       <div class="form-group full"><label>שיוך</label><div id="exp-f-assign-host" class="exp-picker-host"></div><input type="hidden" id="exp-f-assign" onchange="expAssignChanged()"></div>
       <div class="form-group full" id="exp-pcat-wrap" style="display:none"><label>סוג ההוצאה בפרויקט</label><select id="exp-f-pcat"></select></div>
       <div class="form-group full"><label>סוג חשבונאי (לרווח ניהולי)</label>
-        <select id="exp-f-ptype" onchange="expPtypeChanged()"><option value="cur">שוטף — נספר במלואו בחודש החשבונית</option><option value="stock">מלאי — חומרים, נספר רק כשמשתמשים בהם</option><option value="equip">ציוד כללי — נפרס על כמה חודשים</option><option value="asset">רכוש קבוע — פחת לפי שיעור שנתי</option><option value="fin">מימון — עמלות וריבית (מתחת לרווח התפעולי)</option></select>
+        <select id="exp-f-ptype" onchange="expPtypeChanged()"><option value="cur">שוטף — נספר במלואו בחודש החשבונית</option><option value="stock">מלאי — נפרס על 12 חודשים (או שמור לפרויקט)</option><option value="equip">ציוד כללי — נפרס על כמה חודשים</option><option value="asset">רכוש קבוע — פחת לפי שיעור שנתי</option><option value="fin">מימון — עמלות וריבית (מתחת לרווח התפעולי)</option></select>
         <small id="exp-pt-hint" style="color:#64748b"></small></div>
       <div class="form-group full" id="exp-pt-equip" style="display:none"><label>מספר חודשי פריסה (מחודש החשבונית)</label><input type="number" min="1" max="120" step="1" id="exp-f-pmonths" value="12" oninput="expPtypePreview()"><small id="exp-pt-equip-prev" style="color:#64748b"></small></div>
       <div class="form-group full" id="exp-pt-asset" style="display:none"><label>שיעור פחת שנתי</label>
@@ -1849,11 +1849,14 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
         <small style="display:block;color:#92400e;margin-top:6px">החזר קרן אינו הוצאה ולא נרשם כאן; יטופל בלוח תזרים בהמשך. בריבית: בחרו את החודשים שהחשבונית מכסה, גם אם הם לפני תאריך החשבונית (למשל חשבונית בנובמבר על יוני–ספטמבר).</small>
       </div>
       <div class="form-group full" id="exp-pt-stock" style="display:none">
-        <label>מלאי לשיוך</label>
-        <p style="margin:0 0 8px;font-size:13px;color:#57534e;line-height:1.5">חשבונית מלאי לא נספרת ברווח עד שמשתמשים בה. שייכו כמה נצרך, לאיזה פרויקט (או «כללי»), ובאיזה חודש — גם חודש שעוד לא הגיע.</p>
-        <div id="exp-f-puse"></div>
-        <button type="button" class="btn btn-gold btn-sm" onclick="expPuseAdd()">➕ שייך לפרויקט / חודש</button> <button type="button" class="btn btn-outline btn-sm" onclick="stockOpenFromEdit(expEditId)">📋 פריטים, שריון ותנועות</button>
-        <small id="exp-pt-stock-prev" style="display:block;color:#64748b;margin-top:4px"></small></div>
+        <label style="display:flex;align-items:center;gap:8px;font-weight:500;margin-bottom:8px"><input type="checkbox" id="exp-f-stock-res" style="width:auto" onchange="expPtypeChanged()"> שמור / משוריין לפרויקט (ללא פריסה — לא נספר כהוצאה עד לשיוך לפרויקט)</label>
+        <div id="exp-pt-stock-use" style="display:none">
+          <p style="margin:0 0 8px;font-size:13px;color:#57534e;line-height:1.5">מלאי שמשוריין לפרויקט לא נספר ברווח עד שמשייכים אותו לפרויקט ובחודש הביצוע.</p>
+          <div id="exp-f-puse"></div>
+          <button type="button" class="btn btn-gold btn-sm" onclick="expPuseAdd()">➕ שייך לפרויקט / חודש</button>
+          <small id="exp-pt-stock-prev" style="display:block;color:#64748b;margin-top:4px"></small>
+        </div>
+        <div style="margin-top:6px"><button type="button" class="btn btn-outline btn-sm" onclick="stockOpenFromEdit(expEditId)">📋 פריטים, שריון ותנועות</button></div></div>
       <div class="form-group full"><label>קבלה מצולמת (לא חובה)</label>
         <input type="file" id="exp-f-photo" accept="image/*" capture="environment" onchange="expPhotoPicked(this)">
         <img id="exp-photo-prev" class="exp-photo-prev" alt="">
@@ -2164,7 +2167,7 @@ td.dash-drill:hover, .dash-tile.dash-drill:hover b, b.dash-drill:hover {
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.6.6';
+  window.TW_APP_VERSION = '7.6.7';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -2846,6 +2849,16 @@ function isFinCat(e) { const cat = (e && e.assign && e.assign.cat) || ''; return
 function isFinExp(e) { return !!(e && (expPType(e) === 'fin' || isFinCat(e))); }
 function fcItemIsFin(i) { return !!(i && i.financing); }
 function expEquipMonths(e) { const n = Math.round(+(e && e.pmonths)); return (n >= 1 && n <= 120) ? n : 12; }
+function expStockIsReserved(e) {
+  if (!e || expPType(e) !== 'stock') return false;
+  if (e.pmonths === 0 || e.stockReserved === true) return true;
+  if (typeof STOCK_REG !== 'undefined' && STOCK_REG && Array.isArray(STOCK_REG.items)) {
+    const items = STOCK_REG.items.filter(i => i.expId === e.id && !i.archived);
+    if (items.length && items.every(i => !!i.reserved)) return true;
+  }
+  return false;
+}
+function expStockMonths(e) { if (expStockIsReserved(e)) return 0; const n = Math.round(+(e && e.pmonths)); return (n >= 1 && n <= 120) ? n : 12; }
 function expAssetRate(e) { const r = +(e && e.prate); return (r > 0 && r <= 100) ? r : 15; }
 let profitMode = (function () { try { return localStorage.getItem('tw_profit_mode') === 'inv' ? 'inv' : 'mgmt'; } catch (x) { return 'mgmt'; } })();
 function pnlMgmtOn() { return profitMode !== 'inv'; }
@@ -2858,7 +2871,7 @@ function setProfitMode(m) {
 }
 function profitModeBarHtml() {
   const b = (m, l, t) => `<button type="button" class="pf-mode-btn${profitMode === m ? ' active' : ''}" id="pf-mode-${m}" onclick="setProfitMode('${m}')" title="${esc(t)}">${l}</button>`;
-  return `<span class="pf-modebar" id="pf-modebar"><span>שיטת חישוב:</span>${b('mgmt', 'רווח ניהולי', 'מלאי נספר כשמשתמשים בו, ציוד נפרס, רכוש קבוע מופחת, עמלת מימון נפרסת')}${b('inv', 'רווח לפי חשבוניות', 'כל חשבונית נספרת במלואה בחודשה (כמו קודם)')}</span>`;
+  return `<span class="pf-modebar" id="pf-modebar"><span>שיטת חישוב:</span>${b('mgmt', 'רווח ניהולי', 'מלאי וציוד נפרסים (מלאי משוריין לפרויקט נספר רק בשיוך לפרויקט), רכוש קבוע מופחת, עמלת מימון נפרסת')}${b('inv', 'רווח לפי חשבוניות', 'כל חשבונית נספרת במלואה בחודשה (כמו קודם)')}</span>`;
 }
 function expTypedCount() { return expCounted().filter(e => expPType(e) !== 'cur' && !expAbsorbedByFixed(e)).length; }
 function profitModeNoteHtml() {
@@ -2868,7 +2881,7 @@ function profitModeNoteHtml() {
   if (!n && !hasFin && !hasSched) return '';
   const finNote = (hasFin || hasSched) ? ' הוצאות מימון (קטגוריה «מימון» או סוג «מימון», וסעיף קבוע שסומן מימון) מוצגות מתחת לרווח התפעולי ואינן בתוך הוצאות כלליות או קבועות תפעוליות. ריבית לפי לוח סילוקין (BTB ומימון ישיר) נספרת בחודש הלוח עד שתקושר חשבונית ריבית לאותו חודש; עמלת הקמה נשארת בנפרד. קרן אינה הוצאה.' : '';
   return `<div class="pt-note">${pnlMgmtOn()
-    ? `מוצג <b>רווח ניהולי</b>${n?`: ${n} חשבוניות מטופלות כמלאי / ציוד / רכוש קבוע / מימון (מלאי נספר רק כשמשתמשים בו, ציוד ועמלת הקמה נפרסים, רכוש קבוע מופחת, ריבית נפרסת על התקופה שהחשבונית מכסה)`:''}.${finNote} אלה אומדנים ניהוליים; הטיפול החשבונאי והמס מתואם עם שירה.`
+    ? `מוצג <b>רווח ניהולי</b>${n?`: ${n} חשבוניות מטופלות כמלאי / ציוד / רכוש קבוע / מימון (מלאי וציוד נפרסים ל-12 חודשים, מלאי משוריין לפרויקט נספר רק כשמשויך לפרויקט, עמלת הקמה נפרסת, רכוש קבוע מופחת, ריבית נפרסת על התקופה שהחשבונית מכסה)`:''}.${finNote} אלה אומדנים ניהוליים; הטיפול החשבונאי והמס מתואם עם שירה.`
     : `מוצג <b>רווח לפי חשבוניות</b>: כל חשבונית נספרת במלואה בחודש החשבונית, בלי מלאי / פריסה / פחת.${finNote}`}</div>`;
 }
 // שורות עלות של הוצאה אחת (לפני מע"מ). ym = חודש הרווח, direct = עלות ישירה לפרויקט.
@@ -2878,10 +2891,19 @@ function expPnlLines(e, mode) {
   if (t === 'cur') return [{ e: e, ym: base, net: n, direct: isDirectExp(e), lk: isFinExp(e) ? 'fin' : '', note: isFinExp(e) ? (isFinCat(e) ? (e.assign && e.assign.cat) : 'מימון') : '' }];
   const out = [];
   if (t === 'stock') {
-    (e.puse || []).forEach(u => {
-      const a = round2(+u.amount || 0); if (!a || !/^\d{4}-\d{2}$/.test(u.month || '') || u.month > cur) return;
-      out.push({ e: e, ym: u.month, net: a, direct: !!u.number, num: u.number || '', lk: 'stock', note: u.kind === 'adj' ? 'חוסר מלאי (ספירה)' : 'משיכה ממלאי' + (u.number ? ' · ' + expProjLabel(u.number) : ' · כללי') });
-    });
+    if (expStockIsReserved(e)) {
+      (e.puse || []).forEach(u => {
+        const a = round2(+u.amount || 0); if (!a || !/^\d{4}-\d{2}$/.test(u.month || '') || u.month > cur) return;
+        out.push({ e: e, ym: u.month, net: a, direct: !!u.number, num: u.number || '', lk: 'stock', note: u.kind === 'adj' ? 'חוסר מלאי (ספירה)' : 'משיכה ממלאי' + (u.number ? ' · ' + expProjLabel(u.number) : ' · כללי') });
+      });
+      return out;
+    }
+    if (!base || !n) return out;
+    const sgS = n < 0 ? -1 : 1, AS = Math.abs(n), NS = expStockMonths(e), perS = round2(AS / NS); let accS = 0;
+    for (let k = 0; k < NS; k++) {
+      const ym = addYm(base, k), amt = (k === NS - 1) ? round2(AS - accS) : perS; accS = round2(accS + amt);
+      if (ym && ym <= cur) out.push({ e: e, ym: ym, net: round2(sgS * amt), direct: false, lk: 'stock', note: 'פריסת מלאי ' + (k + 1) + '/' + NS });
+    }
     return out;
   }
   if (!base || !n) return out;
@@ -2933,7 +2955,8 @@ function lineClone(L) { return Object.assign({}, L.e, { _net: L.net, _ym: L.ym, 
 function expTypeChipHtml(e) {
   const t = expPType(e); if (t === 'cur') return '';
   let extra = '';
-  if (t === 'equip') extra = ' · ' + expEquipMonths(e) + ' חודשים';
+  if (t === 'stock') extra = expStockIsReserved(e) ? ' · שמור לפרויקט' : ' · ' + expStockMonths(e) + ' חודשים';
+  else if (t === 'equip') extra = ' · ' + expEquipMonths(e) + ' חודשים';
   else if (t === 'asset') extra = ' · ' + expAssetRate(e) + '% לשנה';
   else if (t === 'fin') extra = ' · ' + (FIN_KIND_LABEL[expFinKind(e)] || '') + (expFinKind(e) === 'fee' ? ' · ' + expFinMonths(e) + ' חודשים' : (e.pfrom || e.pto ? ' · ' + (e.pfrom || '') + '–' + (e.pto || '') : ''));
   return `<span class="pt-chip ${t}">${EXP_PTYPE_LABEL[t]}${extra}</span>`;
@@ -6515,7 +6538,7 @@ function supplierFinance(months) {
   return { months: months||[], rows, totMonths, grand };
 }
 function categoryOfExpense(e) { const t = expTypedBucket(e); if (t) return EXP_PTYPE_LABEL[t]; return (e.status==='assigned' && e.assign) ? (e.assign.cat || 'אחר') : 'ממתינות לשיוך'; }
-function categoryOfLine(L) { return L.lk === 'stock' ? 'מלאי שנצרך' : L.lk === 'equip' ? 'ציוד כללי (פריסה)' : L.lk === 'asset' ? 'רכוש קבוע (פחת)' : (L.lk === 'fin' || isFinExp(L.e)) ? ('מימון' + (L.note ? ' · ' + L.note : '')) : categoryOfExpense(L.e); }
+function categoryOfLine(L) { return L.lk === 'stock' ? (L.note && L.note.indexOf('פריסת מלאי') === 0 ? 'מלאי (פריסה)' : 'מלאי שנצרך') : L.lk === 'equip' ? 'ציוד כללי (פריסה)' : L.lk === 'asset' ? 'רכוש קבוע (פחת)' : (L.lk === 'fin' || isFinExp(L.e)) ? ('מימון' + (L.note ? ' · ' + L.note : '')) : categoryOfExpense(L.e); }
 function categoryFinance(months) {
   const by = {};
   expLinesAll().forEach(L => {
@@ -8300,8 +8323,8 @@ function expAssignLabel(e) {
 function expForProject(num) {
   const rows = []; let net = 0, gross = 0;
   const cur7 = today().slice(0, 7), mg = pnlMgmtOn();
-  if (mg) expCounted().forEach(e => { // 7.3.14: משיכות ממלאי לפרויקט = עלות ישירה בחודש המשיכה
-    if (expPType(e) !== 'stock' || expAbsorbedByFixed(e)) return;
+  if (mg) expCounted().forEach(e => { // 7.6.7: רק מלאי משוריין לפרויקט נספר כעלות ישירה במשיכה (מלאי רגיל נפרס ל-12 חודשים)
+    if (expPType(e) !== 'stock' || !expStockIsReserved(e) || expAbsorbedByFixed(e)) return;
     const r = (expNet(e) / (e.total || 1)) || 1;
     (e.puse || []).forEach(u => {
       if (u.number !== num || u.month > cur7 || !(+u.amount)) return;
@@ -10517,8 +10540,10 @@ function expFormNet() {
 }
 function expPtypeInit(e) {
   const t = expPType(e);
+  const stockRes = t === 'stock' && expStockIsReserved(e);
   document.getElementById('exp-f-ptype').value = t;
-  document.getElementById('exp-f-pmonths').value = e && e.pmonths && t === 'equip' ? expEquipMonths(e) : 12;
+  const srEl = document.getElementById('exp-f-stock-res'); if (srEl) srEl.checked = stockRes;
+  document.getElementById('exp-f-pmonths').value = (t === 'equip' && e && e.pmonths) ? expEquipMonths(e) : (t === 'stock' && !stockRes ? expStockMonths(e) : 12);
   const rate = e && e.prate ? expAssetRate(e) : 15;
   document.getElementById('exp-f-prate-pre').innerHTML = ASSET_RATE_PRESETS.map(p => `<option value="${p[0]}">${esc(p[1])}</option>`).join('');
   document.getElementById('exp-f-prate').value = rate;
@@ -10547,22 +10572,25 @@ function expPrateTyped() {
 }
 function expPtypeChanged() {
   const t = document.getElementById('exp-f-ptype').value;
-  document.getElementById('exp-pt-equip').style.display = t === 'equip' ? '' : 'none';
+  const stockRes = t === 'stock' && !!(document.getElementById('exp-f-stock-res') || {}).checked;
+  document.getElementById('exp-pt-equip').style.display = (t === 'equip' || (t === 'stock' && !stockRes)) ? '' : 'none';
   document.getElementById('exp-pt-asset').style.display = t === 'asset' ? '' : 'none';
   document.getElementById('exp-pt-stock').style.display = t === 'stock' ? '' : 'none';
+  const suBox = document.getElementById('exp-pt-stock-use'); if (suBox) suBox.style.display = (t === 'stock' && stockRes) ? '' : 'none';
   const finBox = document.getElementById('exp-pt-fin'); if (finBox) finBox.style.display = t === 'fin' ? '' : 'none';
   const kind = (document.getElementById('exp-f-pfin') || {}).value;
   const monthsBox = document.getElementById('exp-pt-fin-months'), periodBox = document.getElementById('exp-pt-fin-period');
   if (monthsBox) monthsBox.style.display = t === 'fin' && kind === 'fee' ? '' : 'none';
   if (periodBox) periodBox.style.display = t === 'fin' && kind !== 'fee' ? '' : 'none';
-  const hints = { cur: '', stock: 'לא נספר כהוצאה עד שמשייכים חלק ממנו לפרויקט (או ל«כללי») בחודש מסוים. השיוך הרגיל של החשבונית לא משפיע על הרווח הניהולי.', equip: 'נפרס שווה בשווה מחודש החשבונית.', asset: 'פחת שנתי קבוע (קו ישר) מחודש החשבונית, עד שהעלות מופחתת במלואה.', fin: 'עמלת הקמה נפרסת מחודש החשבונית על תקופת ההלוואה. ריבית נפרסת שווה בשווה על התקופה שמכסה החשבונית, גם אם היא לפני תאריך החשבונית.' };
+  const hints = { cur: '', stock: stockRes ? 'מלאי משוריין לפרויקט — לא נספר כהוצאה עד שמשייכים אותו לפרויקט.' : 'מלאי רגיל — נפרס שווה בשווה על 12 חודשים מחודש החשבונית (ניתן לשנות מספר חודשים).', equip: 'נפרס שווה בשווה מחודש החשבונית.', asset: 'פחת שנתי קבוע (קו ישר) מחודש החשבונית, עד שהעלות מופחתת במלואה.', fin: 'עמלת הקמה נפרסת מחודש החשבונית על תקופת ההלוואה. ריבית נפרסת שווה בשווה על התקופה שמכסה החשבונית, גם אם היא לפני תאריך החשבונית.' };
   document.getElementById('exp-pt-hint').textContent = hints[t] || '';
-  if (t === 'stock') { if (!expPuseDraft.length) expPuseAdd(); else expPuseRender(); }
+  if (t === 'stock') expPuseRender();
   expPtypePreview();
 }
 function expPtypePreview() {
   const t = document.getElementById('exp-f-ptype').value, net = expFormNet();
-  if (t === 'equip') { const n = Math.round(+document.getElementById('exp-f-pmonths').value) || 12; document.getElementById('exp-pt-equip-prev').textContent = net ? 'כל חודש: ' + fmtS(round2(net / n)) + ' (לפני מע"מ), ' + n + ' חודשים' : ''; }
+  const stockRes = t === 'stock' && !!(document.getElementById('exp-f-stock-res') || {}).checked;
+  if (t === 'equip' || (t === 'stock' && !stockRes)) { const n = Math.round(+document.getElementById('exp-f-pmonths').value) || 12; document.getElementById('exp-pt-equip-prev').textContent = net ? 'כל חודש: ' + fmtS(round2(net / n)) + ' (לפני מע"מ), ' + n + ' חודשים' : ''; }
   if (t === 'asset') { const r = parseFloat(document.getElementById('exp-f-prate').value) || 0; document.getElementById('exp-pt-asset-prev').textContent = net ? 'פחת חודשי: ' + fmtS(round2(Math.abs(net) * r / 100 / 12)) + ' · שנתי: ' + fmtS(round2(Math.abs(net) * r / 100)) : ''; }
   if (t === 'stock') {
     const used = round2(expPuseDraft.reduce((s0, u) => s0 + (+u.amount || 0), 0));
@@ -10618,11 +10646,16 @@ function expPtypeRead(net) {
     return { t, prate: r };
   }
   if (t === 'stock') {
+    const stockRes = !!(document.getElementById('exp-f-stock-res') || {}).checked;
     const uses = expPuseDraft.filter(u => (+u.amount || 0) > 0 || u.number);
     for (const u of uses) { if (!(+u.amount > 0) || !/^\d{4}-\d{2}$/.test(u.month || '')) { toast('בשימוש במלאי חסר סכום או חודש'); return false; } }
     const used = round2(uses.reduce((s0, u) => s0 + (+u.amount || 0), 0));
     if (used > Math.abs(net) + 0.01) { toast('המשיכות ממלאי (' + fmtS(used) + ') גדולות מהסכום שנרכש (' + fmtS(Math.abs(net)) + ')'); return false; }
-    return { t, puse: uses.map(u => { const o = { id: u.id || ('u' + Math.random().toString(36).slice(2, 8)), number: u.number || '', amount: round2(+u.amount), month: u.month }; ['itemId', 'qty', 'mid', 'kind'].forEach(k => { if (u[k] !== undefined) o[k] = u[k]; }); return o; }) };
+    const cleanPuse = uses.map(u => { const o = { id: u.id || ('u' + Math.random().toString(36).slice(2, 8)), number: u.number || '', amount: round2(+u.amount), month: u.month }; ['itemId', 'qty', 'mid', 'kind'].forEach(k => { if (u[k] !== undefined) o[k] = u[k]; }); return o; });
+    if (stockRes) return { t, pmonths: 0, puse: cleanPuse };
+    const n = Math.round(+document.getElementById('exp-f-pmonths').value);
+    if (!(n >= 1 && n <= 120)) { toast('מספר חודשי הפריסה צריך להיות בין 1 ל-120'); return false; }
+    return { t, pmonths: n, puse: cleanPuse };
   }
   if (t === 'fin') {
     const kind = document.getElementById('exp-f-pfin').value === 'fee' ? 'fee' : 'int';
@@ -10645,7 +10678,7 @@ function expPtypeApply(e, v) {
   e.ptype = v.t;
   if (v.t === 'equip') e.pmonths = v.pmonths;
   if (v.t === 'asset') e.prate = v.prate;
-  if (v.t === 'stock') e.puse = v.puse;
+  if (v.t === 'stock') { e.pmonths = v.pmonths; if (v.puse && v.puse.length) e.puse = v.puse; }
   if (v.t === 'fin') {
     e.pfin = v.pfin;
     if (v.ploan) e.ploan = v.ploan;
