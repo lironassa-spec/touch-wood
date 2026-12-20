@@ -201,6 +201,9 @@ tr:hover td { background: #f8faf9; }
 .inv-badge.yes { background:#dbeafe; color:#1e3a8a; border:1px solid #60a5fa; }
 .inv-badge.no { background:#fff; color:#94a3b8; border:1px dashed #cbd5e1; font-weight:600; }
 .inv-badge:hover { filter:brightness(.96); }
+/* במסכים צרים עמודת הסטטוס מוסתרת (הטבלה רחבה מהמסך), ולכן התגית מוצגת מתחת לשם הלקוח */
+.inv-in-client { display:none; }
+@media (max-width: 760px) { .inv-in-status { display:none; } .inv-in-client { display:block; white-space:normal; } }
 .inv-open { display:inline-block; margin-inline-start:4px; font-size:12px; text-decoration:none; color:#1e3a8a; vertical-align:middle; }
 .inv-box { margin-top:14px; padding:10px 12px; border-radius:10px; border:1px solid #e2e8f0; background:#f8fafc; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .inv-box.yes { border-color:#93c5fd; background:#eff6ff; }
@@ -4084,15 +4087,16 @@ function invoiceIssued(q) { return !!(q && isOrderLike(q.status) && q.invoiceIss
 function invoiceLinkOf(q) { const u = String((q && q.invoiceLink) || '').trim(); return /^https:\/\//i.test(u) ? u : ''; }
 function invoiceLabel(q) { return q && q.invoiceNumber ? ('חשבונית ' + q.invoiceNumber) : 'הונפקה חשבונית'; }
 function invoiceSrcText(q) { return q && q.invoiceSource==='auto' ? 'סומן אוטומטית' : (q && q.invoiceSource==='manual' ? 'סומן ידנית' : ''); }
-function invoiceBadgeHtml(q) {
+function invoiceBadgeHtml(q, cls) {
   if (!q || !isOrderLike(q.status)) return '';
+  const wc = 'inv-wrap' + (cls ? ' ' + cls : '');
   const id = q.id;
   if (invoiceIssued(q)) {
     const tip = ['הונפקה חשבונית', q.invoiceDate ? fmtDate(q.invoiceDate) : '', invoiceSrcText(q)].filter(Boolean).join(' · ') + ' · לחץ לעריכה';
     const link = invoiceLinkOf(q);
-    return `<span class="inv-wrap"><button type="button" class="inv-badge yes" title="${esc(tip)}" onclick="event.stopPropagation();openInvoiceModal('${id}')">🧾 ${esc(invoiceLabel(q))} ✓</button>${link?`<a class="inv-open" href="${esc(link)}" target="_blank" rel="noopener" title="פתח את החשבונית החתומה" onclick="event.stopPropagation()">↗</a>`:''}</span>`;
+    return `<span class="${wc}"><button type="button" class="inv-badge yes" title="${esc(tip)}" onclick="event.stopPropagation();openInvoiceModal('${id}')">🧾 ${esc(invoiceLabel(q))} ✓</button>${link?`<a class="inv-open" href="${esc(link)}" target="_blank" rel="noopener" title="פתח את החשבונית החתומה" onclick="event.stopPropagation()">↗</a>`:''}</span>`;
   }
-  return `<span class="inv-wrap"><button type="button" class="inv-badge no" title="לא הונפקה חשבונית · לחץ לסימון ידני" onclick="event.stopPropagation();openInvoiceModal('${id}')">ללא חשבונית · סמן</button></span>`;
+  return `<span class="${wc}"><button type="button" class="inv-badge no" title="לא הונפקה חשבונית · לחץ לסימון ידני" onclick="event.stopPropagation();openInvoiceModal('${id}')">ללא חשבונית · סמן</button></span>`;
 }
 function invoicePanelHtml(q) {
   if (!q || !isOrderLike(q.status)) return '';
@@ -4356,11 +4360,11 @@ function renderList() {
     parts.push(`
     <tr data-qid="${q.id}">
       <td><strong>${q.number||'—'}</strong>${(q.order&&q.order.orderNumber||q.orderNumber)?`<br><small style="color:#92400e">הזמנה: ${q.order&&q.order.orderNumber||q.orderNumber}</small>`:''}</td>
-      <td><strong class="list-client" data-route="/preview/${q.id}/auto" title="פתח (Ctrl + לחיצה: בחלון נפרד)" onclick="openPreview('${q.id}')">${q.clientName||'—'}</strong>${q.clientAddress?`<br><small style="color:#64748b">${q.clientAddress}</small>`:''}</td>
+      <td><strong class="list-client" data-route="/preview/${q.id}/auto" title="פתח (Ctrl + לחיצה: בחלון נפרד)" onclick="openPreview('${q.id}')">${q.clientName||'—'}</strong>${q.clientAddress?`<br><small style="color:#64748b">${q.clientAddress}</small>`:''}${invoiceBadgeHtml(q, 'inv-in-client')}</td>
       <td>${fmtDate(listDateOf(q, f) || q.date)}</td>
       <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${q.projectDesc||'—'}</td>
       <td>${listAmountCell(q)}</td>
-      <td>${listStatusBadge(q)}${invoiceBadgeHtml(q)}</td>
+      <td>${listStatusBadge(q)}${invoiceBadgeHtml(q, 'inv-in-status')}</td>
       <td><button class="btn btn-primary btn-sm list-open-btn" data-route="/preview/${q.id}/auto" title="פתח (Ctrl + לחיצה: בחלון נפרד)" onclick="openPreview('${q.id}')">פתח</button></td>
     </tr>
   `);
