@@ -195,6 +195,22 @@ tr:hover td { background: #f8faf9; }
 .badge-stage-open { background: #fef3c7; color: #92400e; border: 1px solid #d4af6a; }
 .badge-stage-done { background: #ccfbf1; color: #0f766e; border: 1px solid #5eead4; }
 .badge-stage-paid { background: #dcfce7; color: #166534; border: 1px solid #4ade80; }
+/* 7.8.0: סימון "הונפקה חשבונית" */
+.inv-wrap { display:block; margin-top:5px; white-space:nowrap; }
+.inv-badge { display:inline-block; padding:2px 9px; border-radius:20px; font-size:11.5px; font-weight:700; cursor:pointer; font-family:inherit; line-height:1.5; white-space:nowrap; }
+.inv-badge.yes { background:#dbeafe; color:#1e3a8a; border:1px solid #60a5fa; }
+.inv-badge.no { background:#fff; color:#94a3b8; border:1px dashed #cbd5e1; font-weight:600; }
+.inv-badge:hover { filter:brightness(.96); }
+.inv-open { display:inline-block; margin-inline-start:4px; font-size:12px; text-decoration:none; color:#1e3a8a; vertical-align:middle; }
+.inv-box { margin-top:14px; padding:10px 12px; border-radius:10px; border:1px solid #e2e8f0; background:#f8fafc; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.inv-box.yes { border-color:#93c5fd; background:#eff6ff; }
+.inv-box .inv-title { font-weight:700; color:#1a3a2a; margin-inline-end:4px; }
+.inv-box .inv-meta { color:#475569; font-size:13px; }
+.inv-modal-fields { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 10px; }
+.inv-modal-fields label { font-size:13px; color:#475569; display:block; margin-bottom:4px; }
+.inv-modal-fields input { width:100%; box-sizing:border-box; padding:8px 10px; border:1.5px solid #cbd5e1; border-radius:8px; font-family:inherit; font-size:14px; }
+.inv-modal-state { font-size:14px; font-weight:700; margin-bottom:10px; }
+@media (max-width: 420px) { .inv-modal-fields { grid-template-columns:1fr; } }
 .stage-opts { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 18px; }
 .stage-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-radius: 10px; border: 2px solid #e2e8f0; background: white; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; text-align: right; }
 .stage-opt:hover { border-color: #d4af6a; }
@@ -2292,7 +2308,7 @@ text.sm-val.neg { fill: #b91c1c; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.7.2';
+  window.TW_APP_VERSION = '7.8.0';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -4054,6 +4070,92 @@ function listAmountCell(q) {
   const paid = q.paid ? `<small style="color:#166534">שולם${q.paidAt?' '+fmtDate(q.paidAt):''}</small>` : '';
   return `<div class="amt-lines"><strong style="color:#0f766e">${fmt(actual)}</strong><small>בפועל</small><small class="inc-net">הכנסה לפני מע"מ: ${fmt(incomeNetOf(q))}</small><small>הזמנה: ${fmt(ordT)}</small>${addLines}<small>הצעה: ${fmt(quoteT)}</small>${diff?`<small>${diff}</small>`:''}${date}${payLn||paid}</div>`;
 }
+// ---------- 7.8.0: סימון "הונפקה חשבונית" בהזמנת עבודה (ידני ואוטומטי) ----------
+// מודל הנתונים (על אובייקט ההזמנה ב-tw_quotes, תואם לאחור: הזמנה בלי השדות = לא הונפקה חשבונית):
+//   q.invoiceIssued = true/false                האם הונפקה חשבונית (מס) ללקוח על ההזמנה
+//   q.invoiceNumber = '01/003058'               אופציונלי: מספר החשבונית בריווחית
+//   q.invoiceDate   = 'YYYY-MM-DD'              אופציונלי: תאריך החשבונית
+//   q.invoiceSource = 'auto' | 'manual'         אופציונלי: auto = סומן אוטומטית בהפקת חשבונית מריווחית, manual = לירון סימן ידנית
+//   q.invoiceLink   = 'https://...'             אופציונלי: קישור ל-PDF החתום בריווחית
+// סימון אוטומטי: כל הפקת חשבונית מריווחית עבור הזמנה יכולה לעדכן את ההזמנה המתאימה עם
+//   { invoiceIssued:true, invoiceNumber, invoiceDate, invoiceSource:'auto', invoiceLink }
+// סימון ידני (מהרשימה או מפאנל התשלומים בהזמנה) שומר invoiceSource:'manual'. ביטול סימון משאיר את מספר/תאריך החשבונית לשחזור.
+function invoiceIssued(q) { return !!(q && isOrderLike(q.status) && q.invoiceIssued === true); }
+function invoiceLinkOf(q) { const u = String((q && q.invoiceLink) || '').trim(); return /^https:\/\//i.test(u) ? u : ''; }
+function invoiceLabel(q) { return q && q.invoiceNumber ? ('חשבונית ' + q.invoiceNumber) : 'הונפקה חשבונית'; }
+function invoiceSrcText(q) { return q && q.invoiceSource==='auto' ? 'סומן אוטומטית' : (q && q.invoiceSource==='manual' ? 'סומן ידנית' : ''); }
+function invoiceBadgeHtml(q) {
+  if (!q || !isOrderLike(q.status)) return '';
+  const id = q.id;
+  if (invoiceIssued(q)) {
+    const tip = ['הונפקה חשבונית', q.invoiceDate ? fmtDate(q.invoiceDate) : '', invoiceSrcText(q)].filter(Boolean).join(' · ') + ' · לחץ לעריכה';
+    const link = invoiceLinkOf(q);
+    return `<span class="inv-wrap"><button type="button" class="inv-badge yes" title="${esc(tip)}" onclick="event.stopPropagation();openInvoiceModal('${id}')">🧾 ${esc(invoiceLabel(q))} ✓</button>${link?`<a class="inv-open" href="${esc(link)}" target="_blank" rel="noopener" title="פתח את החשבונית החתומה" onclick="event.stopPropagation()">↗</a>`:''}</span>`;
+  }
+  return `<span class="inv-wrap"><button type="button" class="inv-badge no" title="לא הונפקה חשבונית · לחץ לסימון ידני" onclick="event.stopPropagation();openInvoiceModal('${id}')">ללא חשבונית · סמן</button></span>`;
+}
+function invoicePanelHtml(q) {
+  if (!q || !isOrderLike(q.status)) return '';
+  const id = q.id, yes = invoiceIssued(q), link = invoiceLinkOf(q);
+  const meta = yes ? [q.invoiceDate ? 'מתאריך ' + fmtDate(q.invoiceDate) : '', invoiceSrcText(q)].filter(Boolean).join(' · ') : '';
+  return `<div class="inv-box${yes?' yes':''}" id="inv-box">
+    <span class="inv-title">🧾 חשבונית:</span>
+    ${yes ? `<span class="inv-badge yes" style="cursor:default">${esc(invoiceLabel(q))} ✓</span>${meta?`<span class="inv-meta">${esc(meta)}</span>`:''}${link?`<a class="pq-link" href="${esc(link)}" target="_blank" rel="noopener">פתח חשבונית ↗</a>`:''}
+      <button type="button" class="btn btn-outline btn-sm" onclick="openInvoiceModal('${id}')">עריכה</button>`
+    : `<span class="inv-badge no" style="cursor:default">לא הונפקה חשבונית</span>
+      <button type="button" class="btn btn-outline btn-sm" onclick="markInvoiceIssued('${id}')">✓ סמן: הונפקה חשבונית</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="openInvoiceModal('${id}')">פרטים…</button>`}
+  </div>`;
+}
+let invTargetId = null;
+function openInvoiceModal(id) {
+  const q = quotes.find(x=>x.id===id); if (!q || !isOrderLike(q.status)) return;
+  invTargetId = id;
+  const yes = invoiceIssued(q);
+  document.getElementById('inv-title').textContent = 'חשבונית – ' + (payClientName(q) || q.clientName || '') + (q.number ? ' · ' + q.number : '');
+  const st = document.getElementById('inv-state');
+  st.textContent = yes ? ('מצב נוכחי: ' + invoiceLabel(q) + ' ✓' + (invoiceSrcText(q) ? ' (' + invoiceSrcText(q) + ')' : '')) : 'מצב נוכחי: לא הונפקה חשבונית';
+  st.style.color = yes ? '#1e3a8a' : '#64748b';
+  document.getElementById('inv-number').value = q.invoiceNumber || '';
+  document.getElementById('inv-date').value = q.invoiceDate || (yes ? '' : today());
+  const link = invoiceLinkOf(q), lw = document.getElementById('inv-link-wrap');
+  lw.style.display = link ? '' : 'none';
+  if (link) document.getElementById('inv-link').href = link;
+  document.getElementById('inv-btn-save').textContent = yes ? '💾 שמור פרטים' : '✓ סמן: הונפקה חשבונית';
+  document.getElementById('inv-btn-unmark').style.display = yes ? '' : 'none';
+  openModal('modal-invoice');
+}
+function markInvoiceIssued(id) {
+  const q = quotes.find(x=>x.id===id); if (!q || !isOrderLike(q.status)) return;
+  q.invoiceIssued = true; q.invoiceSource = 'manual';
+  if (!q.invoiceDate) q.invoiceDate = today();
+  localStorage.setItem('tw_quotes', JSON.stringify(quotes));
+  toast('סומן: הונפקה חשבונית ✓');
+  refreshPreviewIfOpen(id);
+}
+function saveInvoiceModal() {
+  const q = quotes.find(x=>x.id===invTargetId); if (!q) return;
+  const num = document.getElementById('inv-number').value.trim();
+  const dt = document.getElementById('inv-date').value;
+  const was = invoiceIssued(q);
+  q.invoiceIssued = true;
+  if (!was || q.invoiceSource !== 'auto') q.invoiceSource = 'manual';
+  if (num) q.invoiceNumber = num; else delete q.invoiceNumber;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dt)) q.invoiceDate = dt; else if (!was) q.invoiceDate = today(); else delete q.invoiceDate;
+  localStorage.setItem('tw_quotes', JSON.stringify(quotes));
+  closeModal('modal-invoice');
+  toast(was ? 'פרטי החשבונית נשמרו ✓' : 'סומן: ' + invoiceLabel(q) + ' ✓');
+  refreshPreviewIfOpen(q.id);
+}
+function unmarkInvoiceModal() {
+  const q = quotes.find(x=>x.id===invTargetId); if (!q) return;
+  q.invoiceIssued = false; q.invoiceSource = 'manual';
+  localStorage.setItem('tw_quotes', JSON.stringify(quotes));
+  closeModal('modal-invoice');
+  toast('הסימון "הונפקה חשבונית" בוטל');
+  refreshPreviewIfOpen(q.id);
+}
+
 function listStatusBadge(q) {
   if (!isOrderLike(q.status)) {
     const c = q.status==='draft' ? 'sent' : q.status;
@@ -4072,7 +4174,7 @@ function listStatusBadge(q) {
 const _listTools = {};
 function listToolState(f) {
   f = f || currentFilter || 'quotes';
-  if (!_listTools[f]) _listTools[f] = { q: '', sort: (f === 'paid' ? 'executed' : 'date'), dir: 'desc', month: 'all', from: '', to: '', amtFrom: '', amtTo: '' };
+  if (!_listTools[f]) _listTools[f] = { q: '', sort: (f === 'paid' ? 'executed' : 'date'), dir: 'desc', month: 'all', from: '', to: '', amtFrom: '', amtTo: '', invoice: 'all' };
   return _listTools[f];
 }
 function listYmOf(q, f) {
@@ -4088,7 +4190,7 @@ function listDateOf(q, f) {
   return (q && q.order && q.order.date) || (q && q.date) || '';
 }
 function listHay(q) {
-  return pfNorm([q.clientName, (typeof payClientName === 'function' ? payClientName(q) : ''), q.number, q.order && q.order.orderNumber, q.orderNumber, q.projectDesc, q.clientAddress].filter(Boolean).join(' '));
+  return pfNorm([q.invoiceIssued && q.invoiceNumber, q.clientName, (typeof payClientName === 'function' ? payClientName(q) : ''), q.number, q.order && q.order.orderNumber, q.orderNumber, q.projectDesc, q.clientAddress].filter(Boolean).join(' '));
 }
 function applyListTools(list, f) {
   const st = listToolState(f);
@@ -4100,6 +4202,8 @@ function applyListTools(list, f) {
   const a0 = parseFloat(st.amtFrom), a1 = parseFloat(st.amtTo);
   if (isFinite(a0)) list = list.filter(q => listAmtOf(q) + 1e-9 >= a0);
   if (isFinite(a1)) list = list.filter(q => listAmtOf(q) - 1e-9 <= a1);
+  if (st.invoice === 'yes') list = list.filter(q => invoiceIssued(q));
+  else if (st.invoice === 'no') list = list.filter(q => isOrderLike(q.status) && !invoiceIssued(q));
   const dir = st.dir === 'asc' ? 1 : -1;
   const key = st.sort || (f === 'paid' ? 'executed' : 'date');
   list = list.slice().sort((a, b) => {
@@ -4162,6 +4266,7 @@ function listToolsHtml(allRows, f) {
       <input type="number" id="list-amt-from" step="0.01" min="0" placeholder="מ־" value="${esc(st.amtFrom || '')}" oninput="setListTools({amtFrom:this.value})" title="לפני מע״מ, מ־">
       <input type="number" id="list-amt-to" step="0.01" min="0" placeholder="עד" value="${esc(st.amtTo || '')}" oninput="setListTools({amtTo:this.value})" title="לפני מע״מ, עד">
     </span>
+    ${(f === 'orders' || f === 'paid' || f === 'archive') ? `<span class="list-inv-filter" style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap"><label>חשבונית</label>${[['all','הכול'],['yes','🧾 הונפקה חשבונית'],['no','ללא חשבונית']].map(([k, l]) => `<button type="button" class="pf-chip${(st.invoice || 'all') === k ? ' active' : ''}" onclick="setListTools({invoice:'${k}'})">${l}</button>`).join('')}</span>` : ''}
     <label for="list-sort">מיון</label>
     <select id="list-sort" onchange="setListTools({sort:this.value})">${sortOpts.map(([k, l]) => opt(k, l, st.sort)).join('')}</select>
     <button type="button" class="pf-chip${st.dir ? ' active' : ''}" id="list-sort-dir" onclick="setListTools({dir:(listToolState(currentFilter).dir==='desc'?'asc':'desc')})" title="כיוון המיון">${st.dir === 'asc' ? 'סדר עולה ▲' : 'סדר יורד ▼'}</button>`;
@@ -4255,7 +4360,7 @@ function renderList() {
       <td>${fmtDate(listDateOf(q, f) || q.date)}</td>
       <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${q.projectDesc||'—'}</td>
       <td>${listAmountCell(q)}</td>
-      <td>${listStatusBadge(q)}</td>
+      <td>${listStatusBadge(q)}${invoiceBadgeHtml(q)}</td>
       <td><button class="btn btn-primary btn-sm list-open-btn" data-route="/preview/${q.id}/auto" title="פתח (Ctrl + לחיצה: בחלון נפרד)" onclick="openPreview('${q.id}')">פתח</button></td>
     </tr>
   `);
@@ -4868,6 +4973,7 @@ function duplicateQuote(id) {
   delete nq.executedAt;
   delete nq.laterIncome;
   delete nq.laterReported;
+  ['invoiceIssued','invoiceNumber','invoiceDate','invoiceSource','invoiceLink'].forEach(k => delete nq[k]); // 7.8.0
   delete nq.pdfNames; // לשכפול יהיה קובץ PDF משלו (לא לדרוס את קובץ ההצעה המקורית)
   quotes.push(nq);
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
@@ -5623,7 +5729,8 @@ function renderPaymentsPanel(q) {
     <div class="pay-row" style="margin-top:8px">
       <button class="btn btn-outline btn-sm" id="btn-add-payment" onclick="addPaymentLogRow('${q.id}')">➕ הוסף תשלום</button>
       ${paidFull?'':`<button class="btn btn-gold btn-sm" onclick="payAllNow('${q.id}')">✓ שולם הכול</button>`}
-    </div>`;
+    </div>
+    ${invoicePanelHtml(q)}`;
 }
 // מעדכנים רק את הסכומים (בלי לצייר מחדש, כדי לא לאבד מיקום בשדה)
 function refreshPayTotals(q) { const t = document.getElementById('pay-totals'); if (t) t.innerHTML = payTotalsHtml(q); }
@@ -12717,5 +12824,22 @@ function cfChequesHtml(data) {
   updateUI();
 })();
 </script>
+<!-- 7.8.0: סימון חשבונית -->
+<div class="modal-overlay" id="modal-invoice">
+  <div class="modal">
+    <h3 id="inv-title">חשבונית</h3>
+    <div class="inv-modal-state" id="inv-state"></div>
+    <div class="inv-modal-fields">
+      <div><label for="inv-number">מספר חשבונית (לא חובה)</label><input type="text" id="inv-number" placeholder="למשל 01/003058" dir="ltr" style="text-align:right"></div>
+      <div><label for="inv-date">תאריך החשבונית</label><input type="date" id="inv-date"></div>
+    </div>
+    <p id="inv-link-wrap" style="display:none;margin-bottom:10px"><a id="inv-link" class="pq-link" href="#" target="_blank" rel="noopener">פתח את החשבונית החתומה ↗</a></p>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="inv-btn-save" onclick="saveInvoiceModal()">✓ סמן: הונפקה חשבונית</button>
+      <button class="btn btn-outline" id="inv-btn-unmark" style="color:#b91c1c;border-color:#fca5a5" onclick="unmarkInvoiceModal()">בטל סימון</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-invoice')">סגור</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>
