@@ -1065,6 +1065,7 @@ text.sm-val.neg { fill: #b91c1c; }
       </div>
     </div>
     <div class="list-stats" id="stats-row"></div>
+    <div id="income-future-forecast" style="display:none"></div>
     <div class="tabs">
       <button class="tab active" id="tab-quotes" onclick="filterQuotes('quotes',this)">הצעות מחיר</button>
       <button class="tab" id="tab-orders" onclick="filterQuotes('orders',this)">הזמנות עבודה פתוחות</button>
@@ -2363,7 +2364,7 @@ text.sm-val.neg { fill: #b91c1c; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.12.0';
+  window.TW_APP_VERSION = '7.13.0';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -3744,7 +3745,7 @@ function loadPeriodFilter() {
 }
 let periodFilter = loadPeriodFilter();
 function periodYears() {
-  const set = new Set([curYear()]);
+  const set = new Set([curYear(), curYear() + 1]); // 7.13.0: גם השנה הבאה
   (quotes || []).forEach(q => { const y = yearOfDate(q.date); if (y) set.add(y); });
   return [...set].sort((a, b) => b - a);
 }
@@ -3874,8 +3875,48 @@ function drillSpan(kind, key, amt, shown) {
 function statCard(cls, label, summary, extra, kind) {
   return `<div class="stat-card ${cls}"><div class="num">${drillSpan(kind,'count',summary.count, summary.count)}</div><div class="lbl">${label}</div><div class="val">${drillSpan(kind,'amt',summary.value, fmt(summary.value))}</div><div class="sub vat-note">לפני מע"מ</div>${extra||''}</div>`;
 }
+// 7.13.0: במסך ההכנסות, כשנבחרה שנה עתידית — צפי עבודה מהזמנות פתוחות לפי חודשי ביצוע / שלבים. תצוגה בלבד.
+function incomeFutureForecastHtml(year) {
+  const y = String(year);
+  const months = [];
+  for (let m = 1; m <= 12; m++) { const ym = y + '-' + String(m).padStart(2, '0'); const F = futureMonthForecastOf(ym); if (F && F.n) months.push(F); }
+  const tot = round2(months.reduce((t, F) => t + F.inc, 0));
+  let h = '<div class="dash-sec" id="income-future-sec"><h3><span>צפי הכנסות ' + esc(y) + ' מהזמנות פתוחות</span></h3>';
+  h += '<p class="dash-note">לפי חודש הביצוע / שלבי הביצוע שסומנו בהזמנות הפתוחות. תחזית בלבד, לא נרשם כהכנסה. לחצו על חודש לפירוט.</p>';
+  if (!months.length) return h + '<p class="dash-empty">אין עדיין עבודה מהזמנות פתוחות שמסומנת ל-' + esc(y) + '</p></div>';
+  h += '<div class="dash-tw"><table class="dash-table" id="income-future-table"><thead><tr><th>חודש</th><th class="n">הזמנות פתוחות</th><th class="n">צפי לפני מע"מ</th></tr></thead><tbody>';
+  months.forEach(F => { h += '<tr class="pf-forecast-row" data-future-forecast-ym="' + F.ym + '" onclick="openFutureForecastDrill(\'' + F.ym + '\')" style="cursor:pointer"><td>' + esc(expMonthLabel(F.ym)) + '</td><td class="n">' + F.n + '</td><td class="n">' + fmtS(F.inc) + '</td></tr>'; });
+  h += '</tbody><tfoot><tr><td>סה"כ</td><td class="n"></td><td class="n">' + fmtS(tot) + '</td></tr></tfoot></table></div></div>';
+  return h;
+}
+// 7.13.0: הצעות מחיר שלא טופלו (נשלחה/טיוטה, לא הפכו להזמנה ולא בוטלו) משנים קודמות — מוצגות גם בשנה הבאה. תצוגה בלבד, התאריך והסטטוס לא משתנים.
+function carriedQuotesForYear(year) {
+  const y = +year;
+  return (quotes || []).filter(q => isQuoteStatus(q.status) && yearOfDate(q.date) && yearOfDate(q.date) < y)
+    .sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.number || '').localeCompare(String(b.number || '')));
+}
+function carriedQuotesHtml(year) {
+  const list = carriedQuotesForYear(year);
+  const tot = round2(list.reduce((t, q) => t + (orderNetOf(q) || 0), 0));
+  const cli = q => { const c = q.client; return (c && typeof c === 'object') ? (c.name || '') : (c || q.clientName || ''); };
+  let h = '<div class="dash-sec" id="income-carried-sec"><h3><span>הצעות מחיר שעברו מ-' + (+year - 1) + ' (' + list.length + ')</span></h3>';
+  h += '<p class="dash-note">הצעות מחיר משנים קודמות שעדיין לא טופלו (לא הפכו להזמנה ולא סומנו כלא אושרו). הן ממשיכות להופיע גם בשנה המקורית. התאריך והסטטוס שלהן לא שונו.</p>';
+  if (!list.length) return h + '<p class="dash-empty">אין הצעות מחיר פתוחות משנים קודמות</p></div>';
+  h += '<div class="dash-tw"><table class="dash-table" id="income-carried-table"><thead><tr><th>מספר</th><th>לקוח</th><th>תאריך</th><th class="n">סכום לפני מע"מ</th><th></th></tr></thead><tbody>';
+  list.forEach(q => { h += '<tr data-carried-quote="' + esc(q.number || '') + '"><td>' + esc(q.number || '') + '</td><td>' + esc(payClientName(q)) + '</td><td>' + (fmtDate(q.date) || '—') + '</td><td class="n">' + fmtS(orderNetOf(q) || 0) + '</td><td><button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenQuote(\'' + esc(q.id) + '\')">פתיחה</button></td></tr>'; });
+  h += '</tbody><tfoot><tr><td colspan="3">סה"כ</td><td class="n">' + fmtS(tot) + '</td><td></td></tr></tfoot></table></div></div>';
+  return h;
+}
+function renderIncomeFutureForecast() {
+  const box = document.getElementById('income-future-forecast'); if (!box) return;
+  const y = periodFilter.mode === 'yearsel' ? String(periodYearSel()) : '';
+  if (y && /^\d{4}$/.test(y) && +y > curYear()) { box.innerHTML = incomeFutureForecastHtml(y) + carriedQuotesHtml(y); box.style.display = ''; }
+  else if (y && /^\d{4}$/.test(y) && +y === curYear() && carriedQuotesForYear(y).length) { box.innerHTML = carriedQuotesHtml(y); box.style.display = ''; }
+  else { box.innerHTML = ''; box.style.display = 'none'; }
+}
 function renderStats() {
   syncPeriodUI();
+  renderIncomeFutureForecast();
   const inP = quotesInPeriod();
   const quoteList = inP.filter(q=>isFunnelQuoteStatus(q.status));
   const orderList = inP.filter(q=>isFunnelOrderStatus(q.status));
@@ -7681,7 +7722,7 @@ function renderExpSummary() {
   const kinds = [['month','סיכום חודשי'],['supplier','לפי ספק'],['category','לפי קטגוריה'],['fixed','הוצאות קבועות']];
   document.getElementById('exp-sum-tools').innerHTML =
     `<div class="exp-sum-kinds" role="tablist">${kinds.map(([k,l]) => `<button type="button" class="exp-sum-kind${k===expSumKind?' active':''}" id="exp-sum-k-${k}" onclick="setExpSumKind('${k}')">${l}</button>`).join('')}</div>
-     ${yearSelectBoxHtml('exp-sum-year', year, 'setExpSumYear(this.value)')}
+     ${yearSelectBoxHtml('exp-sum-year', year, 'setExpSumYear(this.value)', dashYearsList())}
      <span class="dash-vatnote">לפני מע"מ</span>${profitModeBarHtml()}${profitModeNoteHtml()}`;
   const cell = n => `<td class="n">${n?fmtS(n):'—'}</td>`;
   const heads = fs.rows.map(r => `<th class="n">${esc(r.label)}</th>`).join('');
@@ -11479,7 +11520,7 @@ function renderExpenses() {
   const mSel = document.getElementById('exp-f-month'), curM = mSel.value;
   // שנה: ברירת מחדל השנה הנוכחית. ממתינות לשיוך (פתוחות) תמיד מוצגות ועוברות אוטומטית משנה לשנה; ששויכו / התעלמתי לפי שנת החשבונית
   const ySel = document.getElementById('exp-f-year');
-  const yearsAll = [...new Set(live.map(e => (e.date||'').slice(0,4)).filter(Boolean).concat([String(curYear())]))].sort().reverse();
+  const yearsAll = [...new Set(live.map(e => (e.date||'').slice(0,4)).filter(Boolean).concat([String(curYear()), String(curYear() + 1)]))].sort().reverse();
   const curY = (ySel && ySel.value !== undefined && ySel.dataset.init) ? ySel.value : String(curYear());
   if (ySel) {
     ySel.innerHTML = yearsAll.map(y => `<option value="${y}">${y}</option>`).join('') + '<option value="">כל השנים</option>';
