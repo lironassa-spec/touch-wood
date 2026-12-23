@@ -2364,7 +2364,7 @@ text.sm-val.neg { fill: #b91c1c; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.13.0';
+  window.TW_APP_VERSION = '7.14.0';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -2376,10 +2376,388 @@ text.sm-val.neg { fill: #b91c1c; }
   }
   const cloud = { db: null, fs: null };
 
+
+  // =====================================================================
+  // 7.14.0: בקרת מניעת דריסה בענן
+  // כל כתיבה לענן נעשית עם תנאי currentDocument.updateTime (optimistic concurrency).
+  // לפני כתיבה של אוסף (הוצאות, הצעות, מלאי, הלוואות, נכסים, כללים) בודקים מול המצב האחרון
+  // הידוע ומול הענן: פריט שקיים בענן ולא נמחק במפורש בסשן הזה לא יימחק בשקט.
+  // אם הענן השתנה מאז הטעינה — מושכים, ממזגים בבטחה ושומרים שוב (עד 2 ניסיונות חוזרים).
+  // אם גם אחרי המיזוג עדיין היה נמחק פריט לא מוסבר — הכתיבה מבוטלת, נטענים נתוני הענן ומוצגת הודעה.
+  // =====================================================================
+  const GUARD_KEYS = CLOUD_KEYS.filter(k => k !== 'tw_cashflow');
+  const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/' + FB_CONFIG.projectId + '/databases/(default)/documents/';
+  const guard = { known: {}, base: {}, del: {}, seen: {}, q: {}, shadow: {}, busy: {}, blocked: {}, log: [], ready: false, freshTries: {} };
+  GUARD_KEYS.forEach(k => { guard.del[k] = new Set(); guard.seen[k] = new Set(); });
+  window.twCloudGuard = guard; // לבדיקות ואבחון (קריאה בלבד)
+  const gclone = o => JSON.parse(JSON.stringify(o));
+  const jeq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function gparse(s) { if (s === null || s === undefined) return undefined; try { return JSON.parse(s); } catch (e) { return undefined; } }
+  const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  const COLL = {
+    tw_expenses: { kind: 'arr', idf: o => o.id },
+    tw_quotes: { kind: 'arr', idf: o => o.id },
+    tw_expenses_inbox: { kind: 'arr', idf: o => o.key || ((o.supplier || '') + '|' + (o.number || '') + '|' + (o.date || '')) },
+    tw_exp_rules: { kind: 'map' },
+    tw_stock: { kind: 'reg', lists: ['items', 'log'] },
+    tw_assets: { kind: 'reg', lists: ['items', 'log'] },
+    tw_loans: { kind: 'reg', lists: ['loans'] },
+  };
+  // רשימת הפריטים (עם מזהה) של ערך, או null אם המבנה לא מתאים
+  function collItems(k, v) {
+    const c = COLL[k]; if (!c || v === undefined || v === null) return null;
+    const out = [];
+    if (c.kind === 'arr') { if (!Array.isArray(v)) return null; v.forEach(o => { if (isObj(o)) { const id = c.idf(o); if (id !== undefined && id !== null) out.push([String(id), o]); } }); return out; }
+    if (c.kind === 'map') { if (!isObj(v)) return null; Object.keys(v).forEach(id => out.push([id, v[id]])); return out; }
+    if (!isObj(v)) return null;
+    c.lists.forEach(l => { if (Array.isArray(v[l])) v[l].forEach(o => { if (isObj(o) && o.id !== undefined) out.push([l + ':' + o.id, o]); }); });
+    return out;
+  }
+  function idMap(k, v) { const it = collItems(k, v); if (!it) return null; const m = new Map(); it.forEach(([id, o]) => m.set(id, o)); return m; }
+  function rawIdMap(k, s) { return idMap(k, gparse(s)); }
+  // מעקב מחיקות: פריט שהיה ידוע לסשן (נטען/נשמר) ונעלם מהערך המקומי = נמחק במפורש. פריט שחזר = לא מחוק.
+  function noteLocal(k, raw, prevRaw) {
+    if (!COLL[k]) return;
+    const cur = rawIdMap(k, raw); if (!cur) return;
+    const prev = prevRaw !== undefined ? rawIdMap(k, prevRaw) : null;
+    cur.forEach((o, id) => { guard.del[k].delete(id); guard.seen[k].add(id); });
+  }
+  // מחיקה מפורשת: נרשמת רק מפעולת מחיקה של המשתמש (או מהשלמה של מחיקה שבוצעה בחלון אחר באותו דפדפן).
+  // היעלמות של פריט מכל סיבה אחרת (באג, עותק ישן) אינה נחשבת מחיקה, ולכן הפריט לא יימחק מהענן.
+  window.twNoteDeleted = function(k, id, list) {
+    try { if (!guard.del[k] || id === undefined || id === null) return; guard.del[k].add(list ? list + ':' + id : String(id)); } catch (e) {}
+  };
+  function noteSeen(k, v) { const m = idMap(k, v); if (m) m.forEach((o, id) => guard.seen[k].add(id)); }
+  // פריטים שקיימים בענן ולא בערך המיועד לכתיבה, ולא נמחקו במפורש בסשן
+  function unexplainedDrops(k, target, cloudV) {
+    const c = idMap(k, cloudV), t = idMap(k, target);
+    if (!c || !t) return [];
+    const out = []; c.forEach((o, id) => {
+      if (!t.has(id)) { if (!guard.del[k].has(id)) out.push(id); return; }
+      if (k === 'tw_expenses' && isObj(o) && o.deleted && isObj(t.get(id)) && !t.get(id).deleted && !guard.del[k].has(id)) {
+        const b = guard.base[k] !== undefined ? rawIdMap(k, guard.base[k]) : null;
+        if (!(b && b.get(id) && b.get(id).deleted)) out.push(id); // סימון מחיקה בענן היה מתבטל בלי שחזור מפורש
+      }
+    });
+    return out;
+  }
+  function baseChangedInCloud(k, baseV, cloudV) {
+    const b = idMap(k, baseV), c = idMap(k, cloudV);
+    if (!b || !c) return baseV !== undefined && !jeq(baseV, cloudV);
+    for (const [id, o] of c) { if (!b.has(id) || !jeq(b.get(id), o)) return true; }
+    for (const id of b.keys()) if (!c.has(id)) return true;
+    if (COLL[k].kind === 'reg') { const strip = o => { const x = Object.assign({}, o); COLL[k].lists.forEach(l => delete x[l]); return x; }; return !jeq(strip(baseV), strip(cloudV)); }
+    return false;
+  }
+  const tsOf = o => (isObj(o) && +o.updatedAt) || 0;
+  function mergeArr(k, B, L, C, baseMissing) {
+    const idf = o => String(COLL[k].idf(o));
+    const bm = new Map(), lm = new Map();
+    (B || []).forEach(o => { if (isObj(o)) bm.set(idf(o), o); });
+    L.forEach(o => { if (isObj(o)) lm.set(idf(o), o); });
+    const out = [], used = new Set();
+    C.forEach(c => {
+      if (!isObj(c)) { out.push(c); return; }
+      const id = idf(c); used.add(id);
+      const l = lm.get(id);
+      if (!l) { if (!guard.del[k].has(id)) out.push(c); return; } // קיים רק בענן: נשמר, אלא אם נמחק במפורש
+      const b = bm.get(id);
+      const localChanged = baseMissing ? !jeq(l, c) : (!b || !jeq(l, b));
+      let pick = localChanged ? l : c; // לא נערך בסשן: גרסת הענן (שומרת pmonths/ptype/assign עדכניים)
+      if (k === 'tw_expenses' && !!l.deleted !== !!c.deleted) {
+        // סימון מחיקה של חשבונית מיובאת: מכבדים מחיקה מפורשת בסשן, אחרת לא מבטלים סימון מחיקה שקיים בענן
+        if (l.deleted && guard.del[k].has(id)) pick = l;
+        else if (c.deleted && !(b && b.deleted) ) pick = c;
+        else if (c.deleted && !l.deleted && !localChanged) pick = c;
+      }
+      out.push(pick);
+    });
+    L.forEach(l => {
+      if (!isObj(l)) { out.push(l); return; }
+      const id = idf(l); if (used.has(id)) return;
+      const b = bm.get(id);
+      if (!b) { out.push(l); return; }            // נוסף בסשן
+      if (!jeq(l, b)) out.push(l);                // נערך כאן ונמחק בענן: משאירים את העריכה
+      // אחרת: נמחק בענן ולא נערך כאן — מכבדים את המחיקה
+    });
+    return out;
+  }
+  function mergeMap(B, L, C, baseMissing) {
+    const out = {}; const keys = new Set([...Object.keys(C), ...Object.keys(L)]);
+    keys.forEach(id => {
+      const inC = id in C, inL = id in L, b = B && id in B ? B[id] : undefined;
+      if (inC && inL) {
+        if (!baseMissing && b !== undefined) { // מה שהסשן שינה מול המצב שנטען גובר; אחרת גרסת הענן
+          const lc = !jeq(L[id], b), cc = !jeq(C[id], b);
+          if (lc && !cc) { out[id] = L[id]; return; }
+          if (cc && !lc) { out[id] = C[id]; return; }
+        }
+        out[id] = tsOf(L[id]) >= tsOf(C[id]) ? L[id] : C[id]; return;
+      }
+      if (inC) { if (!guard.del['tw_exp_rules'].has(id)) out[id] = C[id]; return; }
+      if (!b) { out[id] = L[id]; return; }
+      if (!jeq(L[id], b)) out[id] = L[id];
+    });
+    return out;
+  }
+  function logKey(o) { return isObj(o) && o.id !== undefined ? 'id:' + o.id : 'j:' + JSON.stringify(o); }
+  function logKey(o) { return isObj(o) && o.id !== undefined ? 'id:' + o.id : 'j:' + JSON.stringify(o); }
+  function mergeReg(k, B, L, C, baseMissing) {
+    const out = gclone(C);
+    const lists = COLL[k].lists;
+    // שדות עליונים: מה שנערך בסשן
+    Object.keys(L).forEach(f => { if (lists.includes(f)) return; if (baseMissing || !B || !jeq(L[f], B[f])) out[f] = gclone(L[f]); });
+    lists.forEach(l => {
+      const cl = Array.isArray(C[l]) ? C[l] : [], ll = Array.isArray(L[l]) ? L[l] : [], bl = B && Array.isArray(B[l]) ? B[l] : [];
+      if (l === 'log') { // יומן: איחוד
+        const have = new Set(cl.map(logKey)); const merged = cl.slice();
+        ll.forEach(o => { if (!have.has(logKey(o))) { merged.push(o); have.add(logKey(o)); } });
+        out[l] = merged; return;
+      }
+      out[l] = mergeArr(k, bl.map(o => o), ll, cl, baseMissing);
+      // mergeArr משתמש ב-COLL[k].idf; עבור reg המזהה הוא המזהה המקורי, והמחיקות נרשמות עם קידומת הרשימה
+    });
+    return out;
+  }
+  // מיזוג בטוח: C = הענן העדכני, L = מה שהסשן רוצה לשמור, B = המצב האחרון שהסשן ידע מהענן
+  function guardMerge(k, baseRaw, localRaw, cloudRaw) {
+    const L = gparse(localRaw), C = gparse(cloudRaw);
+    const baseMissing = baseRaw === null || baseRaw === undefined;
+    const B = baseMissing ? undefined : gparse(baseRaw);
+    const c = COLL[k];
+    if (!c) { // מסמך הגדרות: אם הסשן לא שינה אותו — הענן; אחרת השינוי המקומי
+      if (baseMissing) return cloudRaw;
+      return localRaw === baseRaw ? cloudRaw : localRaw;
+    }
+    if (C === undefined) return localRaw;
+    if (c.kind === 'arr') { if (!Array.isArray(L) || !Array.isArray(C)) return cloudRaw; return JSON.stringify(mergeArr(k, Array.isArray(B) ? B : [], L, C, baseMissing || !Array.isArray(B))); }
+    if (c.kind === 'map') { if (!isObj(L) || !isObj(C)) return cloudRaw; return JSON.stringify(mergeMap(isObj(B) ? B : {}, L, C, baseMissing || !isObj(B))); }
+    if (!isObj(L) || !isObj(C)) return cloudRaw;
+    return JSON.stringify(mergeRegSafe(k, isObj(B) ? B : null, L, C, baseMissing || !isObj(B)));
+  }
+  // מיזוג רשומות (מלאי/נכסים/הלוואות) עם מזהים בעלי קידומת רשימה לצורך מחיקות
+  function mergeRegSafe(k, B, L, C, baseMissing) {
+    const out = gclone(C);
+    const lists = COLL[k].lists;
+    Object.keys(L).forEach(f => { if (lists.includes(f)) return; if (baseMissing || !B || !jeq(L[f], B[f])) out[f] = gclone(L[f]); });
+    lists.forEach(l => {
+      const cl = Array.isArray(C[l]) ? C[l] : [], ll = Array.isArray(L[l]) ? L[l] : [], bl = B && Array.isArray(B[l]) ? B[l] : [];
+      if (l === 'log') {
+        const have = new Set(cl.map(logKey)); const merged = cl.slice();
+        ll.forEach(o => { if (!have.has(logKey(o))) { merged.push(o); have.add(logKey(o)); } });
+        out[l] = merged; return;
+      }
+      const idOf = o => String(o.id);
+      const bm = new Map(bl.filter(isObj).map(o => [idOf(o), o])), lm = new Map(ll.filter(isObj).map(o => [idOf(o), o]));
+      const res = [], used = new Set();
+      cl.forEach(c => {
+        if (!isObj(c) || c.id === undefined) { res.push(c); return; }
+        const id = idOf(c); used.add(id);
+        const lo = lm.get(id);
+        if (!lo) { if (!guard.del[k].has(l + ':' + id)) res.push(c); return; }
+        const b = bm.get(id);
+        res.push((baseMissing ? !jeq(lo, c) : (!b || !jeq(lo, b))) ? lo : c);
+      });
+      ll.forEach(lo => {
+        if (!isObj(lo) || lo.id === undefined) { res.push(lo); return; }
+        const id = idOf(lo); if (used.has(id)) return;
+        const b = bm.get(id);
+        if (!b || !jeq(lo, b)) res.push(lo);
+      });
+      out[l] = res;
+    });
+    return out;
+  }
+  // ---------- REST ----------
+  function fsDocUrl(k) { return FS_ROOT + 'sync/' + encodeURIComponent(syncKey) + '/data/' + encodeURIComponent(k); }
+  function decodeDoc(j) {
+    const f = (j && j.fields) || {};
+    const v = f.value ? (f.value.stringValue !== undefined ? f.value.stringValue : null) : null;
+    const upd = f.updated ? Number(f.updated.integerValue !== undefined ? f.updated.integerValue : f.updated.doubleValue) : null;
+    return { exists: true, value: v, updated: upd, updateTime: j.updateTime || null };
+  }
+  async function fsGetDoc(k) {
+    const r = await fetch(fsDocUrl(k) + '?key=' + FB_CONFIG.apiKey, { method: 'GET', cache: 'no-store' });
+    if (r.status === 404) return { exists: false };
+    if (!r.ok) throw new Error('cloud read ' + r.status);
+    return decodeDoc(await r.json());
+  }
+  // כתיבה מותנית: מחזירה {ok, status, doc, precondition}
+  async function fsPatchDoc(k, v, cond) {
+    let url = fsDocUrl(k) + '?key=' + FB_CONFIG.apiKey;
+    if (cond && cond.updateTime) url += '&currentDocument.updateTime=' + encodeURIComponent(cond.updateTime);
+    else if (cond && cond.exists === false) url += '&currentDocument.exists=false';
+    const r = await fetch(url, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { value: { stringValue: String(v) }, updated: { integerValue: String(Date.now()) } } }) });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    const precondition = !r.ok && (r.status === 409 || r.status === 412 || r.status === 400) && /FAILED_PRECONDITION|precondition|ABORTED/i.test(JSON.stringify(j || ''));
+    return { ok: r.ok, status: r.status, doc: r.ok && j ? decodeDoc(j) : null, precondition };
+  }
+  function sdkTsIso(ts) {
+    try {
+      if (!ts) return null;
+      if (typeof ts === 'string') return ts;
+      const s = ts.seconds, n = ts.nanoseconds || 0;
+      const iso = new Date(s * 1000).toISOString().replace('.000Z', '');
+      let frac = String(n).padStart(9, '0').replace(/0+$/, '');
+      return frac ? iso + '.' + frac + 'Z' : iso + 'Z';
+    } catch (e) { return null; }
+  }
+  function remember(k, value, updateTime, updated) {
+    guard.known[k] = { value, updateTime: updateTime || null, updated: updated || null };
+    if (value !== null && value !== undefined) { guard.base[k] = value; noteSeen(k, gparse(value)); }
+  }
+  // ---------- עדכון הזיכרון של האפליקציה אחרי מיזוג/ביטול ----------
+  function g(name) { try { return (0, eval)(name); } catch (e) { return undefined; } }
+  function adoptToMemory(k, raw, rerender) {
+    const v = gparse(raw);
+    try {
+      if (k === 'tw_quotes' && Array.isArray(v)) { const a = g('quotes'); if (Array.isArray(a)) { a.splice(0, a.length, ...v); } }
+      else if (k === 'tw_expenses' && Array.isArray(v)) { const a = g('expenses'); if (Array.isArray(a)) a.splice(0, a.length, ...v); }
+      else if (k === 'tw_expenses_inbox' && Array.isArray(v)) { const a = g('expInbox'); if (Array.isArray(a)) a.splice(0, a.length, ...v); }
+      else if (k === 'tw_exp_rules' && isObj(v)) { const o = g('expRules'); if (isObj(o)) { Object.keys(o).forEach(x => delete o[x]); Object.assign(o, v); } }
+      else if (k === 'tw_stock' && isObj(v)) { const o = g('STOCK_REG'); if (isObj(o)) { Object.keys(o).forEach(x => delete o[x]); Object.assign(o, v); } }
+      else if (k === 'tw_assets' && isObj(v)) { const o = g('ASSET_REG'); if (isObj(o)) { Object.keys(o).forEach(x => delete o[x]); Object.assign(o, v); } }
+      else if (k === 'tw_loans' && isObj(v)) { const o = g('LOAN_REG'); if (isObj(o)) { Object.keys(o).forEach(x => delete o[x]); Object.assign(o, v); } }
+      else if (k === 'tw_settings' && isObj(v)) { const o = g('settings'); if (isObj(o)) { Object.keys(o).forEach(x => delete o[x]); Object.assign(o, v); } }
+      else if (k === 'tw_catalog' && Array.isArray(v)) { const a = g('CATALOG'); if (Array.isArray(a)) a.splice(0, a.length, ...v); }
+      else if (k === 'tw_materials' && isObj(v)) { const o = g('MATERIALS'); if (isObj(o)) { Object.keys(o).forEach(x => delete o[x]); Object.assign(o, v); } }
+      else if (k === 'tw_fixed_costs' && isObj(v)) { const o = g('FIXED_COSTS'); if (isObj(o)) { Object.keys(o).forEach(x => delete o[x]); Object.assign(o, v); } }
+    } catch (e) { guard.log.push({ k, adoptErr: String(e) }); }
+    if (!rerender) return;
+    setTimeout(() => {
+      try {
+        const act = typeof activeId === 'function' ? activeId() : '';
+        if (k === 'tw_expenses' || k === 'tw_exp_rules' || k === 'tw_stock' || k === 'tw_assets' || k === 'tw_loans') {
+          try { expUpdateBadge(); } catch (e) {}
+          if (act === 'screen-expenses' && !document.querySelector('#modal-exp.open')) renderExpenses();
+          try { refreshExpPanelIfPreview(); } catch (e) {}
+        } else if (k === 'tw_quotes') {
+          if (act === 'screen-list') renderList();
+          try { renderStats(); } catch (e) {}
+        }
+      } catch (e) {}
+    }, 0);
+  }
+  function guardNotify(msg, persist) {
+    try {
+      let b = document.getElementById('tw-guard-banner');
+      if (!b) {
+        b = document.createElement('div'); b.id = 'tw-guard-banner'; b.dir = 'rtl';
+        Object.assign(b.style, { position: 'fixed', top: '0', left: '0', right: '0', zIndex: '100000', background: '#7f1d1d', color: '#fff', padding: '10px 14px', fontSize: '14px', fontWeight: '600', display: 'flex', gap: '10px', alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(0,0,0,.3)' });
+        document.body.appendChild(b);
+      }
+      b.innerHTML = '';
+      const s = document.createElement('span'); s.textContent = '🛡 ' + msg; b.appendChild(s);
+      const x = document.createElement('button'); x.textContent = '✕'; x.className = 'btn btn-outline btn-sm'; x.style.color = '#fff'; x.onclick = () => { b.style.display = 'none'; };
+      b.appendChild(x); b.style.display = 'flex';
+      if (!persist) setTimeout(() => { b.style.display = 'none'; }, 12000);
+      if (typeof toast === 'function') toast(msg);
+    } catch (e) { try { alert(msg); } catch (e2) {} }
+  }
+  // ---------- תור כתיבות לכל מפתח ----------
+  function enqueueSave(k, v) {
+    guard.q[k] = v;
+    if (guard.busy[k]) return;
+    guard.busy[k] = true;
+    setTimeout(async () => {
+      try {
+        while (guard.q[k] !== undefined) {
+          const val = guard.q[k]; delete guard.q[k];
+          try { await guardedSave(k, val); } catch (e) { guard.log.push({ k, err: String(e && e.message || e) }); }
+        }
+      } finally { guard.busy[k] = false; }
+    }, 0);
+  }
+  async function abortWrite(k, reason, cloudDoc) {
+    guard.log.push({ k, abort: reason, at: Date.now() });
+    delete guard.q[k];
+    let doc = cloudDoc;
+    try { if (!doc || !doc.exists) doc = await fsGetDoc(k); } catch (e) {}
+    if (doc && doc.exists && doc.value !== null) {
+      remember(k, doc.value, doc.updateTime, doc.updated);
+      _setItem.call(localStorage, k, doc.value);
+      guard.shadow[k] = doc.value;
+      noteLocal(k, doc.value);
+      adoptToMemory(k, doc.value, true);
+    }
+    guardNotify('זוהו נתונים חדשים יותר בענן (' + reason + '). השמירה בוטלה כדי שלא יידרס מידע, והנתונים העדכניים מהענן נטענו מחדש.', true);
+  }
+  async function guardedSave(k, v) {
+    if (guard.blocked[k]) { guard.log.push({ k, skipped: 'blocked' }); return; }
+    const kn = guard.known[k]; // המצב האחרון שהסשן ידע מהענן (בסיס למיזוג)
+    let conflict = false, retries = 0;
+    for (;;) {
+      let target = v, cloudDoc = null, cond = null;
+      if (!conflict && retries === 0 && kn && kn.updateTime) {
+        // מסלול רגיל: כתיבה מותנית בגרסה שנטענה, ובדיקה עצמית מול המצב הידוע
+        const drops = kn.value !== null && kn.value !== undefined ? unexplainedDrops(k, gparse(v), gparse(kn.value)) : [];
+        if (!drops.length) cond = { updateTime: kn.updateTime };
+        else { guard.log.push({ k, selfCheckDrops: drops, at: Date.now() }); conflict = true; }
+      } else if (!conflict && retries === 0 && kn && kn.missing) {
+        cond = { exists: false };
+      }
+      if (!cond) {
+        // קוראים את הענן העדכני ובודקים מולו
+        try { cloudDoc = await fsGetDoc(k); } catch (e) { guard.log.push({ k, readErr: String(e.message || e) }); guardNotify('אין חיבור לענן כרגע. השינוי נשמר במכשיר ויישמר בענן בשמירה הבאה.'); return; }
+        if (cloudDoc.exists) {
+          cond = cloudDoc.updateTime ? { updateTime: cloudDoc.updateTime } : null;
+          const cloudV = gparse(cloudDoc.value);
+          const changed = !kn || kn.value === undefined || kn.updateTime !== cloudDoc.updateTime || kn.value !== cloudDoc.value;
+          const drops = unexplainedDrops(k, gparse(v), cloudV);
+          if (drops.length && !changed && kn && kn.value === cloudDoc.value) {
+            // הענן לא השתנה, ובכל זאת הכתיבה המקומית הייתה מוחקת פריטים שלא נמחקו במפורש: באג/מצב לא תקין — מבטלים
+            await abortWrite(k, 'פריטים מהענן היו נמחקים', cloudDoc); return;
+          }
+          if (changed || drops.length) {
+            const merged = guardMerge(k, kn && kn.value !== undefined ? kn.value : null, v, cloudDoc.value);
+            const still = unexplainedDrops(k, gparse(merged), cloudV);
+            guard.log.push({ k, merge: true, changed, drops, still, at: Date.now() });
+            if (still.length) { await abortWrite(k, 'פריטים מהענן היו נמחקים', cloudDoc); return; }
+            target = merged;
+          } else if (cloudDoc.value === v) {
+            remember(k, cloudDoc.value, cloudDoc.updateTime, cloudDoc.updated); return; // אין שינוי
+          }
+        } else cond = { exists: false };
+      }
+      // בדיקת שפיות אחרונה לפני כתיבה מול המצב העדכני הידוע
+      const ref = cloudDoc && cloudDoc.exists ? cloudDoc.value : (kn ? kn.value : null);
+      if (ref !== null && ref !== undefined && COLL[k]) {
+        const still = unexplainedDrops(k, gparse(target), gparse(ref));
+        if (still.length && !(cloudDoc && cloudDoc.exists && kn && kn.value !== cloudDoc.value)) { await abortWrite(k, 'פריטים מהענן היו נמחקים', cloudDoc); return; }
+      }
+      const res = await fsPatchDoc(k, target, cond).catch(e => ({ ok: false, status: 0, err: e }));
+      if (res.ok) {
+        const d = res.doc || {};
+        remember(k, target, d.updateTime, d.updated);
+        if (target !== _getItem.call(localStorage, k)) {
+          _setItem.call(localStorage, k, target); noteLocal(k, target);
+          adoptToMemory(k, target, true);
+          guardNotify('הנתונים בענן עודכנו ממכשיר או חלון אחר. השינויים מוזגו, ושום מידע לא נדרס.');
+        }
+        guard.log.push({ k, saved: true, conditional: !!(cond && (cond.updateTime || cond.exists === false)), merged: target !== v, at: Date.now() });
+        return;
+      }
+      const missingCond = cond && cond.exists === false && res.status === 409;
+      if (res.precondition || missingCond) {
+        conflict = true; retries++;
+        guard.log.push({ k, preconditionFailed: res.status, retries });
+        if (retries > 2) { await abortWrite(k, 'הענן המשיך להשתנות בזמן השמירה', null); return; }
+        continue;
+      }
+      guard.log.push({ k, writeErr: res.status });
+      return; // שגיאת רשת/הרשאה: לא מנסים כתיבה לא מותנית
+    }
+  }
+
   Storage.prototype.setItem = function(k, v) {
+    const isLocal = this === localStorage;
+    const prev = isLocal && GUARD_KEYS.includes(k) ? _getItem.call(localStorage, k) : undefined;
     _setItem.call(this, k, v);
     // tw_cashflow נשמר רק דרך twSaveCashflow (תנאי updateTime / טרנזקציה), כדי לא לדרוס הגדרות
-    if (this === localStorage && CLOUD_KEYS.includes(k) && k !== 'tw_cashflow' && cloud.db) cloudSave(k, v);
+    if (isLocal && GUARD_KEYS.includes(k)) {
+      if (guard.shadow[k] === v) delete guard.shadow[k]; // כתיבה פנימית של הבקרה עצמה (מיזוג/טעינה מהענן) — לא נשלחת שוב
+      else { noteLocal(k, v, prev); if (cloud.db) enqueueSave(k, v); }
+    }
   };
   window.twLocalSet = function(k, v) { _setItem.call(localStorage, k, v); };
 
@@ -2479,22 +2857,41 @@ text.sm-val.neg { fill: #b91c1c; }
   }
   window.twSaveCashflow = twSaveCashflow;
 
+  // קריאת מסמך: REST (מחזיר updateTime מדויק לתנאי הכתיבה); אם REST נכשל — דרך ה-SDK
+  async function readDoc(k) {
+    try { return await fsGetDoc(k); } catch (e) {
+      const snap = await cloud.fs.getDoc(docRef(k));
+      if (!snap.exists()) return { exists: false };
+      const d = snap.data() || {};
+      return { exists: true, value: d.value, updated: d.updated || null, updateTime: sdkTsIso(snap.updateTime) };
+    }
+  }
   async function cloudPull() {
     window.twCloudPullState = 'pending';
     try {
       let changed = false;
       for (const k of CLOUD_KEYS) {
-        const snap = await cloud.fs.getDoc(docRef(k));
+        const doc = await readDoc(k);
         const local = _getItem.call(localStorage, k);
-        if (snap.exists()) {
-          const v = snap.data().value;
+        if (doc.exists) {
+          const v = doc.value;
           if (k === 'tw_cashflow') cloud._cfRaw = v;
+          if (GUARD_KEYS.includes(k)) remember(k, v, doc.updateTime, doc.updated);
+          // הענן הוא מקור האמת בטעינה: עותק מקומי ישן לא נדחף לענן, אלא מוחלף בנתוני הענן
           if (v !== local) { _setItem.call(localStorage, k, v); changed = true; }
+          if (GUARD_KEYS.includes(k)) { guard.shadow[k] = undefined; noteLocal(k, v); }
         } else if (local !== null) {
           if (k === 'tw_cashflow') await twSaveCashflow(local, { mode: 'full' });
-          else await cloudSave(k, local);
+          else if (GUARD_KEYS.includes(k)) {
+            noteLocal(k, local);
+            const res = await fsPatchDoc(k, local, { exists: false }).catch(() => ({ ok: false }));
+            if (res.ok) remember(k, local, res.doc && res.doc.updateTime, res.doc && res.doc.updated);
+          } else await cloudSave(k, local);
+        } else if (GUARD_KEYS.includes(k)) {
+          guard.known[k] = { value: null, updateTime: null, updated: null, missing: true };
         }
       }
+      guard.ready = true;
       if (changed) {
         window.twCloudPullState = 'reload';
         location.reload();
@@ -2554,6 +2951,61 @@ text.sm-val.neg { fill: #b91c1c; }
     const raw = snap.data().value;
     return typeof raw === 'string' ? JSON.parse(raw) : raw;
   };
+
+
+  // ---------- רענון מהענן בחזרה ללשונית/חלון (focus / visibilitychange / pageshow) ----------
+  let refreshRunning = false, lastRefresh = 0;
+  function userBusy() {
+    try {
+      const a = document.activeElement;
+      if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'search') return true;
+      if (document.querySelector('.modal-overlay.open')) return true;
+    } catch (e) {}
+    return false;
+  }
+  async function refreshFromCloud(reason) {
+    if (shareId || !cloud.db || !guard.ready || refreshRunning) return;
+    if (Date.now() - lastRefresh < 3000) return;
+    refreshRunning = true; lastRefresh = Date.now();
+    try {
+      const newer = [];
+      for (const k of GUARD_KEYS) {
+        if (guard.busy[k] || guard.q[k] !== undefined) continue;
+        let doc; try { doc = await readDoc(k); } catch (e) { return; }
+        const kn = guard.known[k];
+        if (!doc.exists) continue;
+        if (kn && kn.updateTime && doc.updateTime === kn.updateTime) continue;
+        if (kn && !kn.updateTime && kn.value === doc.value) { remember(k, doc.value, doc.updateTime, doc.updated); continue; }
+        newer.push({ k, doc });
+      }
+      if (!newer.length) return;
+      let reloadNeeded = false, deferred = false;
+      for (const { k, doc } of newer) {
+        if (guard.busy[k] || guard.q[k] !== undefined) continue;
+        const local = _getItem.call(localStorage, k);
+        const kn = guard.known[k];
+        const pendingLocal = kn && kn.value !== null && local !== kn.value; // שינוי מקומי שעוד לא נשמר בענן
+        if (pendingLocal) {
+          // לא דוחפים את המקומי ולא מוחקים אותו: ממזגים דרך מסלול השמירה המבוקר
+          enqueueSave(k, local);
+          continue;
+        }
+        remember(k, doc.value, doc.updateTime, doc.updated);
+        if (doc.value !== local) {
+          _setItem.call(localStorage, k, doc.value);
+          noteLocal(k, doc.value);
+          if (userBusy()) { adoptToMemory(k, doc.value, true); deferred = true; }
+          else reloadNeeded = true;
+        }
+      }
+      guard.log.push({ refresh: reason, newer: newer.map(x => x.k), reloadNeeded, deferred });
+      if (reloadNeeded) { window.twCloudPullState = 'reload'; location.reload(); return; }
+      if (deferred) guardNotify('הנתונים עודכנו בענן ממכשיר אחר. העדכון נטען; אם יש טופס פתוח, כדאי לרענן אחרי השמירה.');
+    } finally { refreshRunning = false; }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshFromCloud('visible'); });
+  window.addEventListener('focus', () => refreshFromCloud('focus'));
+  window.addEventListener('pageshow', (e) => { if (e.persisted) refreshFromCloud('pageshow'); });
 
   window.twCloudPull = function() { return cloud.db ? cloudPull() : Promise.reject(new Error('no cloud')); };
   // תמונת קבלה: Firebase Storage אם הוא מופעל בפרויקט; אחרת זורק שגיאה והאפליקציה ממשיכה בלי תמונה
@@ -5092,6 +5544,7 @@ function openDeleteModal(id) {
   openModal('modal-delete');
 }
 document.getElementById('btn-confirm-delete').onclick = function() {
+  window.twNoteDeleted && twNoteDeleted('tw_quotes', delTargetId); // 7.14.0
   quotes=quotes.filter(q=>q.id!==delTargetId);
   localStorage.setItem('tw_quotes', JSON.stringify(quotes));
   closeModal('modal-delete'); toast('נמחק');
@@ -9207,6 +9660,7 @@ function expRuleChange(k, cat) {
 function expRuleDelete(k) {
   const r = expRules[k]; if (!r) return;
   if (!confirm('למחוק את הכלל "' + r.supplier + ' ← ' + r.cat + '"?\nהוצאות שכבר שויכו נשארות כמו שהן, וחשבוניות חדשות מהספק יחכו לשיוך שלך.')) return;
+  window.twNoteDeleted && twNoteDeleted('tw_exp_rules', k); // 7.14.0
   delete expRules[k]; expRulesSave(); renderExpenses(); toast('הכלל נמחק');
 }
 function renderExpRules() {
@@ -10173,6 +10627,7 @@ function assetDeleteMan(id) {
   const it = assetManItem(id);
   if (!it) return;
   if (!confirm('למחוק את «' + (it.name || 'הנכס') + '» מהרשימה? הפעולה הזאת היא לרשימה הידנית בלבד.')) return;
+  window.twNoteDeleted && twNoteDeleted('tw_assets', id, 'items'); // 7.14.0
   ASSET_REG.items = ASSET_REG.items.filter(x => x.id !== id);
   assetLog('del', id, 'נמחק נכס ידני: ' + (it.name || ''));
   assetRegSave();
@@ -10731,6 +11186,7 @@ function loanFormSave() {
 function loanDelete(id) {
   const l = loanOf(id); if (!l) return;
   if (!confirm('למחוק את ההלוואה «' + l.name + '» מהרשימה? התשלומים שנרשמו יימחקו איתה. חשבוניות המימון לא ייפגעו.')) return;
+  window.twNoteDeleted && twNoteDeleted('tw_loans', id, 'loans'); // 7.14.0
   LOAN_REG.loans = LOAN_REG.loans.filter(x => x.id !== id);
   loanRegSave();
   renderExpFin();
@@ -11499,6 +11955,7 @@ function stockItemDelete() {
   if (!confirm('למחוק את הפריט «' + it.desc + '» לצמיתות? תיווצר רשומה ביומן המחיקות.')) return;
   const c = stockItemCalc(it);
   STOCK_REG.log.push({ at: Date.now(), date: today(), type: 'delete', item: JSON.parse(JSON.stringify(it)), reason, remQty: c.remQty, remAmt: c.remAmt });
+  window.twNoteDeleted && twNoteDeleted('tw_stock', it.id, 'items'); // 7.14.0
   STOCK_REG.items = STOCK_REG.items.filter(i => i.id !== it.id);
   stockRegSave(); closeModal('modal-stock-item'); stockRerender(); toast('הפריט נמחק');
 }
@@ -11853,7 +12310,7 @@ async function expSaveModal() {
   let e = expEditId ? expenses.find(x => x.id === expEditId) : null;
   const isNew = !e;
   if (isNew) { e = { id: genId() + Math.random().toString(36).slice(2,4), source: expPhotoBlob ? 'photo' : 'manual', createdAt: Date.now(), status:'pending', assign:null, pdfUrl:'' }; expenses.push(e); }
-  if (dup && dup.deleted) { expenses.splice(expenses.indexOf(dup), 1); }
+  if (dup && dup.deleted) { window.twNoteDeleted && twNoteDeleted('tw_expenses', dup.id); expenses.splice(expenses.indexOf(dup), 1); }
   Object.assign(e, { key, supplier, date, number, total, vat, isCredit: credit, note: document.getElementById('exp-f-note').value.trim() });
   expPtypeApply(e, ptv);
   if (msv) e.monthSplit = msv; else delete e.monthSplit; // 7.11.0
@@ -11875,7 +12332,7 @@ async function expSaveModal() {
 function expDeleteCurrent() {
   const e = expenses.find(x => x.id === expEditId); if (!e) return;
   if (!confirm('למחוק את ההוצאה של ' + e.supplier + '?')) return;
-  if (e.source === 'manual' || e.source === 'photo') expenses.splice(expenses.indexOf(e), 1);
+  if (e.source === 'manual' || e.source === 'photo') { window.twNoteDeleted && twNoteDeleted('tw_expenses', e.id); expenses.splice(expenses.indexOf(e), 1); }
   else { e.deleted = true; e.status = 'pending'; e.assign = null; } // חשבונית מיובאת נשארת כסימון מחיקה כדי שלא תיכנס שוב
   expSave(); closeModal('modal-exp'); renderExpenses(); refreshExpPanelIfPreview(); toast('נמחק');
 }
@@ -13187,7 +13644,7 @@ function cfChequesHtml(data) {
     Object.keys(bs.bStore).forEach(id => {
       if (sIds.has(id) || sIds.has(Number(id))) return;
       const o = byMem.get(id) || byMem.get(Number(id)); if (!o) { delete bs.bStore[id]; return; }
-      if (JSON.stringify(o) === bs.bMem[id]) { mem.splice(mem.indexOf(o), 1); res.removed.push(o.id); delete bs.bStore[id]; delete bs.bMem[id]; }
+      if (JSON.stringify(o) === bs.bMem[id]) { mem.splice(mem.indexOf(o), 1); res.removed.push(o.id); if (window.twNoteDeleted) window.twNoteDeleted(k, o.id); delete bs.bStore[id]; delete bs.bMem[id]; }
     });
     return res;
   }
