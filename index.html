@@ -261,6 +261,15 @@ textarea { resize: vertical; min-height: 80px; }
 .col-idx { width: 36px; text-align: center !important; color: #94a3b8; font-size: 13px; }
 .col-title { min-width: 130px; }
 .col-detail { min-width: 240px; }
+/* 7.10.0: חודש ביצוע לכל סעיף (פנימי, לתחזית סוף חודש; רק בעריכת הזמנת עבודה) */
+.exec-month-wrap { display: none; }
+#screen-edit.order-mode .exec-month-wrap { display: flex; align-items: center; gap: 5px; margin-top: 4px; }
+.exec-month-wrap label { font-size: 11px; color: #64748b; white-space: nowrap; }
+.items-table select.exec-month { border: 1.5px solid #e2e8f0; border-radius: 6px; padding: 3px 6px; font-size: 12px; background: #fff; max-width: 150px; font-family: inherit; }
+.items-table select.exec-month.has-month { border-color: #b91c1c; color: #b91c1c; font-weight: 600; background: #fff7f7; }
+@media (max-width: 700px) { #screen-edit.order-mode .exec-month-wrap { flex-wrap: wrap; gap: 2px 5px; } .items-table select.exec-month { min-width: 112px; max-width: 100%; } }
+.fc-split-note { display: block; font-size: 11px; color: #b91c1c; margin-top: 2px; }
+@media (max-width: 700px) { .drill-note-row .fc-split-note { position: sticky; right: 0; max-width: calc(100vw - 64px); white-space: normal; } }
 .col-area { width: 100px; }
 .col-price { width: 110px; }
 .col-total { width: 110px; }
@@ -2319,7 +2328,7 @@ text.sm-val.neg { fill: #b91c1c; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.9.0';
+  window.TW_APP_VERSION = '7.10.0';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -4467,6 +4476,7 @@ function addItemRow(item) {
     <td class="col-idx" style="text-align:center;color:#94a3b8"></td>
     <td class="col-title">
       <input type="text" class="ac-input" value="${esc(item?.title||'')}" placeholder="${isCredit?'זיכוי: על מה? (הסבר ללקוח)':'בחר או הקלד תיאור...'}" autocomplete="off">
+      <div class="exec-month-wrap" title="פנימי: לתחזית סוף חודש בלבד. לא מופיע במסמך ללקוח"><label>חודש ביצוע</label><select class="exec-month${execMonthOf(item && item.execMonth) ? ' has-month' : ''}" aria-label="חודש ביצוע" onchange="this.classList.toggle('has-month', !!this.value)">${execMonthOptionsHtml(item && item.execMonth)}</select></div>
     </td>
     <td class="col-detail" style="cursor:pointer" onclick="openDetailPopup(this)">
       <input type="hidden" class="detail-input" value="${esc(item?.detail||'')}">
@@ -4816,6 +4826,8 @@ function readItemsAndTotals() {
       const row = { title:inputs[0].value.trim(), detail:inputs[1].value.trim(), area:parseFloat(inputs[2].value)||0, price:parseFloat(inputs[3].value)||0 };
       if (tr.dataset.credit) { row.credit = true; row.area = Math.abs(row.area) || 1; row.price = -Math.abs(row.price); } // זיכוי: תמיד שלילי
       if (tr.dataset.later) row.later = true; // הכנסה נוספת: סימון פנימי, פטורה ממע"מ
+      const emSel = tr.querySelector('select.exec-month'); const em = emSel ? emSel.value : '';
+      if (/^\d{4}-\d{2}$/.test(em)) row.execMonth = em; // 7.10.0: חודש ביצוע של הסעיף (פנימי)
       items.push(row);
     }
   });
@@ -6044,6 +6056,8 @@ function openDashDrill(el) {
 }
 
 function dRow(amt, cells, action) { return { amt: round2(+amt || 0), cells: cells, action: action || '' }; }
+// 7.10.0: שורת הערה לרוחב כל הטבלה מתחת לשורה (פירוט הזמנה מפוצלת בתחזית)
+function dNoteRow(html) { return { amt: 0, cells: [], action: '', note: html }; }
 function jobTable(jobs) {
   return {
     title: '',
@@ -6095,14 +6109,81 @@ function fcMonthEndOf(ym) { const y = +ym.slice(0,4), m = +ym.slice(5,7); return
 // מועד ביצוע מתוכנן של הזמנה פתוחה: תחילת/סיום עבודה אם הוזנו; אחרת אין מועד
 function fcOrderSchedOf(q) { return (typeof execDateOf === 'function' ? execDateOf(q) : '') || ''; }
 function fcOrderDateOf(q) { return ((q && q.order && q.order.date) || (q && q.date) || ''); }
+// ===== 7.10.0: חודש ביצוע לכל סעיף (item.execMonth = 'YYYY-MM', פנימי, לא מופיע במסמך ללקוח) =====
+function execMonthOf(v) { const m = /^(\d{4}-\d{2})/.exec(String(v || '')); return m ? m[1] : ''; }
+function execMonthOptionsHtml(cur) {
+  cur = execMonthOf(cur);
+  const base = today().slice(0, 7); let y0 = +base.slice(0, 4) - 1, y1 = +base.slice(0, 4) + 2;
+  if (cur) { y0 = Math.min(y0, +cur.slice(0, 4)); y1 = Math.max(y1, +cur.slice(0, 4)); }
+  let h = '<option value=""' + (cur ? '' : ' selected') + '>לפי מועד ההזמנה</option>';
+  for (let y = y0; y <= y1; y++) for (let m = 1; m <= 12; m++) {
+    const ym = y + '-' + String(m).padStart(2, '0');
+    h += '<option value="' + ym + '"' + (ym === cur ? ' selected' : '') + '>' + esc(expMonthLabel(ym)) + '</option>';
+  }
+  return h;
+}
+function fcItemMarkOf(it) { return (it && !it.isSection) ? execMonthOf(it.execMonth) : ''; }
+function fcOrderHasItemMarks(q) {
+  if (orderItemsOf(q).some(it => fcItemMarkOf(it))) return true;
+  return additionLinesOf(q).some(l => l && l.type !== 'qty' && execMonthOf(l.execMonth));
+}
+// חלוקת ההכנסה נטו של הזמנה פתוחה לפי חודש הביצוע של כל סעיף.
+// סעיף עם סימון: לפי הסימון. בלי סימון: לפי מועד הביצוע של ההזמנה (execDateOf). בלי שניהם: נכלל.
+// ההנחה מתחלקת יחסית בין שורות ההזמנה; תוספת מסוג "שינוי כמות" הולכת לפי הסעיף שאליו היא מתייחסת; תוספת חדשה לפי מועד ההזמנה.
+// בלי אף סימון סעיף: ההתנהגות הקודמת בדיוק (כל ההזמנה נכללת או לא נכללת לפי מועד ההזמנה).
+function fcOrderSplitOf(q, ym) {
+  const end = fcMonthEndOf(ym), sched = fcOrderSchedOf(q);
+  const full = round2(incomeNetOf(q));
+  const later = (d) => !!(d && (d.length === 7 ? d > ym : d > end));
+  if (!fcOrderHasItemMarks(q)) {
+    const ex = later(sched);
+    return { split: false, excludedWhole: ex, full, included: ex ? 0 : full, deferred: ex ? full : 0, parts: [] };
+  }
+  const items = orderItemsOf(q);
+  const lines = items.filter(it => it && !it.isSection);
+  const gross = lines.map(it => (Number(it.area) || 0) * (Number(it.price) || 0));
+  const sumGross = gross.reduce((a, b) => a + b, 0);
+  const o = (isOrderLike(q.status) && q.order) ? q.order : q;
+  const linesNet = (Number(o.subtotal) || 0) - (Number(o.discAmt) || 0);
+  const parts = [];
+  lines.forEach((it, i) => {
+    const net = Math.abs(sumGross) > 1e-9 ? gross[i] * linesNet / sumGross : 0;
+    const own = fcItemMarkOf(it);
+    const eff = own || sched;
+    parts.push({ title: it.title || '', net, month: execMonthOf(eff), own: !!own, inc: !later(eff) });
+  });
+  additionLinesOf(q).forEach(l => {
+    if (!l) return;
+    let own = '';
+    if (l.type === 'qty') { const ref = resolveOrderItem(q, l); own = fcItemMarkOf(ref); }
+    else own = execMonthOf(l.execMonth);
+    const eff = own || sched;
+    parts.push({ title: l.title || '', net: lineAmount(l), month: execMonthOf(eff), own: !!own, inc: !later(eff), addition: true });
+  });
+  const incRaw = parts.reduce((t, p) => t + (p.inc ? p.net : 0), 0);
+  const allRaw = parts.reduce((t, p) => t + p.net, 0);
+  let included;
+  if (Math.abs(allRaw - full) < 0.02) included = round2(incRaw);
+  else if (Math.abs(allRaw) > 1e-9) included = round2(full * incRaw / allRaw);
+  else included = later(sched) ? 0 : full;
+  const deferred = round2(full - included);
+  const isSplit = parts.some(p => p.inc) && parts.some(p => !p.inc);
+  return { split: isSplit, excludedWhole: !parts.some(p => p.inc), full, included, deferred, parts };
+}
 function openOrdersForForecast(ym) {
-  const end = fcMonthEndOf(ym);
   const inc = [], exc = [];
   (quotes || []).forEach(q => {
     if (orderStage(q) !== 'open') return;
     const sched = fcOrderSchedOf(q);
-    const it = { q, sched, net: round2(incomeNetOf(q)) };
-    if (sched && sched > end) exc.push(it); else inc.push(it);
+    const S = fcOrderSplitOf(q, ym);
+    const net = round2(incomeNetOf(q));
+    if (S.excludedWhole) { exc.push({ q, sched, net, full: S.full, split: S.split ? S : null }); return; }
+    if (S.split) {
+      inc.push({ q, sched, net: S.included, full: S.full, split: S });
+      if (Math.abs(S.deferred) > 0.004) exc.push({ q, sched, net: S.deferred, full: S.full, split: S, partial: true });
+      return;
+    }
+    inc.push({ q, sched, net, full: S.full, split: null });
   });
   const byDate = (a, b) => (fcOrderDateOf(a.q) || '').localeCompare(fcOrderDateOf(b.q) || '') || String(a.q.number || '').localeCompare(String(b.q.number || ''));
   inc.sort(byDate); exc.sort(byDate);
@@ -6140,10 +6221,17 @@ function openMonthForecastDrill() {
   const r = financeSummary(cur.slice(0,4)).rows.find(x => x.ym === cur);
   const F = monthForecastOf(r || { ym: cur, inc: 0 });
   if (!F) return;
-  const rowOf = x => dRow(x.net, [esc(x.q.number || ''), `<b>${esc(payClientName(x.q))}</b>`, fmtDate(fcOrderDateOf(x.q)) || '—', x.sched ? fmtDate(x.sched) : 'לא נקבע', fmtS(x.net)], `<button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenQuote('${esc(x.q.id)}')">פתיחה</button>`);
+  const splitNote = (x) => {
+    if (!x.split) return '';
+    const S = x.split;
+    const months = [...new Set(S.parts.filter(p => !p.inc && p.month).map(p => p.month))].sort().map(expMonthLabel).join(', ');
+    return `<span class="fc-split-note">הזמנה מפוצלת לפי סעיפים · סה"כ ההזמנה ${fmtS(S.full)} · נכלל החודש ${fmtS(S.included)} · נדחה ${fmtS(S.deferred)}${months ? ' (נדחה ל: ' + esc(months) + ')' : ''}</span>`;
+  };
+  const rowOf = x => dRow(x.net, [esc(x.q.number || ''), `<b>${esc(payClientName(x.q))}</b>`, fmtDate(fcOrderDateOf(x.q)) || '—', x.sched ? fmtDate(x.sched) : (x.split ? 'לפי סעיפים' : 'לא נקבע'), fmtS(x.net) + (x.split ? `<small style="display:block;color:#64748b">מתוך ${fmtS(x.full)}</small>` : '')], `<button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenQuote('${esc(x.q.id)}')">פתיחה</button>`);
+  const rowsWithNotes = arr => arr.reduce((acc, x) => { acc.push(rowOf(x)); if (x.split) acc.push(dNoteRow(splitNote(x))); return acc; }, []);
   const sections = [{ title: 'הכנסות בפועל החודש (פרויקטים שבוצעו)', cols: ['', '', '', '', 'סכום'], rows: [dRow(F.actualInc, ['', 'הכנסות ' + expMonthLabel(cur) + ' בפועל', '', '', fmtS(F.actualInc)], '')] },
-    { title: 'הזמנות פתוחות עד סוף החודש (' + F.n + ')', cols: ['מספר', 'לקוח', 'תאריך הזמנה', 'מועד ביצוע', 'סכום לפני מע"מ'], rows: F.included.map(rowOf) }];
-  if (F.excluded.length) sections.push({ title: 'לא נכללו — מועד ביצוע אחרי סוף החודש (' + F.excluded.length + ')', cols: ['מספר', 'לקוח', 'תאריך הזמנה', 'מועד ביצוע', 'סכום לפני מע"מ'], rows: F.excluded.map(rowOf) });
+    { title: 'הזמנות פתוחות עד סוף החודש (' + F.n + ')', cols: ['מספר', 'לקוח', 'תאריך הזמנה', 'מועד ביצוע', 'סכום לפני מע"מ'], rows: rowsWithNotes(F.included) }];
+  if (F.excluded.length) sections.push({ title: 'לא נכללו — מועד ביצוע אחרי סוף החודש (' + F.excluded.length + ')' + (F.excluded.some(x => x.partial) ? ' · כולל סעיפים שנדחו מהזמנות מפוצלות' : ''), cols: ['מספר', 'לקוח', 'תאריך הזמנה', 'מועד ביצוע', 'סכום לפני מע"מ'], rows: rowsWithNotes(F.excluded) });
   const spec = { title: 'תחזית הכנסות לסוף ' + expMonthLabel(cur), sub: 'לפני מע"מ · בהנחה שכל ההזמנות הפתוחות עד סוף החודש יבוצעו · תחזית בלבד, לא נכללת בסיכומים', mode: 'sections', sections, total: F.inc, totalLabel: 'תחזית הכנסות לסוף החודש' };
   renderDashDrillModal(spec, F.inc);
   openModal('modal-dash-drill');
@@ -6629,6 +6717,7 @@ function drillSecHtml(sec) {
   const head = cols.map((c, i) => `<th${i === amtIdx ? ' class="n"' : ''}>${esc(c)}</th>`).join('') + (hasAct ? '<th></th>' : '');
   const body = rows.length ? rows.map(r => {
     const tds = (r.cells || []).map((c, i) => `<td${i === amtIdx ? ` class="n" data-drill-amt="${r.amt}"` : ''}>${c}</td>`).join('');
+    if (r.note) return `<tr class="drill-note-row"><td colspan="${cols.length + (hasAct ? 1 : 0)}" style="padding-top:0">${r.note}</td></tr>`;
     return `<tr>${tds}${hasAct ? `<td>${r.action || ''}</td>` : ''}</tr>`;
   }).join('') : `<tr><td colspan="${cols.length + (hasAct ? 1 : 0)}">אין פריטים</td></tr>`;
   const st = round2(rows.reduce((s, r) => s + (r.amt || 0), 0));
