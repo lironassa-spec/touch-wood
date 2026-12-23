@@ -2363,7 +2363,7 @@ text.sm-val.neg { fill: #b91c1c; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.11.0';
+  window.TW_APP_VERSION = '7.12.0';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -5932,12 +5932,18 @@ function financeYears() {
   Object.keys(inc).concat(Object.keys(exp), Object.keys(fix), Object.keys(fin||{})).forEach(ym => { const y = +ym.slice(0,4); if (y) set.add(y); });
   return [...set].sort((a,b) => b-a);
 }
-function yearSelectHtml(id, sel, onchange) {
-  const ys = financeYears();
+function dashYearsList() {
+  const ys = financeYears().slice();
+  const ny = curYear() + 1; // 7.12.0: השנה הבאה זמינה בלוח הבקרה גם בלי נתונים
+  if (ys.indexOf(ny) < 0) { ys.push(ny); ys.sort((a, b) => b - a); }
+  return ys;
+}
+function yearSelectHtml(id, sel, onchange, ys) {
+  ys = ys || financeYears();
   return `<select id="${id}" onchange="${onchange}">${ys.map(y => `<option value="${y}"${String(y)===String(sel)?' selected':''}>${y}</option>`).join('')}<option value="all"${sel==='all'?' selected':''}>כל השנים</option></select>`;
 }
-function yearSelectBoxHtml(id, sel, onchange) {
-  return `<span class="year-select-box"><label for="${id}">שנה:</label>${yearSelectHtml(id, sel, onchange)}</span>`;
+function yearSelectBoxHtml(id, sel, onchange, ys) {
+  return `<span class="year-select-box"><label for="${id}">שנה:</label>${yearSelectHtml(id, sel, onchange, ys)}</span>`;
 }
 function setDashYear(v) { dashYear = v; dashFocusYm = ''; pfProj.month = 'all'; pfProj.from = ''; pfProj.to = ''; renderPayments(); }
 let dashView = 'sum';
@@ -6292,15 +6298,14 @@ function expMsReadForSave() {
 }
 // ===== 7.10.0: חודש ביצוע לכל סעיף (item.execMonth = 'YYYY-MM', פנימי, לא מופיע במסמך ללקוח) =====
 function execMonthOf(v) { const m = /^(\d{4}-\d{2})/.exec(String(v || '')); return m ? m[1] : ''; }
+// 7.12.0: רק החודש הנוכחי ועוד 3 חודשים קדימה. חודש שכבר נשמר מחוץ לטווח מוצג כדי שלא יאבד.
 function execMonthOptionsHtml(cur) {
   cur = execMonthOf(cur);
-  const base = today().slice(0, 7); let y0 = +base.slice(0, 4) - 1, y1 = +base.slice(0, 4) + 2;
-  if (cur) { y0 = Math.min(y0, +cur.slice(0, 4)); y1 = Math.max(y1, +cur.slice(0, 4)); }
+  const base = today().slice(0, 7);
+  const list = [0, 1, 2, 3].map(k => addYm(base, k));
+  if (cur && list.indexOf(cur) < 0) { list.push(cur); list.sort(); }
   let h = '<option value=""' + (cur ? '' : ' selected') + '>לפי מועד ההזמנה</option>';
-  for (let y = y0; y <= y1; y++) for (let m = 1; m <= 12; m++) {
-    const ym = y + '-' + String(m).padStart(2, '0');
-    h += '<option value="' + ym + '"' + (ym === cur ? ' selected' : '') + '>' + esc(expMonthLabel(ym)) + '</option>';
-  }
+  list.forEach(ym => { h += '<option value="' + ym + '"' + (ym === cur ? ' selected' : '') + '>' + esc(expMonthLabel(ym)) + '</option>'; });
   return h;
 }
 function fcItemMarkOf(it) { return (it && !it.isSection) ? execMonthOf(it.execMonth) : ''; }
@@ -6387,6 +6392,100 @@ function monthForecastOf(r) {
   const add = O.openInc;
   return Object.assign({}, O, { ym: cur, actualInc: r.inc || 0, inc: round2((r.inc || 0) + add),
     gross: round2((r.gross || 0) + add), opProfit: round2((r.opProfit || 0) + add), profit: round2((r.profit || 0) + add) });
+}
+// ===== 7.12.0: צפי לחודשים עתידיים — חלקי הזמנות פתוחות שסומנו (חודש ביצוע / שלבים / מועד ההזמנה) לחודש עתידי. תצוגה בלבד, לא נרשם כהכנסה =====
+function fcOrderPartsOf(q) {
+  const full = round2(incomeNetOf(q)), sched = fcOrderSchedOf(q);
+  if (!fcOrderHasItemMarks(q)) return [{ title: '', net: full, month: execMonthOf(sched) }];
+  const items = orderItemsOf(q);
+  const lines = items.filter(it => it && !it.isSection);
+  const gross = lines.map(it => (Number(it.area) || 0) * (Number(it.price) || 0));
+  const sumGross = gross.reduce((a, b) => a + b, 0);
+  const o = (isOrderLike(q.status) && q.order) ? q.order : q;
+  const linesNet = (Number(o.subtotal) || 0) - (Number(o.discAmt) || 0);
+  const parts = [];
+  lines.forEach((it, i) => {
+    const net = Math.abs(sumGross) > 1e-9 ? gross[i] * linesNet / sumGross : 0;
+    const stg = execStagesOf(it);
+    if (stg) { stg.forEach(s => parts.push({ title: it.title || '', net: net * s.pct / 100, month: s.month, stage: s.pct })); return; }
+    parts.push({ title: it.title || '', net, month: execMonthOf(fcItemMarkOf(it) || sched) });
+  });
+  additionLinesOf(q).forEach(l => {
+    if (!l) return;
+    let own = '';
+    if (l.type === 'qty') {
+      const ref = resolveOrderItem(q, l); own = fcItemMarkOf(ref);
+      const rst = execStagesOf(ref);
+      if (rst) { rst.forEach(s => parts.push({ title: l.title || '', net: lineAmount(l) * s.pct / 100, month: s.month, addition: true, stage: s.pct })); return; }
+    } else own = execMonthOf(l.execMonth);
+    parts.push({ title: l.title || '', net: lineAmount(l), month: execMonthOf(own || sched), addition: true });
+  });
+  const allRaw = parts.reduce((t, p) => t + p.net, 0);
+  if (Math.abs(allRaw - full) >= 0.02 && Math.abs(allRaw) > 1e-9) { const k = full / allRaw; parts.forEach(p => { p.net = p.net * k; }); }
+  return parts;
+}
+// חלק של הזמנה פתוחה שמשויך בדיוק לחודש ym (רק לחודש עתידי)
+function futureMonthForecastOf(ym) {
+  const cur = today().slice(0, 7);
+  if (!ym || ym <= cur) return null;
+  const rows = [];
+  (quotes || []).forEach(q => {
+    if (orderStage(q) !== 'open') return;
+    const parts = fcOrderPartsOf(q).filter(p => p.month === ym);
+    if (!parts.length) return;
+    const net = round2(parts.reduce((t, p) => t + p.net, 0));
+    if (Math.abs(net) < 0.005) return;
+    rows.push({ q, net, full: round2(incomeNetOf(q)), parts, all: fcOrderPartsOf(q) });
+  });
+  rows.sort((a, b) => (fcOrderDateOf(a.q) || '').localeCompare(fcOrderDateOf(b.q) || '') || String(a.q.number || '').localeCompare(String(b.q.number || '')));
+  return { ym, rows, n: rows.length, inc: round2(rows.reduce((t, x) => t + x.net, 0)) };
+}
+function dashFutureRowsAdded(fs, year) {
+  if (!fs || !Array.isArray(fs.rows)) return fs;
+  const cur = today().slice(0, 7);
+  const have = new Set(fs.rows.map(r => r.ym));
+  const add = [];
+  const cand = new Set();
+  (quotes || []).forEach(q => { if (orderStage(q) !== 'open') return; fcOrderPartsOf(q).forEach(p => { if (p.month && p.month > cur) cand.add(p.month); }); });
+  cand.forEach(ym => {
+    if (have.has(ym)) return;
+    if (year !== 'all' && ym.slice(0, 4) !== String(year)) return;
+    const F = futureMonthForecastOf(ym);
+    if (F && F.n) add.push(ym);
+  });
+  if (!add.length) return fs;
+  const zero = ym => ({ ym, label: expMonthLabel(ym), inc: 0, exp: 0, fix: 0, fin: 0, cost: 0, direct: 0, gen: 0, gross: 0, opProfit: 0, profit: 0, days: 0, cInc: 0, cExp: 0, cFix: 0, cFin: 0, cCost: 0, cGross: 0, cOpProfit: 0, cProfit: 0, _futureOnly: true });
+  const rows = fs.rows.concat(add.map(zero)).sort((a, b) => a.ym.localeCompare(b.ym));
+  return Object.assign({}, fs, { rows });
+}
+function futureForecastRowHtml(r, ils) {
+  const F = futureMonthForecastOf(r && r.ym);
+  if (!F || !F.n) return '';
+  const c = n => fcCell(n, !!ils, false), cs = n => fcCell(n, !!ils, true);
+  const add = F.inc;
+  const name = `<td onclick="openFutureForecastDrill('${F.ym}')" title="לחצו לפירוט"><span class="pf-fc-name">צפי ${esc(expMonthLabel(F.ym))}</span><span class="pf-fc-sub">הזמנות פתוחות שסומנו לחודש זה · ${esc(fcCountLabel(F.n))} · לחצו לפירוט</span></td>`;
+  const open = `onclick="openFutureForecastDrill('${F.ym}')"`;
+  if (ils) return `<tr class="pf-forecast-row" data-future-forecast-ym="${F.ym}" ${open}>${name}${c(add)}${c(r.direct)}${c((r.gross || 0) + add)}${c(r.gen)}${c(r.fix)}${c((r.opProfit || 0) + add)}${c(r.fin)}${cs((r.profit || 0) + add)}<td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>`;
+  return `<tr class="pf-forecast-row" data-future-forecast-ym="${F.ym}" ${open}>${name}${c(add)}${c(r.cost)}${c((r.opProfit || 0) + add)}${c(r.fin)}${cs((r.profit || 0) + add)}<td class="n">—</td><td class="n">—</td><td class="n">—</td></tr>`;
+}
+function openFutureForecastDrill(ym) {
+  const F = futureMonthForecastOf(ym);
+  if (!F) return;
+  const r0 = financeSummary(ym.slice(0, 4)).rows.find(x => x.ym === ym);
+  const actual = r0 ? (r0.inc || 0) : 0;
+  const note = x => {
+    const st = x.parts.filter(p => p.stage).map(p => esc(p.title) + ' ' + fmtQty(p.stage) + '% ' + fmtS(round2(p.net))).join(' · ');
+    const partial = Math.abs(x.net - x.full) > 0.01;
+    return partial || st ? `<span class="fc-split-note">${partial ? 'חלק מההזמנה · סה"כ ההזמנה ' + fmtS(x.full) + ' · ' : ''}משויך ל${esc(expMonthLabel(ym))} ${fmtS(x.net)}${st ? ' · שלבי ביצוע: ' + st : ''}</span>` : '';
+  };
+  const rowOf = x => dRow(x.net, [esc(x.q.number || ''), `<b>${esc(payClientName(x.q))}</b>`, fmtDate(fcOrderDateOf(x.q)) || '—', esc(expMonthLabel(ym)), fmtS(x.net) + (Math.abs(x.net - x.full) > 0.01 ? `<small style="display:block;color:#64748b">מתוך ${fmtS(x.full)}</small>` : '')], `<button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenQuote('${esc(x.q.id)}')">פתיחה</button>`);
+  const rows = x => x.reduce((acc, it) => { acc.push(rowOf(it)); const n = note(it); if (n) acc.push(dNoteRow(n)); return acc; }, []);
+  const sections = [];
+  if (actual) sections.push({ title: 'הכנסות בפועל', cols: ['', '', '', '', 'סכום'], rows: [dRow(actual, ['', 'הכנסות ' + expMonthLabel(ym) + ' בפועל', '', '', fmtS(actual)], '')] });
+  sections.push({ title: 'הזמנות פתוחות שסומנו ל' + expMonthLabel(ym) + ' (' + F.n + ')', cols: ['מספר', 'לקוח', 'תאריך הזמנה', 'חודש ביצוע', 'סכום לפני מע"מ'], rows: rows(F.rows) });
+  const tot = round2(actual + F.inc);
+  renderDashDrillModal({ title: 'צפי הכנסות ל' + expMonthLabel(ym), sub: 'לפני מע"מ · לפי חודש הביצוע / שלבי הביצוע שסומנו בהזמנות הפתוחות · תחזית בלבד, לא נכללת בסיכומים', mode: 'sections', sections, total: tot, totalLabel: 'צפי הכנסות ל' + expMonthLabel(ym) }, tot);
+  openModal('modal-dash-drill');
 }
 function fcCountLabel(n) { return n === 1 ? 'הזמנה פתוחה אחת' : (n + ' הזמנות פתוחות'); }
 function fcCell(n, ils, strong) {
@@ -7071,12 +7170,12 @@ function renderPayments() {
   const openDue = sum(openBalList, dueG), openRec = sum(openBalList, recG);
   const cellG = (g, kind, key, dashIfZero) => (dashIfZero && !(g > 0.005)) ? `<td class="n">—</td>` : `<td class="n dash-drill" data-drill="${kind}" data-key="${esc(key||'')}" data-amt="${g||0}" onclick="event.stopPropagation();openDashDrill(this)" title="לחצו לפירוט"><span class="debt-gross">${fmtS(g)}</span></td>`;
   const who = q => `<b>${esc(payClientName(q))}</b>${payProjectName(q)?`<small>${esc(payProjectName(q))}</small>`:''}`;
-  const fs = financeSummary(year);
+  const fs = dashFutureRowsAdded(financeSummary(year), year);
   const cell = (n, cls) => `<td class="n${cls?' '+cls:''}">${n?fmtS(n):'—'}</td>`;
   const pcell = n => `<td class="n" style="font-weight:700;color:${n<0?'#b91c1c':'#166534'}">${n?fmtS(n):'—'}</td>`;
   const yearLbl = year==='all' ? 'כל השנים' : year;
   const views = `<div class="exp-viewbar" role="tablist" id="dash-views"><button type="button" class="exp-vtab${dashView!=='profit'?' active':''}" id="dash-vt-sum" onclick="setDashView('sum')">סיכום</button><button type="button" class="exp-vtab${dashView==='profit'?' active':''}" id="dash-vt-profit" onclick="setDashView('profit')">📈 רווחיות</button></div>`;
-  const bar = views + `<div class="dash-yearbar">${yearSelectBoxHtml('dash-year', year, 'setDashYear(this.value)')}<span class="dash-vatnote">בסיכום החודשי: לפני מע"מ. בהזמנות הפתוחות וביתרות לתשלום: כולל מע"מ</span>${profitModeBarHtml()}</div>${profitModeNoteHtml()}`;
+  const bar = views + `<div class="dash-yearbar">${yearSelectBoxHtml('dash-year', year, 'setDashYear(this.value)', dashYearsList())}<span class="dash-vatnote">בסיכום החודשי: לפני מע"מ. בהזמנות הפתוחות וביתרות לתשלום: כולל מע"מ</span>${profitModeBarHtml()}</div>${profitModeNoteHtml()}`;
   if (dashView === 'profit') { body.innerHTML = bar + renderProfitView(year, fs); renderPfProjBody(); return; }
   const focus = dashFocusYm && fs.rows.find(r => r.ym === dashFocusYm);
   const tileKey = focus ? focus.ym : (year === 'all' ? 'all' : String(year));
@@ -7091,7 +7190,7 @@ function renderPayments() {
       <tr><th rowspan="2">חודש</th><th colspan="5" class="grp">באותו חודש</th><th colspan="3" class="grp">מצטבר מתחילת השנה</th></tr>
       <tr><th class="n">הכנסות</th><th class="n">הוצאות תפעוליות</th><th class="n">רווח תפעולי</th><th class="n">מימון</th><th class="n">רווח נקי</th><th class="n">רווח תפעולי</th><th class="n">מימון</th><th class="n">רווח נקי</th></tr>
       </thead><tbody>
-      ${fs.rows.map(r => `<tr data-ym="${r.ym}" class="${dashFocusYm===r.ym?'dash-row-focus':''}"><td class="dash-m-lab" onclick="selectDashMonth('${r.ym}')" title="בחירת החודש — הסכומים למעלה יציגו אותו">${esc(r.label)}</td>${drillCell(r.inc,'inc',r.ym)}${drillCell(r.cost,'cost',r.ym)}${drillCell(r.opProfit,'opprofit',r.ym,{pos:true})}${drillCell(r.fin,'fin',r.ym)}${drillCell(r.profit,'profit',r.ym,{strong:true,pos:true})}${drillCell(r.cOpProfit,'coprofit',r.ym,{pos:true})}${drillCell(r.cFin,'cfin',r.ym)}${drillCell(r.cProfit,'cprofit',r.ym,{strong:true,pos:true})}</tr>${pfForecastRowHtml(r, false)}`).join('')}
+      ${fs.rows.map(r => `<tr data-ym="${r.ym}" class="${dashFocusYm===r.ym?'dash-row-focus':''}"><td class="dash-m-lab" onclick="selectDashMonth('${r.ym}')" title="בחירת החודש — הסכומים למעלה יציגו אותו">${esc(r.label)}</td>${drillCell(r.inc,'inc',r.ym)}${drillCell(r.cost,'cost',r.ym)}${drillCell(r.opProfit,'opprofit',r.ym,{pos:true})}${drillCell(r.fin,'fin',r.ym)}${drillCell(r.profit,'profit',r.ym,{strong:true,pos:true})}${drillCell(r.cOpProfit,'coprofit',r.ym,{pos:true})}${drillCell(r.cFin,'cfin',r.ym)}${drillCell(r.cProfit,'cprofit',r.ym,{strong:true,pos:true})}</tr>${pfForecastRowHtml(r, false)}${futureForecastRowHtml(r, false)}`).join('')}
       </tbody><tfoot><tr><td>סה"כ</td>${drillCell(fs.tot.inc,'inc',year=== 'all'?'all':String(year))}${drillCell(fs.tot.cost,'cost',year==='all'?'all':String(year))}${drillCell(fs.tot.opProfit,'opprofit',year==='all'?'all':String(year),{pos:true})}${drillCell(fs.tot.fin,'fin',year==='all'?'all':String(year))}${drillCell(fs.tot.profit,'profit',year==='all'?'all':String(year),{strong:true,pos:true})}${drillCell(fs.tot.cOpProfit,'coprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{pos:true})}${drillCell(fs.tot.cFin,'cfin',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year))}${drillCell(fs.tot.cProfit,'cprofit',fs.rows.length?'ytd:'+fs.rows[fs.rows.length-1].ym:String(year),{strong:true,pos:true})}</tr></tfoot></table></div>
       <p class="dash-note">הכנסות: פרויקטים שבוצעו, בחודש הביצוע. הוצאות תפעוליות: חשבוניות (שאינן מימון) + הוצאות קבועות תפעוליות. רווח תפעולי = הכנסות פחות הוצאות תפעוליות. מימון: ריבית ועמלות (קטגוריה או סוג «מימון»). רווח נקי = רווח תפעולי פחות מימון. לחצו על סכום כדי לראות ממה הוא מורכב. פירוט לפי פרויקט ויום צוות: «📈 רווחיות» למעלה; פירוט ההוצאות: בלשונית הוצאות ← סיכומים.</p>`
     : '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>'}</div>`;
@@ -7170,6 +7269,7 @@ function pfClosedKey(year, rows) {
   return 'ytd:' + end;
 }
 function renderProfitView(year, fs) {
+  fs = dashFutureRowsAdded(fs, year);
   const yearLbl = year==='all' ? 'כל השנים' : year;
   const T = fs.tot;
   const perDay = T.days > 0 ? round2(T.profit / T.days) : 0;
@@ -7192,7 +7292,7 @@ function renderProfitView(year, fs) {
   const tMonth = `<div class="dash-sec" id="pf-month"><h3><span>רווח נקי חודשי</span><span class="dash-sub">${shortLbl ? ('שיעור הרווח מתחת לסכום כל חודש · השיעור השנתי באריחים למעלה הוא ' + shortLbl + ' (בלי החודש הפתוח)') : 'שיעור הרווח מתחת לסכום, לחודשים שכבר נסגרו'}</span></h3>
     ${fs.rows.length ? `<div class="dash-tw"><table class="dash-table" id="pf-month-table"><thead><tr>
       <th>חודש</th><th class="n">הכנסות</th><th class="n">עלות ישירה</th><th class="n">רווח גולמי</th><th class="n">הוצאות כלליות</th><th class="n">הוצאות קבועות</th><th class="n">רווח תפעולי</th><th class="n">מימון</th><th class="n">רווח נקי</th><th class="n">ימי צוות</th><th class="n">נקי ליום</th><th class="n">נקי מצטבר</th></tr></thead><tbody>
-      ${fs.rows.map(r => { const open = r.ym===cur; const quiet = !open && !(r.inc); const mg = kind => (quiet ? null : { kind, inc: r.inc, open }); return `<tr data-ym="${r.ym}" class="${open?'pf-open-row':''}${quiet?' pf-quiet-row':''}"><td><span class="pf-mname">${esc(r.label)}</span>${open?'<span class="pf-miss" title="החודש עוד לא הסתיים, שיעורי הרווח יוצגו כשייסגר">חודש פתוח</span>':''}</td>${drillCell(r.inc,'inc',r.ym,ils)}${drillCell(r.direct,'direct',r.ym,ils)}${drillCell(r.gross,'gross',r.ym,Object.assign({margin:mg('gpct')},ils))}${drillCell(r.gen,'gen',r.ym,ils)}${drillCell(r.fix,'fix',r.ym,ils)}${drillCell(r.opProfit,'opprofit',r.ym,Object.assign({pos:true,margin:mg('opct')},ils))}${drillCell(r.fin,'fin',r.ym,ils)}${drillCell(r.profit,'profit',r.ym,Object.assign({strong:true,pos:true,margin:mg('npct')},ils))}${drillCell(r.days,'days',r.ym,{fmt:'days'})}${drillCell(r.days>0?round2(r.profit/r.days):0,'perday',r.ym,ils)}${drillCell(r.cProfit,'cprofit',r.ym,Object.assign({strong:true,pos:true},ils))}</tr>${pfForecastRowHtml(r, true)}`; }).join('')}
+      ${fs.rows.map(r => { const open = r.ym===cur; const quiet = !open && !(r.inc); const mg = kind => (quiet ? null : { kind, inc: r.inc, open }); return `<tr data-ym="${r.ym}" class="${open?'pf-open-row':''}${quiet?' pf-quiet-row':''}"><td><span class="pf-mname">${esc(r.label)}</span>${open?'<span class="pf-miss" title="החודש עוד לא הסתיים, שיעורי הרווח יוצגו כשייסגר">חודש פתוח</span>':''}</td>${drillCell(r.inc,'inc',r.ym,ils)}${drillCell(r.direct,'direct',r.ym,ils)}${drillCell(r.gross,'gross',r.ym,Object.assign({margin:mg('gpct')},ils))}${drillCell(r.gen,'gen',r.ym,ils)}${drillCell(r.fix,'fix',r.ym,ils)}${drillCell(r.opProfit,'opprofit',r.ym,Object.assign({pos:true,margin:mg('opct')},ils))}${drillCell(r.fin,'fin',r.ym,ils)}${drillCell(r.profit,'profit',r.ym,Object.assign({strong:true,pos:true,margin:mg('npct')},ils))}${drillCell(r.days,'days',r.ym,{fmt:'days'})}${drillCell(r.days>0?round2(r.profit/r.days):0,'perday',r.ym,ils)}${drillCell(r.cProfit,'cprofit',r.ym,Object.assign({strong:true,pos:true},ils))}</tr>${pfForecastRowHtml(r, true)}${futureForecastRowHtml(r, true)}`; }).join('')}
       </tbody></table></div>
       <p class="dash-note">סכומים בטבלה מעוגלים לשקל. עלות ישירה: חשבוניות שהוקצו לפרויקט. הוצאות כלליות: שאר החשבוניות התפעוליות (ציוד, רכב וכו׳), בלי מימון. הוצאות קבועות: סעיפי תפעול מההגדרות (שכר, שכירות, ביטוחים…). רווח תפעולי = הכנסות − עלות ישירה − הוצאות כלליות − הוצאות קבועות. מימון: ריבית ועמלות (קטגוריה או סוג «מימון», וסעיף קבוע שסומן מימון) — מתחת לרווח התפעולי. רווח נקי = רווח תפעולי − מימון. שיעור רווח = רווח ÷ הכנסות של אותה תקופה (מוצג «—» כשאין הכנסות). שיעורי החודש הפתוח מוסתרים כי החודש עוד לא התמלא. השיעור השנתי באריחים למעלה הוא עד החודש הקודם בלבד${shortLbl ? ' (' + shortLbl + ')' : ''}, והסכום באריח הוא לכל השנה שנבחרה. ברווח ניהולי עמלת הקמה נפרסת על תקופת ההלוואה, וריבית נפרסת שווה בשווה על החודשים שהחשבונית מכסה (אפשר גם חודשים שקדמו לתאריך החשבונית). חשבונית שסומנה «חודש קודם» (כמו וויזן) נספרת בחודש שלפני תאריך החשבונית; התאריך עצמו לא משתנה.</p>`
     : '<p class="dash-empty">אין נתונים בשנה שנבחרה</p>'}</div>`;
