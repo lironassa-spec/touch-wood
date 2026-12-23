@@ -13465,6 +13465,8 @@ function cfChequesHtml(data) {
 .wh-t td.abs { color:#cbd5e1; }
 .wh-t tfoot td { font-weight:800; background:#f1f5f9; border-top:2px solid #cbd5e1; color:#1a3a2a; }
 .wh-t .wh-day td { border-top:2px solid #e2e8f0; }
+.wh-t tr.wh-grp { display:none; }
+@media (max-width: 480px) { .wh-t tr.wh-grp { display: table-row; } .wh-t tr.wh-grp td { text-align: right; font-weight: 800; color: #1a3a2a; background: #f1f5f9 !important; padding-inline-start: 8px; } }
 .wh-empty { text-align:center; color:#64748b; padding:24px; }
 .wh-status { font-size:12.5px; color:#64748b; margin-top:6px; }
 @media (max-width: 700px) {
@@ -13474,6 +13476,21 @@ function cfChequesHtml(data) {
   .wh-t { font-size:13px; } .wh-t th, .wh-t td { padding:7px 5px; }
   .wh-head h2 { font-size:19px; }
 }
+/* 7.15.0: בטלפון כל העמודות נכנסות לרוחב המסך בלי גלילה אופקית */
+@media (max-width: 480px) {
+  #screen-hours { padding-left: 8px; padding-right: 8px; }
+  .wh-sec { padding: 8px 4px; }
+  .wh-wrap { overflow-x: visible; }
+  .wh-t { width: 100%; table-layout: fixed; font-size: 11.5px; }
+  .wh-t th, .wh-t td { padding: 6px 1px; }
+  .wh-t th { white-space: normal; line-height: 1.2; font-size: 11px; }
+  #wh-days th:first-child, #wh-days td:first-child { width: 23%; }
+  #wh-days th:nth-child(2), #wh-days td:nth-child(2) { width: 8%; }
+  #wh-worker th:first-child, #wh-worker td:first-child { width: 23%; }
+  #wh-worker .wh-wc { display: none; }
+  #wh-worker th:first-child, #wh-worker td:first-child { width: 24%; }
+}
+
 </style>
 <script>
 (function () {
@@ -13488,7 +13505,7 @@ function cfChequesHtml(data) {
   function hm(m) { m = Math.round(m || 0); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
   function mins(a, b) { if (!a || !b) return 0; const [h1, m1] = a.split(':').map(Number), [h2, m2] = b.split(':').map(Number); let x = (h2 * 60 + m2) - (h1 * 60 + m1); if (x < 0) x += 1440; return x; }
   function nis(x) { return Math.round(x).toLocaleString('he-IL') + ' ₪'; }
-  function dmy(iso) { const [y, m, d] = iso.split('-'); return d + '/' + m + '/' + y; }
+  function dmy(iso, short) { const [y, m, d] = iso.split('-'); return (short && window.innerWidth <= 480 ? d + '/' + m : d + '/' + m + '/' + y); }
   function dow(iso) { const [y, m, d] = iso.split('-').map(Number); return DOW[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; }
   function monthLabel(k) { const [y, m] = k.split('-'); return MONTHS_HE[+m - 1] + ' ' + y; }
   function workers() { const w = S.doc && Array.isArray(S.doc.workers) && S.doc.workers.length ? S.doc.workers.slice() : []; const mo = month(); if (mo) (mo.entries || []).forEach(e => { if (!w.includes(e.worker)) w.push(e.worker); }); return w; }
@@ -13551,7 +13568,7 @@ function cfChequesHtml(data) {
         let day = 0;
         const cells = W.map(w => { const es = entries.filter(e => e.date === d && e.worker === w); const m = es.reduce((a, e) => a + mins(e.start, e.end), 0); day += m; return m > 0 ? '<td class="num" title="' + E(es.map(e => e.start + '–' + e.end).join(', ')) + '">' + hm(m) + '</td>' : '<td class="abs">—</td>'; }).join('');
         cum += day;
-        return '<tr><td class="num">' + dmy(d) + '</td><td>' + dow(d) + '</td>' + cells + '<td class="num tot">' + hm(day) + '</td><td class="num cum">' + hm(cum) + '</td></tr>';
+        return '<tr><td class="num">' + dmy(d, true) + '</td><td>' + dow(d) + '</td>' + cells + '<td class="num tot">' + hm(day) + '</td><td class="num cum">' + hm(cum) + '</td></tr>';
       }).join('');
       detail = '<div class="wh-wrap"><table class="wh-t" id="wh-days"><thead><tr><th>תאריך</th><th>יום</th>' + W.map(w => '<th>' + E(w) + '</th>').join('') + '<th>סה"כ יומי</th><th>מצטבר</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td colspan="2" class="t">סה"כ</td>' + W.map(w => '<td class="num">' + hm(per[w].min) + '</td>').join('') + '<td class="num">' + hm(totMin) + '</td><td></td></tr></tfoot></table></div>';
     } else {
@@ -13562,9 +13579,10 @@ function cfChequesHtml(data) {
           .concat((mo.absences || []).filter(a => a.worker === w && !entries.some(e => e.worker === w && e.date === a.date)).map(a => ({ date: a.date, abs: true, m: 0 })));
         items.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
         let cum = 0;
-        items.forEach((it, i) => { cum += it.m; rows += '<tr class="' + (i === 0 ? 'wh-day' : '') + '"><td class="num">' + dmy(it.date) + '</td><td class="t">' + E(w) + '</td>' + (it.abs || it.m <= 0 ? '<td class="abs">—</td><td class="abs">—</td><td class="abs">—</td>' : '<td class="num">' + E(it.start) + '</td><td class="num">' + E(it.end) + '</td><td class="num tot">' + hm(it.m) + '</td>') + '<td class="num cum">' + hm(cum) + '</td></tr>'; });
+        if (items.length) rows += '<tr class="wh-grp"><td colspan="6">' + E(w) + '</td></tr>';
+        items.forEach((it, i) => { cum += it.m; rows += '<tr class="' + (i === 0 ? 'wh-day' : '') + '"><td class="num">' + dmy(it.date, true) + '</td><td class="t wh-wc">' + E(w) + '</td>' + (it.abs || it.m <= 0 ? '<td class="abs">—</td><td class="abs">—</td><td class="abs">—</td>' : '<td class="num">' + E(it.start) + '</td><td class="num">' + E(it.end) + '</td><td class="num tot">' + hm(it.m) + '</td>') + '<td class="num cum">' + hm(cum) + '</td></tr>'; });
       });
-      detail = '<div class="wh-wrap"><table class="wh-t" id="wh-worker"><thead><tr><th>תאריך</th><th class="t">עובד</th><th>התחלה</th><th>סיום</th><th>סה"כ שעות</th><th>מצטבר</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      detail = '<div class="wh-wrap"><table class="wh-t" id="wh-worker"><thead><tr><th>תאריך</th><th class="t wh-wc">עובד</th><th>התחלה</th><th>סיום</th><th>סה"כ שעות</th><th>מצטבר</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
     }
     body.innerHTML = cards + sum + '<div class="wh-sec">' + toggle + detail + '</div>' + (S.status ? '<div class="wh-status">' + E(S.status) + '</div>' : '');
   }
@@ -13572,6 +13590,8 @@ function cfChequesHtml(data) {
   window.whSetView = v => { S.view = v; render(); };
   window.whSetWorker = w => { S.worker = w; render(); };
   window.whReload = () => load();
+  let _whNarrow = window.innerWidth <= 480;
+  window.addEventListener('resize', () => { const n = window.innerWidth <= 480; if (n !== _whNarrow) { _whNarrow = n; if (S.doc) render(); } });
   window.whSetRate = async function (val) {
     const r = Number(val);
     if (!isFinite(r) || r < 0) { render(); return; }
