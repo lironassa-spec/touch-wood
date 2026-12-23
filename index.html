@@ -268,6 +268,14 @@ textarea { resize: vertical; min-height: 80px; }
 .items-table select.exec-month { border: 1.5px solid #e2e8f0; border-radius: 6px; padding: 3px 6px; font-size: 12px; background: #fff; max-width: 150px; font-family: inherit; }
 .items-table select.exec-month.has-month { border-color: #b91c1c; color: #b91c1c; font-weight: 600; background: #fff7f7; }
 @media (max-width: 700px) { #screen-edit.order-mode .exec-month-wrap { flex-wrap: wrap; gap: 2px 5px; } .items-table select.exec-month { min-width: 112px; max-width: 100%; } }
+.exec-stages-wrap { display: none; }
+#screen-edit.order-mode .exec-stages-wrap { display: block; margin-top: 3px; }
+.exec-stages-btn { border: 1px dashed #cbd5e1; background: #fff; color: #475569; border-radius: 6px; padding: 2px 7px; font-size: 11px; cursor: pointer; font-family: inherit; max-width: 100%; white-space: normal; text-align: right; }
+.exec-stages-btn.has-stages { border: 1px solid #b91c1c; color: #b91c1c; font-weight: 600; background: #fff7f7; }
+.ist-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+.ist-row label { font-size: 12px; color: #64748b; }
+.ist-row input.ist-pct { width: 70px; border: 1.5px solid #e2e8f0; border-radius: 6px; padding: 6px; font-size: 14px; }
+.ist-row select.ist-month { border: 1.5px solid #e2e8f0; border-radius: 6px; padding: 6px; font-size: 13px; background: #fff; font-family: inherit; }
 .fc-split-note { display: block; font-size: 11px; color: #b91c1c; margin-top: 2px; }
 @media (max-width: 700px) { .drill-note-row .fc-split-note { position: sticky; right: 0; max-width: calc(100vw - 64px); white-space: normal; } }
 .col-area { width: 100px; }
@@ -1961,6 +1969,25 @@ text.sm-val.neg { fill: #b91c1c; }
   </div>
 </div>
 
+<!-- 7.11.0: פיצול סעיף לשלבי ביצוע (פנימי) -->
+<div class="modal-overlay" id="modal-item-stages" onclick="if(event.target===this)closeModal('modal-item-stages')">
+  <div class="modal" style="max-width:460px">
+    <h3 id="ist-title">פיצול לשלבים</h3>
+    <p style="font-size:13px;color:#64748b;margin:0 0 8px">פנימי בלבד, לתחזית סוף חודש. לא מופיע במסמך ללקוח. כל שלב: אחוז מהסעיף וחודש ביצוע. סכום האחוזים חייב להיות 100%.</p>
+    <div id="ist-rows"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn btn-outline btn-sm" onclick="istAddRow();istUpdateSum()">➕ הוסף שלב</button>
+      <b id="ist-sum" style="font-size:13px"></b>
+    </div>
+    <div class="modal-actions" style="justify-content:space-between">
+      <button type="button" class="btn btn-outline" style="color:#b91c1c" onclick="istClear()">בטל פיצול</button>
+      <span style="display:flex;gap:10px">
+        <button type="button" class="btn btn-outline" onclick="closeModal('modal-item-stages')">סגור</button>
+        <button type="button" class="btn btn-gold" onclick="istSave()">שמור שלבים</button>
+      </span>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="modal-dash-drill" onclick="if(event.target===this)closeModal('modal-dash-drill')">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dash-drill-title">
     <h3 id="dash-drill-title">פירוט</h3>
@@ -2018,6 +2045,14 @@ text.sm-val.neg { fill: #b91c1c; }
           <small id="exp-pt-stock-prev" style="display:block;color:#64748b;margin-top:4px"></small>
         </div>
         <div style="margin-top:6px"><button type="button" class="btn btn-outline btn-sm" onclick="stockOpenFromEdit(expEditId)">📋 פריטים, שריון ותנועות</button></div></div>
+      <div class="form-group full" id="exp-ms-wrap">
+        <label style="display:flex;align-items:center;gap:8px;font-weight:500"><input type="checkbox" id="exp-ms-on" style="width:auto" onchange="expMsToggle()"> חלוקה פנימית בין חודשים (לרווחיות החודשית)</label>
+        <div id="exp-ms-body" style="display:none;margin-top:6px">
+          <small style="display:block;color:#64748b;margin-bottom:4px">חלק מהחשבונית נספר בחודש אחד וחלק בחודש אחר. לא משנה את החשבונית עצמה. חל רק על סוג חשבונאי «שוטף».</small>
+          <div id="exp-ms-rows"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-outline btn-sm" onclick="expMsAddRow()">➕ הוסף חודש</button><b id="exp-ms-sum" style="font-size:12px"></b></div>
+        </div>
+      </div>
       <div class="form-group full"><label>קבלה מצולמת (לא חובה)</label>
         <input type="file" id="exp-f-photo" accept="image/*" capture="environment" onchange="expPhotoPicked(this)">
         <img id="exp-photo-prev" class="exp-photo-prev" alt="">
@@ -2328,7 +2363,7 @@ text.sm-val.neg { fill: #b91c1c; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.10.0';
+  window.TW_APP_VERSION = '7.11.0';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -3049,7 +3084,7 @@ function profitModeNoteHtml() {
 function expPnlLines(e, mode) {
   const base = expFinanceMonthOf(e), n = expNet(e), cur = today().slice(0, 7);
   const t = (mode === 'inv' || !pnlMgmtOn() && mode !== 'mgmt') ? 'cur' : expPType(e);
-  if (t === 'cur') return [{ e: e, ym: base, net: n, direct: isDirectExp(e), lk: isFinExp(e) ? 'fin' : '', note: isFinExp(e) ? (isFinCat(e) ? (e.assign && e.assign.cat) : 'מימון') : '' }];
+  if (t === 'cur') return expMonthSplitLines(e, [{ e: e, ym: base, net: n, direct: isDirectExp(e), lk: isFinExp(e) ? 'fin' : '', note: isFinExp(e) ? (isFinCat(e) ? (e.assign && e.assign.cat) : 'מימון') : '' }], t)
   const out = [];
   if (t === 'stock') {
     if (expStockIsReserved(e)) {
@@ -4477,6 +4512,7 @@ function addItemRow(item) {
     <td class="col-title">
       <input type="text" class="ac-input" value="${esc(item?.title||'')}" placeholder="${isCredit?'זיכוי: על מה? (הסבר ללקוח)':'בחר או הקלד תיאור...'}" autocomplete="off">
       <div class="exec-month-wrap" title="פנימי: לתחזית סוף חודש בלבד. לא מופיע במסמך ללקוח"><label>חודש ביצוע</label><select class="exec-month${execMonthOf(item && item.execMonth) ? ' has-month' : ''}" aria-label="חודש ביצוע" onchange="this.classList.toggle('has-month', !!this.value)">${execMonthOptionsHtml(item && item.execMonth)}</select></div>
+      ${execStagesBtnHtml(item)}
     </td>
     <td class="col-detail" style="cursor:pointer" onclick="openDetailPopup(this)">
       <input type="hidden" class="detail-input" value="${esc(item?.detail||'')}">
@@ -4487,6 +4523,7 @@ function addItemRow(item) {
     <td class="col-total"><span class="row-total${lt<0?' neg':''}">${item?.area&&item?.price?fmt(lt):'₪0.00'}</span></td>
     <td class="col-action"><div class="row-acts"><button type="button" class="btn btn-sm row-mv row-up" title="הזז למעלה" aria-label="הזז שורה למעלה" onclick="moveRow(this,-1)">▲</button><button type="button" class="btn btn-sm row-mv row-down" title="הזז למטה" aria-label="הזז שורה למטה" onclick="moveRow(this,1)">▼</button><button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;padding:5px 8px" title="מחק שורה" onclick="removeRow(this)">✕</button></div></td>
   `;
+  if (execStagesOf(item)) tr.dataset.execStages = JSON.stringify(execStagesOf(item));
   document.getElementById('items-tbody').appendChild(tr);
   reindexRows();
   initAC(tr.querySelector('.ac-input'), null, tr.querySelector('.detail-input'));
@@ -4828,6 +4865,7 @@ function readItemsAndTotals() {
       if (tr.dataset.later) row.later = true; // הכנסה נוספת: סימון פנימי, פטורה ממע"מ
       const emSel = tr.querySelector('select.exec-month'); const em = emSel ? emSel.value : '';
       if (/^\d{4}-\d{2}$/.test(em)) row.execMonth = em; // 7.10.0: חודש ביצוע של הסעיף (פנימי)
+      try { const stg = execStagesOf({ execStages: JSON.parse(tr.dataset.execStages || 'null') }); if (stg) row.execStages = stg; } catch (e) {} // 7.11.0: שלבי ביצוע (פנימי)
       items.push(row);
     }
   });
@@ -6067,6 +6105,7 @@ function jobTable(jobs) {
   };
 }
 function invProjectLabel(e) {
+  if (e._lk === 'msplit') return e._lnote || 'חלוקה בין חודשים';
   if (e._lk) return (e._lk === 'stock' ? 'מלאי' : e._lk === 'equip' ? 'ציוד כללי' : e._lk === 'fin' ? 'מימון' : 'רכוש קבוע') + ' · ' + (e._lnote || '');
   if (!e.assign) { const t = expTypedBucket(e); return t ? (EXP_PTYPE_LABEL[t] || t) : 'ללא שיוך'; }
   if (e.assign.kind === 'general') return 'כללית · ' + (e.assign.cat || 'אחר');
@@ -6109,6 +6148,148 @@ function fcMonthEndOf(ym) { const y = +ym.slice(0,4), m = +ym.slice(5,7); return
 // מועד ביצוע מתוכנן של הזמנה פתוחה: תחילת/סיום עבודה אם הוזנו; אחרת אין מועד
 function fcOrderSchedOf(q) { return (typeof execDateOf === 'function' ? execDateOf(q) : '') || ''; }
 function fcOrderDateOf(q) { return ((q && q.order && q.order.date) || (q && q.date) || ''); }
+
+// ===== 7.11.0: חלוקה פנימית אופציונלית של סעיף לשלבי ביצוע (item.execStages = [{ pct, month:'YYYY-MM' }], סכום האחוזים 100). לא מופיע ללקוח =====
+function execStagesOf(it) {
+  const arr = it && !it.isSection && Array.isArray(it.execStages) ? it.execStages : null;
+  if (!arr || arr.length < 2) return null;
+  const out = arr.map(s => ({ pct: Number(s && s.pct) || 0, month: execMonthOf(s && s.month) }));
+  if (out.some(s => !(s.pct > 0) || !s.month)) return null;
+  const sum = out.reduce((t, s) => t + s.pct, 0);
+  if (Math.abs(sum - 100) > 0.01) return null;
+  return out;
+}
+function execStagesLabel(st) { return st.map(s => fmtQty(s.pct) + '% ' + expMonthLabel(s.month)).join(' · '); }
+function execStagesBtnHtml(item) {
+  const st = execStagesOf(item);
+  return '<div class="exec-stages-wrap" title="פנימי: חלוקת הסעיף לשלבי ביצוע לתחזית סוף חודש. לא מופיע במסמך ללקוח"><button type="button" class="exec-stages-btn' + (st ? ' has-stages' : '') + '" onclick="openItemStages(this)">' + (st ? 'שלבים: ' + esc(execStagesLabel(st)) : 'פיצול לשלבים') + '</button></div>';
+}
+function execStagesRefreshBtn(tr) {
+  const btn = tr && tr.querySelector('.exec-stages-btn'); if (!btn) return;
+  let st = null; try { st = execStagesOf({ execStages: JSON.parse(tr.dataset.execStages || 'null') }); } catch (e) {}
+  btn.classList.toggle('has-stages', !!st);
+  btn.textContent = st ? 'שלבים: ' + execStagesLabel(st) : 'פיצול לשלבים';
+}
+let _stagesTr = null;
+function openItemStages(btn) {
+  const tr = btn.closest('tr'); if (!tr) return;
+  _stagesTr = tr;
+  let st = null; try { st = JSON.parse(tr.dataset.execStages || 'null'); } catch (e) {}
+  const title = (tr.querySelector('.ac-input') || {}).value || '';
+  document.getElementById('ist-title').textContent = 'פיצול לשלבים' + (title ? ': ' + title : '');
+  const box = document.getElementById('ist-rows');
+  box.innerHTML = '';
+  if (Array.isArray(st) && st.length) st.forEach(s => istAddRow(s));
+  else { istAddRow({ pct: 50 }); istAddRow({ pct: 50 }); }
+  istUpdateSum();
+  openModal('modal-item-stages');
+}
+function istAddRow(s) {
+  s = s || {};
+  const div = document.createElement('div');
+  div.className = 'ist-row';
+  div.innerHTML = '<label>אחוז מהסעיף</label><input type="number" class="ist-pct" min="0" max="100" step="any" inputmode="decimal" value="' + (s.pct !== undefined && s.pct !== null ? esc(String(s.pct)) : '') + '" oninput="istUpdateSum()"><span>%</span>'
+    + '<label>חודש ביצוע</label><select class="ist-month">' + execMonthOptionsHtml(s.month).replace('>לפי מועד ההזמנה<', '>בחרו חודש<') + '</select>'
+    + '<button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;padding:5px 8px" title="מחק שלב" onclick="this.closest(\'.ist-row\').remove();istUpdateSum()">✕</button>';
+  document.getElementById('ist-rows').appendChild(div);
+}
+function istReadRows() {
+  return [...document.querySelectorAll('#ist-rows .ist-row')].map(r => ({ pct: parseFloat(r.querySelector('.ist-pct').value) || 0, month: r.querySelector('.ist-month').value || '' }));
+}
+function istUpdateSum() {
+  const rows = istReadRows(), sum = round2(rows.reduce((t, s) => t + s.pct, 0));
+  const el = document.getElementById('ist-sum');
+  el.textContent = 'סה"כ: ' + fmtQty(sum) + '%' + (Math.abs(sum - 100) > 0.01 ? ' (צריך 100%)' : ' ✓');
+  el.style.color = Math.abs(sum - 100) > 0.01 ? '#b91c1c' : '#047857';
+}
+function istSave() {
+  const rows = istReadRows();
+  if (rows.length < 2) { toast('צריך לפחות שני שלבים'); return; }
+  if (rows.some(s => !(s.pct > 0))) { toast('בכל שלב צריך אחוז גדול מאפס'); return; }
+  if (rows.some(s => !/^\d{4}-\d{2}$/.test(s.month))) { toast('בכל שלב צריך לבחור חודש ביצוע'); return; }
+  const sum = round2(rows.reduce((t, s) => t + s.pct, 0));
+  if (Math.abs(sum - 100) > 0.01) { toast('סכום האחוזים צריך להיות 100% (כרגע ' + fmtQty(sum) + '%)'); return; }
+  if (_stagesTr) { _stagesTr.dataset.execStages = JSON.stringify(rows.map(s => ({ pct: s.pct, month: s.month }))); execStagesRefreshBtn(_stagesTr); }
+  closeModal('modal-item-stages');
+}
+function istClear() {
+  if (_stagesTr) { delete _stagesTr.dataset.execStages; execStagesRefreshBtn(_stagesTr); }
+  closeModal('modal-item-stages');
+}
+
+// ===== 7.11.0: חלוקה פנימית אופציונלית של חשבונית ספק בין חודשים (e.monthSplit = [{ month:'YYYY-MM', pct }]). רק לחשבונית שוטפת =====
+function expMonthSplitOf(e) {
+  const arr = e && Array.isArray(e.monthSplit) ? e.monthSplit : null;
+  if (!arr || arr.length < 2) return null;
+  const out = arr.map(s => ({ pct: Number(s && s.pct) || 0, month: execMonthOf(s && s.month) }));
+  if (out.some(s => !(s.pct > 0) || !s.month)) return null;
+  if (Math.abs(out.reduce((t, s) => t + s.pct, 0) - 100) > 0.01) return null;
+  return out;
+}
+function expMonthSplitLines(e, lines, t) {
+  if (t !== 'cur' || !lines || lines.length !== 1) return lines;
+  const sp = expMonthSplitOf(e); if (!sp) return lines;
+  const L0 = lines[0], n = L0.net; let acc = 0;
+  return sp.map((s, k) => {
+    const amt = (k === sp.length - 1) ? round2(n - acc) : round2(n * s.pct / 100); acc = round2(acc + amt);
+    return Object.assign({}, L0, { ym: s.month, net: amt, lk: 'msplit', note: 'חלוקה בין חודשים ' + fmtQty(s.pct) + '%' });
+  });
+}
+function expMsRender(e) {
+  const box = document.getElementById('exp-ms-rows'); if (!box) return;
+  box.innerHTML = '';
+  const sp = e && Array.isArray(e.monthSplit) ? e.monthSplit : null;
+  document.getElementById('exp-ms-on').checked = !!(sp && sp.length);
+  if (sp && sp.length) sp.forEach(s => expMsAddRow(s));
+  expMsToggle();
+}
+function expMsToggle() {
+  const on = document.getElementById('exp-ms-on').checked;
+  document.getElementById('exp-ms-body').style.display = on ? '' : 'none';
+  const box = document.getElementById('exp-ms-rows');
+  if (on && !box.children.length) {
+    const base = (document.getElementById('exp-f-date').value || today()).slice(0, 7);
+    expMsAddRow({ pct: 50, month: base }); expMsAddRow({ pct: 50, month: addYm(base, 1) });
+  }
+  expMsUpdate();
+}
+function expMsAddRow(s) {
+  s = s || {};
+  const div = document.createElement('div');
+  div.className = 'ist-row';
+  div.innerHTML = '<label>אחוז</label><input type="number" class="ist-pct" min="0" max="100" step="any" inputmode="decimal" value="' + (s.pct !== undefined && s.pct !== null ? esc(String(s.pct)) : '') + '" oninput="expMsUpdate()"><span>%</span>'
+    + '<label>חודש</label><select class="ist-month" onchange="expMsUpdate()">' + execMonthOptionsHtml(s.month).replace('>לפי מועד ההזמנה<', '>בחרו חודש<') + '</select>'
+    + '<button type="button" class="btn btn-sm" style="background:#fee2e2;color:#b91c1c;padding:5px 8px" title="מחק חלק" onclick="this.closest(\'.ist-row\').remove();expMsUpdate()">✕</button>';
+  document.getElementById('exp-ms-rows').appendChild(div);
+  expMsUpdate();
+}
+function expMsRead() {
+  if (!document.getElementById('exp-ms-on').checked) return { on: false, rows: [] };
+  return { on: true, rows: [...document.querySelectorAll('#exp-ms-rows .ist-row')].map(r => ({ pct: parseFloat(r.querySelector('.ist-pct').value) || 0, month: r.querySelector('.ist-month').value || '' })) };
+}
+function expMsUpdate() {
+  const r = expMsRead(), el = document.getElementById('exp-ms-sum'); if (!el) return;
+  if (!r.on) { el.textContent = ''; return; }
+  const sum = round2(r.rows.reduce((t, s) => t + s.pct, 0));
+  const net = (typeof expFormNet === 'function') ? expFormNet() : 0;
+  const pt = (document.getElementById('exp-f-ptype') || {}).value || 'cur';
+  let txt = 'סה"כ: ' + fmtQty(sum) + '%' + (Math.abs(sum - 100) > 0.01 ? ' (צריך 100%)' : ' ✓');
+  if (net && Math.abs(sum - 100) <= 0.01) txt += ' · ' + r.rows.map(s => expMonthLabel(s.month) + ' ' + fmtS(round2(net * s.pct / 100))).join(' · ') + ' (לפני מע"מ)';
+  if (pt !== 'cur') txt += ' · החלוקה חלה רק על סוג חשבונאי «שוטף»';
+  el.textContent = txt;
+  el.style.color = Math.abs(sum - 100) > 0.01 ? '#b91c1c' : '#047857';
+}
+// מחזיר undefined = לא לשנות, null = לבטל, מערך = חלוקה. false = שגיאה (לא לשמור)
+function expMsReadForSave() {
+  const r = expMsRead();
+  if (!r.on) return null;
+  if (r.rows.length < 2) { toast('בחלוקה בין חודשים צריך לפחות שני חלקים'); return false; }
+  if (r.rows.some(s => !(s.pct > 0))) { toast('בכל חלק של החלוקה בין חודשים צריך אחוז גדול מאפס'); return false; }
+  if (r.rows.some(s => !/^\d{4}-\d{2}$/.test(s.month))) { toast('בכל חלק של החלוקה בין חודשים צריך לבחור חודש'); return false; }
+  const sum = round2(r.rows.reduce((t, s) => t + s.pct, 0));
+  if (Math.abs(sum - 100) > 0.01) { toast('סכום האחוזים בחלוקה בין חודשים צריך להיות 100% (כרגע ' + fmtQty(sum) + '%)'); return false; }
+  return r.rows.map(s => ({ month: s.month, pct: s.pct }));
+}
 // ===== 7.10.0: חודש ביצוע לכל סעיף (item.execMonth = 'YYYY-MM', פנימי, לא מופיע במסמך ללקוח) =====
 function execMonthOf(v) { const m = /^(\d{4}-\d{2})/.exec(String(v || '')); return m ? m[1] : ''; }
 function execMonthOptionsHtml(cur) {
@@ -6124,7 +6305,7 @@ function execMonthOptionsHtml(cur) {
 }
 function fcItemMarkOf(it) { return (it && !it.isSection) ? execMonthOf(it.execMonth) : ''; }
 function fcOrderHasItemMarks(q) {
-  if (orderItemsOf(q).some(it => fcItemMarkOf(it))) return true;
+  if (orderItemsOf(q).some(it => fcItemMarkOf(it) || execStagesOf(it))) return true;
   return additionLinesOf(q).some(l => l && l.type !== 'qty' && execMonthOf(l.execMonth));
 }
 // חלוקת ההכנסה נטו של הזמנה פתוחה לפי חודש הביצוע של כל סעיף.
@@ -6148,6 +6329,11 @@ function fcOrderSplitOf(q, ym) {
   const parts = [];
   lines.forEach((it, i) => {
     const net = Math.abs(sumGross) > 1e-9 ? gross[i] * linesNet / sumGross : 0;
+    const stg = execStagesOf(it);
+    if (stg) { // 7.11.0: סעיף שפוצל לשלבים — כל שלב לפי החודש שלו
+      stg.forEach(s => parts.push({ title: it.title || '', net: net * s.pct / 100, month: s.month, own: true, inc: !later(s.month), stage: s.pct }));
+      return;
+    }
     const own = fcItemMarkOf(it);
     const eff = own || sched;
     parts.push({ title: it.title || '', net, month: execMonthOf(eff), own: !!own, inc: !later(eff) });
@@ -6155,7 +6341,11 @@ function fcOrderSplitOf(q, ym) {
   additionLinesOf(q).forEach(l => {
     if (!l) return;
     let own = '';
-    if (l.type === 'qty') { const ref = resolveOrderItem(q, l); own = fcItemMarkOf(ref); }
+    if (l.type === 'qty') {
+      const ref = resolveOrderItem(q, l); own = fcItemMarkOf(ref);
+      const rst = execStagesOf(ref);
+      if (rst) { rst.forEach(s => parts.push({ title: l.title || '', net: lineAmount(l) * s.pct / 100, month: s.month, own: true, inc: !later(s.month), addition: true, stage: s.pct })); return; }
+    }
     else own = execMonthOf(l.execMonth);
     const eff = own || sched;
     parts.push({ title: l.title || '', net: lineAmount(l), month: execMonthOf(eff), own: !!own, inc: !later(eff), addition: true });
@@ -6168,7 +6358,8 @@ function fcOrderSplitOf(q, ym) {
   else included = later(sched) ? 0 : full;
   const deferred = round2(full - included);
   const isSplit = parts.some(p => p.inc) && parts.some(p => !p.inc);
-  return { split: isSplit, excludedWhole: !parts.some(p => p.inc), full, included, deferred, parts };
+  const hasStages = parts.some(p => p.stage);
+  return { split: isSplit, hasStages, excludedWhole: !parts.some(p => p.inc), full, included, deferred, parts };
 }
 function openOrdersForForecast(ym) {
   const inc = [], exc = [];
@@ -6177,13 +6368,13 @@ function openOrdersForForecast(ym) {
     const sched = fcOrderSchedOf(q);
     const S = fcOrderSplitOf(q, ym);
     const net = round2(incomeNetOf(q));
-    if (S.excludedWhole) { exc.push({ q, sched, net, full: S.full, split: S.split ? S : null }); return; }
+    if (S.excludedWhole) { exc.push({ q, sched, net, full: S.full, split: (S.split || S.hasStages) ? S : null }); return; }
     if (S.split) {
       inc.push({ q, sched, net: S.included, full: S.full, split: S });
       if (Math.abs(S.deferred) > 0.004) exc.push({ q, sched, net: S.deferred, full: S.full, split: S, partial: true });
       return;
     }
-    inc.push({ q, sched, net, full: S.full, split: null });
+    inc.push({ q, sched, net, full: S.full, split: S.hasStages ? S : null });
   });
   const byDate = (a, b) => (fcOrderDateOf(a.q) || '').localeCompare(fcOrderDateOf(b.q) || '') || String(a.q.number || '').localeCompare(String(b.q.number || ''));
   inc.sort(byDate); exc.sort(byDate);
@@ -6225,7 +6416,8 @@ function openMonthForecastDrill() {
     if (!x.split) return '';
     const S = x.split;
     const months = [...new Set(S.parts.filter(p => !p.inc && p.month).map(p => p.month))].sort().map(expMonthLabel).join(', ');
-    return `<span class="fc-split-note">הזמנה מפוצלת לפי סעיפים · סה"כ ההזמנה ${fmtS(S.full)} · נכלל החודש ${fmtS(S.included)} · נדחה ${fmtS(S.deferred)}${months ? ' (נדחה ל: ' + esc(months) + ')' : ''}</span>`;
+    const stageTxt = S.parts.filter(p => p.stage).map(p => esc(p.title) + ' ' + fmtQty(p.stage) + '% ' + esc(expMonthLabel(p.month)) + ' ' + fmtS(round2(p.net)) + (p.inc ? ' (נכלל)' : ' (נדחה)')).join(' · ');
+    return (stageTxt ? `<span class="fc-split-note">שלבי ביצוע: ${stageTxt}</span>` : '') + `<span class="fc-split-note">הזמנה מפוצלת לפי סעיפים · סה"כ ההזמנה ${fmtS(S.full)} · נכלל החודש ${fmtS(S.included)} · נדחה ${fmtS(S.deferred)}${months ? ' (נדחה ל: ' + esc(months) + ')' : ''}</span>`;
   };
   const rowOf = x => dRow(x.net, [esc(x.q.number || ''), `<b>${esc(payClientName(x.q))}</b>`, fmtDate(fcOrderDateOf(x.q)) || '—', x.sched ? fmtDate(x.sched) : (x.split ? 'לפי סעיפים' : 'לא נקבע'), fmtS(x.net) + (x.split ? `<small style="display:block;color:#64748b">מתוך ${fmtS(x.full)}</small>` : '')], `<button type="button" class="btn btn-outline btn-sm" onclick="dashDrillOpenQuote('${esc(x.q.id)}')">פתיחה</button>`);
   const rowsWithNotes = arr => arr.reduce((acc, x) => { acc.push(rowOf(x)); if (x.split) acc.push(dNoteRow(splitNote(x))); return acc; }, []);
@@ -11332,6 +11524,7 @@ function expOpenEdit(id, photo) {
   document.getElementById('exp-f-pcat').value = (e && e.assign && e.assign.kind === 'project' && e.assign.cat) || 'חומרים';
   expAssignChanged();
   expPtypeInit(e);
+  expMsRender(e);
   document.getElementById('exp-btn-del').style.display = e ? '' : 'none';
   const inv = document.getElementById('exp-invoice-link');
   if (inv) inv.innerHTML = e && expInvoiceHref(e) ? expInvoiceLink(e, '📄 פתח חשבונית בחשבון דרייב של החברה', 'btn btn-outline', '') : '';
@@ -11515,12 +11708,14 @@ async function expSaveModal() {
   const sel = document.getElementById('exp-f-assign').value;
   const ptv = expPtypeRead(expNet(Object.assign({ total, vat, supplier, note: document.getElementById('exp-f-note').value }, expFormVatFlags())));
   if (!ptv) return;
+  const msv = expMsReadForSave(); if (msv === false) return;
   let e = expEditId ? expenses.find(x => x.id === expEditId) : null;
   const isNew = !e;
   if (isNew) { e = { id: genId() + Math.random().toString(36).slice(2,4), source: expPhotoBlob ? 'photo' : 'manual', createdAt: Date.now(), status:'pending', assign:null, pdfUrl:'' }; expenses.push(e); }
   if (dup && dup.deleted) { expenses.splice(expenses.indexOf(dup), 1); }
   Object.assign(e, { key, supplier, date, number, total, vat, isCredit: credit, note: document.getElementById('exp-f-note').value.trim() });
   expPtypeApply(e, ptv);
+  if (msv) e.monthSplit = msv; else delete e.monthSplit; // 7.11.0
   if (sel.startsWith('g:')) { e.assign = { kind:'general', cat: sel.slice(2) }; e.status = 'assigned'; e.assignedAt = Date.now(); delete e.auto; expLearnRule(e); }
   else if (sel.startsWith('p:')) { delete e.auto; e.assign = { kind:'project', cat: document.getElementById('exp-f-pcat').value, parts:[{ number: sel.slice(2), amount: total }] }; e.status = 'assigned'; e.assignedAt = Date.now(); }
   else if (!sel) { if (e.status === 'ignored') { /* נשארת מתעלמת */ } else if (e.assign && e.assign.parts && e.assign.parts.length > 1 && e.status === 'assigned') { /* פיצול קיים נשמר */ } else { e.assign = null; e.status = 'pending'; } }
