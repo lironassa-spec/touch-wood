@@ -1010,6 +1010,7 @@ text.sm-val.neg { fill: #b91c1c; }
       <button class="btn btn-outline btn-sm" id="btn-nav-payments" data-route="/payments" title="Ctrl + לחיצה: בחלון נפרד" onclick="showPayments()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">📊 לוח בקרה</button>
       <button class="btn btn-outline btn-sm" id="btn-nav-cashflow" data-route="/cashflow" title="Ctrl + לחיצה: בחלון נפרד" onclick="showCashflow()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">💧 תזרים</button>
       <button class="btn btn-outline btn-sm" id="btn-nav-expenses" data-route="/expenses" title="Ctrl + לחיצה: בחלון נפרד" onclick="showExpenses()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">🧾 הוצאות<span class="exp-badge" id="exp-nav-badge" style="display:none"></span></button>
+      <button class="btn btn-outline btn-sm" id="btn-nav-hours" data-route="/hours" title="Ctrl + לחיצה: בחלון נפרד" onclick="showWorkerHours()" style="color:white;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">👷 שעות עובדים</button>
       <button class="btn btn-gold btn-sm" data-route="/settings" title="Ctrl + לחיצה: בחלון נפרד" onclick="showSettings()">⚙ הגדרות</button>
     </div>
   </header>
@@ -1777,6 +1778,17 @@ text.sm-val.neg { fill: #b91c1c; }
       <button class="btn btn-gold" onclick="saveSettings()">💾 שמור הגדרות</button>
     </div>
   </div>
+<div class="screen main" id="screen-hours">
+  <div class="wh-head">
+    <h2>👷 שעות עובדים</h2>
+    <div class="wh-tools">
+      <label class="wh-sel">חודש: <select id="wh-month" onchange="whSetMonth(this.value)"></select></label>
+      <span class="wh-rate">תעריף לשעה לפני מע"מ: <input type="number" id="wh-rate" min="0" step="0.5" inputmode="decimal" onchange="whSetRate(this.value)"> ₪</span>
+      <button type="button" class="btn btn-outline btn-sm" onclick="whReload(true)">🔄 רענן</button>
+    </div>
+  </div>
+  <div id="wh-body"><div class="wh-empty">טוען…</div></div>
+</div>
   </div><!-- /scroll-area -->
 </div>
 
@@ -2364,7 +2376,7 @@ text.sm-val.neg { fill: #b91c1c; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.14.0';
+  window.TW_APP_VERSION = '7.15.0';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -4108,6 +4120,7 @@ function addFcRow(item) {
   const tr = document.createElement('tr');
   if (it.id) tr.dataset.id = it.id;
   if (it.crew) tr.dataset.crew = '1';
+  if (it.skipMonths && it.skipMonths.length) tr.dataset.skipMonths = it.skipMonths.join(','); // 7.15.0
   tr.innerHTML = `
     <td><input type="text" class="fc-label" value="${esc(it.label)}" placeholder="תיאור הוצאה..."></td>
     <td><input type="text" class="fc-cat" list="fc-cats" value="${esc(it.cat||'')}" placeholder="קטגוריה"></td>
@@ -4128,7 +4141,7 @@ function fcReadRow(tr) {
   const v = c => (tr.querySelector('.'+c)||{}).value || '';
   const amt = parseFloat(v('fc-amount'));
   return fcNormItem({ id: tr.dataset.id || '', label: v('fc-label').trim(), cat: v('fc-cat').trim(), amount: isFinite(amt) ? amt : 0, per: v('fc-per')==='year' ? 'year' : 'month',
-    inclVat: !!(tr.querySelector('.fc-vat')||{}).checked, from: v('fc-from'), to: v('fc-to'), match: v('fc-match').trim(), lagMonth: !!(tr.querySelector('.fc-lag')||{}).checked, financing: !!(tr.querySelector('.fc-fin')||{}).checked, crew: tr.dataset.crew === '1' });
+    inclVat: !!(tr.querySelector('.fc-vat')||{}).checked, from: v('fc-from'), to: v('fc-to'), match: v('fc-match').trim(), lagMonth: !!(tr.querySelector('.fc-lag')||{}).checked, financing: !!(tr.querySelector('.fc-fin')||{}).checked, crew: tr.dataset.crew === '1', skipMonths: (tr.dataset.skipMonths || '').split(',').filter(Boolean) });
 }
 function calcFcSummary() {
   const ym = today().slice(0,7);
@@ -8961,7 +8974,8 @@ function fcNormItem(i) {
     : String(i.match||'').split(/[,،;|\n]/).map(s => s.trim()).filter(Boolean);
   return { id: i.id || '', label: String(i.label||''), cat: String(i.cat||''), amount: hasAmt ? (Number(i.amount)||0) : (Number(i.monthly)||0),
     per: i.per === 'year' ? 'year' : 'month', inclVat: !!i.inclVat, from: /^\d{4}-\d{2}$/.test(i.from||'') ? i.from : '', to: /^\d{4}-\d{2}$/.test(i.to||'') ? i.to : '',
-    match: suppliers.join(', '), suppliers, lagMonth: !!i.lagMonth, financing: !!i.financing, crew: !!i.crew };
+    match: suppliers.join(', '), suppliers, lagMonth: !!i.lagMonth, financing: !!i.financing, crew: !!i.crew,
+    skipMonths: Array.isArray(i.skipMonths) ? i.skipMonths.filter(x => /^\d{4}-\d{2}$/.test(x)) : [] }; // 7.15.0: חודשים שבהם הסעיף לא נספר (פטור)
 }
 function fcItems() { return (FIXED_COSTS.items||[]).map(fcNormItem).filter(i => i.label.trim()); }
 function fcDays() { const d = parseFloat(FIXED_COSTS.workingDaysPerMonth); return d > 0 ? d : 26; }
@@ -9030,8 +9044,9 @@ function fcForMonth(ym) {
   const rows = fcItems().filter(i => fcActiveIn(i, ym)).map(i => {
     const invs = fcMatchingInvoices(i, ym);
     const spread = (i.per === 'year' && invs.length > 0);
-    const counted = !invs.length ? fcNetMonthly(i) : (spread ? fcSpreadMonthly(invs) : fcInvoiceNet(invs));
-    return { item: i, net: fcNetMonthly(i), replaced: invs[0] || null, invoices: invs, counted, spread };
+    const skipped = (i.skipMonths || []).indexOf(ym) >= 0; // 7.15.0: פטור לחודש מסוים — הסעיף (וגם חשבונית שמחליפה אותו) לא נספר
+    const counted = skipped ? 0 : (!invs.length ? fcNetMonthly(i) : (spread ? fcSpreadMonthly(invs) : fcInvoiceNet(invs)));
+    return { item: i, net: fcNetMonthly(i), replaced: invs[0] || null, invoices: invs, counted, spread, skipped };
   });
   const op = rows.filter(r => !fcItemIsFin(r.item)), fn = rows.filter(r => fcItemIsFin(r.item));
   return { rows, opRows: op, finRows: fn, total: round2(op.reduce((t,r) => t + r.counted, 0)), finTotal: round2(fn.reduce((t,r) => t + r.counted, 0)), standard: round2(op.reduce((t,r) => t + r.net, 0)) };
@@ -13415,6 +13430,176 @@ function cfChequesHtml(data) {
 
 
 </script>
+<!-- ===== 7.15.0: שעות עובדים (Thai workers hours) ===== -->
+<style>
+.wh-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+.wh-head h2 { font-size:22px; font-weight:700; color:#1a3a2a; margin:0; }
+.wh-tools { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.wh-sel { display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid #cbd5e1; border-radius:10px; padding:5px 10px; font-weight:600; color:#1a3a2a; }
+.wh-sel select { border:0; background:transparent; font:inherit; font-weight:700; color:#1a3a2a; outline:none; }
+.wh-rate { display:inline-flex; align-items:center; gap:6px; background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:5px 10px; font-weight:600; color:#78350f; }
+.wh-rate input { width:64px; border:1px solid #fcd34d; border-radius:6px; padding:3px 6px; font:inherit; font-weight:700; text-align:center; background:#fff; }
+.wh-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px; }
+.wh-card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+.wh-card small { display:block; color:#64748b; font-size:13px; font-weight:600; margin-bottom:4px; }
+.wh-card b { display:block; color:#1a3a2a; font-size:24px; font-weight:800; direction:ltr; text-align:right; font-variant-numeric:tabular-nums; }
+.wh-card.main { background:#1a3a2a; border-color:#1a3a2a; } .wh-card.main small { color:#cbd5e1; } .wh-card.main b { color:#f3dcae; }
+.wh-sec { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px; margin-bottom:16px; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+.wh-sec h3 { font-size:17px; font-weight:700; color:#1a3a2a; margin:0 0 10px; }
+.wh-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.wh-seg { display:inline-flex; background:#f1f5f9; border-radius:10px; padding:3px; gap:2px; }
+.wh-seg button, .wh-chip { border:0; background:transparent; font:inherit; font-weight:700; color:#475569; padding:6px 14px; border-radius:8px; cursor:pointer; }
+.wh-seg button.on { background:#1a3a2a; color:#fff; }
+.wh-chips { display:inline-flex; gap:6px; flex-wrap:wrap; }
+.wh-chip { background:#f1f5f9; padding:5px 12px; }
+.wh-chip.on { background:#d4af6a; color:#1a3a2a; }
+.wh-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.wh-t { width:100%; border-collapse:separate; border-spacing:0; font-size:14.5px; font-variant-numeric:tabular-nums; }
+.wh-t th, .wh-t td { padding:8px 10px; text-align:center; border-bottom:1px solid #eef2f7; white-space:nowrap; }
+.wh-t th { background:#f8fafc; color:#334155; font-weight:700; position:sticky; top:0; z-index:1; border-bottom:2px solid #e2e8f0; }
+.wh-t td.t, .wh-t th.t { text-align:right; }
+.wh-t tbody tr:nth-child(even) td { background:#fafbfc; }
+.wh-t td.num { direction:ltr; }
+.wh-t td.tot { font-weight:800; color:#1a3a2a; }
+.wh-t td.cum { color:#475569; }
+.wh-t td.abs { color:#cbd5e1; }
+.wh-t tfoot td { font-weight:800; background:#f1f5f9; border-top:2px solid #cbd5e1; color:#1a3a2a; }
+.wh-t .wh-day td { border-top:2px solid #e2e8f0; }
+.wh-empty { text-align:center; color:#64748b; padding:24px; }
+.wh-status { font-size:12.5px; color:#64748b; margin-top:6px; }
+@media (max-width: 700px) {
+  .wh-cards { grid-template-columns:repeat(2,1fr); gap:8px; }
+  .wh-card { padding:10px; } .wh-card b { font-size:20px; } .wh-card small { font-size:12px; }
+  .wh-sec { padding:10px 8px; }
+  .wh-t { font-size:13px; } .wh-t th, .wh-t td { padding:7px 5px; }
+  .wh-head h2 { font-size:19px; }
+}
+</style>
+<script>
+(function () {
+  const WH_KEY = 'tw_worker_hours';
+  const WH_FB = { projectId: 'touch-wood-quote', apiKey: 'AIzaSyDJXnPErlUGVUelkoDAr8fAZYLEpNLTTZQ' };
+  const DOW = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+  const MONTHS_HE = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+  const S = { doc: null, updateTime: null, month: null, view: 'days', worker: 'all', loading: false, status: '' };
+  const E = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  function syncKey() { try { return localStorage.getItem('tw_sync_key') || new URLSearchParams(location.search).get('k'); } catch (e) { return null; } }
+  function url() { return 'https://firestore.googleapis.com/v1/projects/' + WH_FB.projectId + '/databases/(default)/documents/sync/' + encodeURIComponent(syncKey()) + '/data/' + WH_KEY + '?key=' + WH_FB.apiKey; }
+  function hm(m) { m = Math.round(m || 0); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
+  function mins(a, b) { if (!a || !b) return 0; const [h1, m1] = a.split(':').map(Number), [h2, m2] = b.split(':').map(Number); let x = (h2 * 60 + m2) - (h1 * 60 + m1); if (x < 0) x += 1440; return x; }
+  function nis(x) { return Math.round(x).toLocaleString('he-IL') + ' ₪'; }
+  function dmy(iso) { const [y, m, d] = iso.split('-'); return d + '/' + m + '/' + y; }
+  function dow(iso) { const [y, m, d] = iso.split('-').map(Number); return DOW[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; }
+  function monthLabel(k) { const [y, m] = k.split('-'); return MONTHS_HE[+m - 1] + ' ' + y; }
+  function workers() { const w = S.doc && Array.isArray(S.doc.workers) && S.doc.workers.length ? S.doc.workers.slice() : []; const mo = month(); if (mo) (mo.entries || []).forEach(e => { if (!w.includes(e.worker)) w.push(e.worker); }); return w; }
+  function month() { return S.doc && S.doc.months && S.month ? S.doc.months[S.month] : null; }
+  function rate() {
+    const d = S.doc || {}; const mo = month();
+    if (mo && typeof mo.rate === 'number') return mo.rate;
+    if (Array.isArray(d.rateHistory)) { const h = d.rateHistory.filter(x => x && x.from <= S.month).sort((a, b) => a.from < b.from ? -1 : 1).pop(); if (h && typeof h.rate === 'number') return h.rate; }
+    return typeof d.rate === 'number' ? d.rate : 70;
+  }
+  function vat() { const d = S.doc || {}; return typeof d.vatRate === 'number' ? d.vatRate : 0.18; }
+  async function load() {
+    S.loading = true;
+    try {
+      const r = await fetch(url(), { method: 'GET', cache: 'no-store' });
+      if (r.status === 404) { S.doc = { v: 1, workers: [], rate: 70, vatRate: 0.18, months: {} }; S.updateTime = null; S.status = ''; }
+      else if (!r.ok) throw new Error('HTTP ' + r.status);
+      else { const j = await r.json(); S.doc = JSON.parse((j.fields && j.fields.value && j.fields.value.stringValue) || '{}'); S.updateTime = j.updateTime || null; S.status = ''; }
+      try { localStorage.setItem('tw_worker_hours_cache', JSON.stringify(S.doc)); } catch (e) {}
+    } catch (e) {
+      try { const c = localStorage.getItem('tw_worker_hours_cache'); if (c) S.doc = JSON.parse(c); } catch (x) {}
+      S.status = 'אין חיבור לענן כרגע' + (S.doc ? ' — מוצג העותק האחרון מהמכשיר' : '');
+    }
+    S.loading = false;
+    const ms = Object.keys((S.doc && S.doc.months) || {}).sort();
+    if (!S.month || !ms.includes(S.month)) S.month = ms.length ? ms[ms.length - 1] : null;
+    render();
+  }
+  function render() {
+    const sel = document.getElementById('wh-month');
+    const ms = Object.keys((S.doc && S.doc.months) || {}).sort();
+    sel.innerHTML = ms.length ? ms.map(k => '<option value="' + k + '"' + (k === S.month ? ' selected' : '') + '>' + E(monthLabel(k)) + '</option>').join('') : '<option>—</option>';
+    const ri = document.getElementById('wh-rate'); if (document.activeElement !== ri) ri.value = rate();
+    const body = document.getElementById('wh-body');
+    const mo = month();
+    if (!S.doc || !mo) { body.innerHTML = '<div class="wh-empty">' + E(S.status || (S.loading ? 'טוען…' : 'אין עדיין נתוני שעות')) + '</div>'; return; }
+    const W = workers(), R = rate(), V = vat();
+    const entries = (mo.entries || []).filter(e => e && e.date && e.worker);
+    const per = {}; W.forEach(w => per[w] = { min: 0, days: new Set() });
+    entries.forEach(e => { if (!per[e.worker]) per[e.worker] = { min: 0, days: new Set() }; const m = mins(e.start, e.end); if (m > 0) { per[e.worker].min += m; per[e.worker].days.add(e.date); } });
+    const totMin = W.reduce((a, w) => a + (per[w] ? per[w].min : 0), 0);
+    const totPay = totMin / 60 * R;
+    const cards = '<div class="wh-cards">' +
+      '<div class="wh-card main"><small>סה"כ שעות מצטבר</small><b>' + hm(totMin) + '</b></div>' +
+      '<div class="wh-card"><small>לתשלום לפני מע"מ (' + E(R) + ' ₪)</small><b>' + nis(totPay) + '</b></div>' +
+      '<div class="wh-card"><small>כולל מע"מ (' + Math.round(V * 100) + '%)</small><b>' + nis(totPay * (1 + V)) + '</b></div>' +
+      '<div class="wh-card"><small>מעודכן עד</small><b>' + E(mo.updatedThrough ? dmy(mo.updatedThrough) : '—') + '</b></div>' +
+      '</div>';
+    // summary by worker
+    let sum = '<div class="wh-sec"><h3>סיכום לפי עובד</h3><div class="wh-wrap"><table class="wh-t" id="wh-sum"><thead><tr><th class="t">עובד</th><th>ימי עבודה</th><th>סה"כ שעות</th><th>לפני מע"מ</th><th>כולל מע"מ</th></tr></thead><tbody>' +
+      W.map(w => { const p = per[w].min / 60 * R; return '<tr><td class="t"><b>' + E(w) + '</b></td><td>' + per[w].days.size + '</td><td class="num tot">' + hm(per[w].min) + '</td><td class="num">' + nis(p) + '</td><td class="num">' + nis(p * (1 + V)) + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><td class="t">סה"כ</td><td>' + W.reduce((a, w) => a + per[w].days.size, 0) + '</td><td class="num">' + hm(totMin) + '</td><td class="num">' + nis(totPay) + '</td><td class="num">' + nis(totPay * (1 + V)) + '</td></tr></tfoot></table></div></div>';
+    const toggle = '<div class="wh-bar"><h3 style="margin:0">פירוט</h3><div class="wh-seg"><button type="button" class="' + (S.view === 'days' ? 'on' : '') + '" onclick="whSetView(\'days\')">לפי ימים</button><button type="button" class="' + (S.view === 'worker' ? 'on' : '') + '" onclick="whSetView(\'worker\')">לפי עובד</button></div>' +
+      (S.view === 'worker' ? '<div class="wh-chips"><button type="button" class="wh-chip ' + (S.worker === 'all' ? 'on' : '') + '" onclick="whSetWorker(\'all\')">הכל</button>' + W.map(w => '<button type="button" class="wh-chip ' + (S.worker === w ? 'on' : '') + '" onclick="whSetWorker(\'' + E(w).replace(/'/g, '&#39;') + '\')">' + E(w) + '</button>').join('') + '</div>' : '') + '</div>';
+    let detail;
+    if (S.view === 'days') {
+      const dates = [...new Set(entries.map(e => e.date).concat((mo.absences || []).map(a => a.date)))].sort();
+      let cum = 0;
+      const rows = dates.map(d => {
+        let day = 0;
+        const cells = W.map(w => { const es = entries.filter(e => e.date === d && e.worker === w); const m = es.reduce((a, e) => a + mins(e.start, e.end), 0); day += m; return m > 0 ? '<td class="num" title="' + E(es.map(e => e.start + '–' + e.end).join(', ')) + '">' + hm(m) + '</td>' : '<td class="abs">—</td>'; }).join('');
+        cum += day;
+        return '<tr><td class="num">' + dmy(d) + '</td><td>' + dow(d) + '</td>' + cells + '<td class="num tot">' + hm(day) + '</td><td class="num cum">' + hm(cum) + '</td></tr>';
+      }).join('');
+      detail = '<div class="wh-wrap"><table class="wh-t" id="wh-days"><thead><tr><th>תאריך</th><th>יום</th>' + W.map(w => '<th>' + E(w) + '</th>').join('') + '<th>סה"כ יומי</th><th>מצטבר</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td colspan="2" class="t">סה"כ</td>' + W.map(w => '<td class="num">' + hm(per[w].min) + '</td>').join('') + '<td class="num">' + hm(totMin) + '</td><td></td></tr></tfoot></table></div>';
+    } else {
+      const list = S.worker === 'all' ? W : [S.worker];
+      let rows = '';
+      list.forEach(w => {
+        const items = entries.filter(e => e.worker === w).map(e => ({ date: e.date, start: e.start, end: e.end, m: mins(e.start, e.end) }))
+          .concat((mo.absences || []).filter(a => a.worker === w && !entries.some(e => e.worker === w && e.date === a.date)).map(a => ({ date: a.date, abs: true, m: 0 })));
+        items.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+        let cum = 0;
+        items.forEach((it, i) => { cum += it.m; rows += '<tr class="' + (i === 0 ? 'wh-day' : '') + '"><td class="num">' + dmy(it.date) + '</td><td class="t">' + E(w) + '</td>' + (it.abs || it.m <= 0 ? '<td class="abs">—</td><td class="abs">—</td><td class="abs">—</td>' : '<td class="num">' + E(it.start) + '</td><td class="num">' + E(it.end) + '</td><td class="num tot">' + hm(it.m) + '</td>') + '<td class="num cum">' + hm(cum) + '</td></tr>'; });
+      });
+      detail = '<div class="wh-wrap"><table class="wh-t" id="wh-worker"><thead><tr><th>תאריך</th><th class="t">עובד</th><th>התחלה</th><th>סיום</th><th>סה"כ שעות</th><th>מצטבר</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+    body.innerHTML = cards + sum + '<div class="wh-sec">' + toggle + detail + '</div>' + (S.status ? '<div class="wh-status">' + E(S.status) + '</div>' : '');
+  }
+  window.whSetMonth = k => { S.month = k; render(); };
+  window.whSetView = v => { S.view = v; render(); };
+  window.whSetWorker = w => { S.worker = w; render(); };
+  window.whReload = () => load();
+  window.whSetRate = async function (val) {
+    const r = Number(val);
+    if (!isFinite(r) || r < 0) { render(); return; }
+    if (r === rate()) return;
+    if (!confirm('לעדכן את התעריף לשעה של ' + monthLabel(S.month) + ' ל-' + r + ' ₪ לפני מע"מ?')) { render(); return; }
+    try {
+      // קריאה טרייה לפני כתיבה + תנאי updateTime (לא דורסים שינוי מקביל)
+      const g = await fetch(url(), { method: 'GET', cache: 'no-store' });
+      if (!g.ok) throw new Error('HTTP ' + g.status);
+      const j = await g.json();
+      const doc = JSON.parse(j.fields.value.stringValue || '{}');
+      doc.months = doc.months || {}; doc.months[S.month] = doc.months[S.month] || { entries: [] };
+      doc.months[S.month].rate = r;
+      let u = url() + '&currentDocument.updateTime=' + encodeURIComponent(j.updateTime);
+      const p = await fetch(u, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { value: { stringValue: JSON.stringify(doc) }, updated: { integerValue: String(Date.now()) } } }) });
+      if (!p.ok) throw new Error('HTTP ' + p.status);
+      S.doc = doc; S.status = '';
+      if (typeof toast === 'function') toast('התעריף עודכן');
+    } catch (e) { alert('התעריף לא נשמר: ' + e.message); }
+    render();
+  };
+  window.showWorkerHours = function () {
+    try { screenLabels['screen-hours'] = 'שעות עובדים'; } catch (e) {}
+    showScreen('screen-hours');
+    load();
+  };
+})();
+</script>
 <script>
 // ================================================================
 // ניווט וחלונות (v7.2): היסטוריה (pushState/popstate), כפתור חזרה, קישורים עמוקים,
@@ -13435,6 +13620,7 @@ function cfChequesHtml(data) {
     if (id === 'screen-payments') return { s: 'payments' };
     if (id === 'screen-cashflow') return { s: 'cashflow' };
     if (id === 'screen-expenses') return { s: 'expenses' };
+    if (id === 'screen-hours') return { s: 'hours' };
     if (id === 'screen-settings') return { s: 'settings' };
     if (id === 'screen-profit' && currentProfitId) return { s: 'profit', id: currentProfitId };
     return { s: 'list', f: currentFilter };
@@ -13445,7 +13631,7 @@ function cfChequesHtml(data) {
       case 'preview': return '/preview/' + e(r.id) + '/' + (r.v || 'auto');
       case 'edit': return '/edit/' + e(r.id);
       case 'profit': return '/profit/' + e(r.id);
-      case 'payments': case 'cashflow': case 'expenses': case 'settings': return '/' + r.s;
+      case 'payments': case 'cashflow': case 'expenses': case 'settings': case 'hours': return '/' + r.s;
       default: return '/list/' + (r.f || 'quotes');
     }
   }
@@ -13457,7 +13643,7 @@ function cfChequesHtml(data) {
       case 'preview': return p[1] ? { s: 'preview', id: p[1], v: p[2] || 'auto' } : null;
       case 'edit': return p[1] ? { s: 'edit', id: p[1] } : null;
       case 'profit': return p[1] ? { s: 'profit', id: p[1] } : null;
-      case 'payments': case 'cashflow': case 'expenses': case 'settings': return { s: p[0] };
+      case 'payments': case 'cashflow': case 'expenses': case 'settings': case 'hours': return { s: p[0] };
       case 'list': return { s: 'list', f: FILTER_ALIAS[p[1]] || p[1] || 'quotes' };
     }
     return null;
@@ -13481,6 +13667,7 @@ function cfChequesHtml(data) {
       case 'payments': return 'לוח בקרה – ' + APP;
       case 'cashflow': return 'תזרים מזומנים – ' + APP;
       case 'expenses': return 'הוצאות – ' + APP;
+      case 'hours': return 'שעות עובדים – ' + APP;
       case 'settings': return 'הגדרות – ' + APP;
       default: return ({ quotes: 'הכנסות — הצעות מחיר', orders: 'הכנסות — הזמנות עבודה פתוחות', paid: 'הכנסות — הזמנות ששולמו', archive: 'הכנסות — ארכיון' }[r.f] || 'הכנסות') + ' – ' + APP;
     }
@@ -13523,6 +13710,7 @@ function cfChequesHtml(data) {
         case 'payments': showPayments(); break;
         case 'cashflow': showCashflow(); break;
         case 'expenses': showExpenses(); break;
+        case 'hours': showWorkerHours(); break;
         case 'settings': showSettings(); break;
         case 'profit': if (findQ(r.id)) openProfit(r.id); else showList(); break;
         default: {
@@ -13774,5 +13962,8 @@ function cfChequesHtml(data) {
     </div>
   </div>
 </div>
+
+
+
 </body>
 </html>
