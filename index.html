@@ -376,6 +376,14 @@ body.preview-mode #preview-chrome { display: block; }
 .doc-totals-table { width: 100%; font-size: 13px; }
 .doc-totals-table td { padding: 5px 8px; }
 .doc-totals-table .grand td { font-size: 15px; font-weight: 700; color: #1a3a2a; border-top: 2px solid #1a3a2a; padding-top: 8px; }
+.doc-received { background:#f8fafc; border-radius:8px; padding:10px 14px; margin:0 0 18px; font-size:12px; }
+.doc-received h4 { font-size:12px; font-weight:700; color:#1a3a2a; margin:0 0 6px; border-bottom:1px solid #d4af6a; padding-bottom:4px; line-height:1.35; }
+.doc-rec-totals { margin-top:6px; }
+.doc-rec-line { display:flex; justify-content:space-between; gap:12px; padding:3px 6px; font-size:12px; color:#334155; }
+.doc-rec-totals { max-width:340px; margin-inline-start:auto; }
+.doc-rec-line b { direction:ltr; color:#1a3a2a; }
+.doc-rec-bal { border-top:2px solid #1a3a2a; margin-top:3px; padding-top:5px; font-weight:700; color:#1a3a2a; font-size:13px; }
+.doc-compact > .doc-received { margin:8px 0 10px; }
 .doc-payment { background: #f8fafc; border-radius: 8px; padding: 12px 16px; font-size: 12px; min-width: 200px; }
 .doc-payment h4 { font-size: 12px; font-weight: 700; color: #1a3a2a; margin-bottom: 8px; border-bottom: 1px solid #d4af6a; padding-bottom: 4px; line-height: 1.35; }
 
@@ -2311,7 +2319,7 @@ text.sm-val.neg { fill: #b91c1c; }
   const params = new URLSearchParams(location.search);
   const shareId = params.get('d');
   window.TW_SHARE_ID = shareId || '';
-  window.TW_APP_VERSION = '7.8.0';
+  window.TW_APP_VERSION = '7.9.0';
   window.twCloudPullState = window.twCloudPullState || 'pending';
   let syncKey = null;
   if (!shareId) {
@@ -5229,7 +5237,43 @@ function docSource(q, view) {
 }
 // חתימה של מה שבמסמך (כדי לדעת אם ה-PDF שהוכן עדיין תקף). רק שדות לקוח
 function docVer(q) {
-  return JSON.stringify([docSource(q), additionsOf(q).map(r => [r.date, (r.lines||[]).map(l => [l.type, l.title, l.qty, l.price, l.delta, !!l.credit])])]);
+  const pv = isOrderLike(q.status) ? [receiptsOf(q).map(r => [r.date||'', Number(r.amount)||0, r.note||'', r.method||'']), !!q.paid, q.paidAt||'', dueTotal(q)] : null;
+  return JSON.stringify([docSource(q), additionsOf(q).map(r => [r.date, (r.lines||[]).map(l => [l.type, l.title, l.qty, l.price, l.delta, !!l.credit])]), pv]);
+}
+// 7.9.0: "תשלומים שבוצעו" במסמך ללקוח (הזמנת עבודה, הזמנה + תוספות, סיכום פרויקט).
+// קריאה בלבד מההזמנה המקורית (payInfo לא משנה את ההזמנה). לא כולל הוצאות או שיוכים.
+function buildReceivedPaymentsHTML(q0) {
+  if (!q0 || !isOrderLike(q0.status)) return '';
+  const i = payInfo(q0);
+  const list = receiptsOf(q0).filter(r => (Number(r.amount)||0) !== 0).slice().sort((a,b) => (a.date||'').localeCompare(b.date||''));
+  const legacyPaid = !list.length && !!q0.paid && i.rec > 0;
+  const td = 'padding:4px 6px;font-size:11.5px;color:#334155;border-bottom:1px solid #e2e8f0';
+  let rows;
+  if (list.length) {
+    rows = list.map(r => `<tr>
+      <td style="${td};white-space:nowrap">${r.date ? fmtDate(r.date) : '—'}</td>
+      <td style="${td}">${esc(r.note || r.method || 'תשלום')}</td>
+      <td style="${td};text-align:left;direction:ltr;font-weight:600;color:#1a3a2a">${fmt(Number(r.amount)||0)}</td>
+    </tr>`).join('');
+  } else if (legacyPaid) {
+    rows = `<tr><td style="${td};white-space:nowrap">${q0.paidAt ? fmtDate(q0.paidAt) : '—'}</td><td style="${td}">שולם</td><td style="${td};text-align:left;direction:ltr;font-weight:600;color:#1a3a2a">${fmt(i.rec)}</td></tr>`;
+  } else {
+    rows = `<tr><td colspan="3" style="${td};color:#64748b">טרם התקבלו תשלומים</td></tr>`;
+  }
+  const paidFull = i.due > 0 && i.bal <= 0.005;
+  const th = 'padding:4px 6px;font-size:11px;font-weight:700;color:#1a3a2a;background:#f0f9f4';
+  return `<div class="doc-received">
+    <h4>תשלומים שבוצעו</h4>
+    <table style="width:100%;border-collapse:collapse">
+      <thead><tr style="background:#f0f9f4"><th style="${th};text-align:right;width:90px">תאריך</th><th style="${th};text-align:right">פירוט</th><th style="${th};text-align:left">סכום</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="doc-rec-totals">
+      <div class="doc-rec-line"><span>סה"כ לתשלום</span><b>${fmt(i.due)}</b></div>
+      <div class="doc-rec-line"><span>סה"כ שולם</span><b style="color:#166534">${fmt(i.rec)}</b></div>
+      <div class="doc-rec-line doc-rec-bal">${paidFull ? `<span>יתרה לתשלום</span><b style="color:#166534">שולם במלואו ✓</b>` : `<span>יתרה לתשלום</span><b>${fmt(i.bal)}</b>`}</div>
+    </div>
+  </div>`;
 }
 function buildPreviewDoc(q0, targetId, view) {
   { const v = view||previewView; if ((v==='additions' || v==='summary') && isOrderLike(q0.status)) return buildCombinedDoc(q0, targetId, v); }
@@ -5340,6 +5384,8 @@ function buildPreviewDoc(q0, targetId, view) {
         </div>
       </div>
     </div>
+
+    ${isOrder ? buildReceivedPaymentsHTML(q0) : ''}
 
     ${tlHtml}
 
@@ -5458,6 +5504,7 @@ function buildCombinedDoc(q0, targetId, mode) {
         </table>
       </div>
     </div>
+    ${buildReceivedPaymentsHTML(q0)}
     ${remarkRows?`<div class="doc-remarks"><h4>הערות</h4>${remarkRows}</div>`:''}
     <div class="doc-sig-section">
       <div class="doc-sig-box"><div class="doc-sig-line">${isSummary?'אישור הלקוח לסיכום (חתימה ותאריך)':'אישור הלקוח (חתימה ותאריך)'}</div></div>
